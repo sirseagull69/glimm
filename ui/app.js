@@ -34,6 +34,25 @@ const SYMBOLE = {
   ab: 'M6 9l6 6 6-6'
 };
 const PALETTE = ['#FF7557', '#8FB8FF', '#8EDDB0', '#F5C451', '#C9A7FF'];
+const AKZENTE = [
+  ['#FF7557', 'Koralle'], ['#FF5E7A', 'Himbeere'], ['#FFA24C', 'Orange'], ['#F5C451', 'Gold'], ['#4CC38A', 'Grün'],
+  ['#8EDDB0', 'Mint'], ['#5BC8E8', 'Türkis'], ['#8FB8FF', 'Himmel'], ['#7C7CFF', 'Indigo'], ['#C9A7FF', 'Lavendel'],
+];
+const VERLAEUFE = [
+  ['#FF7557,#F5C451', 'Sonnenuntergang'], ['#FF5E5E,#FFB648', 'Glut'], ['#FF8FB8,#C9A7FF', 'Bonbon'],
+  ['#8EDDB0,#8FB8FF', 'Aurora'], ['#5BC8E8,#7C7CFF', 'Ozean'], ['#5FE3C0,#C6F36E', 'Limette'],
+];
+const DESIGNS = [['hell', 'Hell', '#F4F0ED', '#FFFFFF', '#1F1A1C'], ['sand', 'Sand', '#F1E8DA', '#FBF6EE', '#2A2118'], ['nebel', 'Nebel', '#EEF1F6', '#FFFFFF', '#171B24'], ['daemmerung', 'Dämmerung', '#363034', '#2B2629', '#FAF7F8'], ['dunkel', 'Dunkel', '#1E1A1D', '#151214', '#F6F2F4'], ['schwarz', 'Schwarz', '#0E0E10', '#000000', '#F7F7F9'], ['ozean', 'Ozean', '#172234', '#0F1724', '#F0F5FC'], ['wald', 'Wald', '#17241D', '#101A15', '#F0F7F2'], ['pflaume', 'Pflaume', '#24192C', '#1A1220', '#F8F0FB']];
+function teileFarbe(f) { const t = String(f || '#FF7557').split(','); return [t[0], t[1] || t[0]]; }
+function farbFlaeche(f) { const t = teileFarbe(f); return t[0] === t[1] ? t[0] : 'linear-gradient(135deg, ' + t[0] + ', ' + t[1] + ')'; }
+function farbWahl(aktuell, beschriftet) {
+  const knopf = (f, name) => el('button', { klasse: 'sw' + (f.includes(',') ? ' zwei' : '') + (f.toLowerCase() === String(aktuell).toLowerCase() ? ' an' : ''), 'aria-label': name, title: name, stil: { background: farbFlaeche(f) }, klick: () => sende('farbe', { id: z.bereich, farbe: f }) });
+  const eins = el('div', { klasse: 'farben' }, ...AKZENTE.map((a) => knopf(a[0], a[1])));
+  const zwei = el('div', { klasse: 'farben' }, ...VERLAEUFE.map((a) => knopf(a[0], a[1])));
+  if (!beschriftet) return el('div', { klasse: 'farbwahl' }, eins, zwei);
+  return el('div', { klasse: 'farbwahl' }, el('small', { text: 'Einfarbig' }), eins, el('small', { text: 'Zweifarbig' }), zwei);
+}
+
 // Favoriten kommen aus den Einstellungen (main.js). Farbe und Buchstabe
 // werden aus Name und Adresse abgeleitet.
 function favoriten() {
@@ -86,6 +105,7 @@ function symbol(name, klasse) {
   return s;
 }
 
+let logoNr = 0;
 function logo(groesse, still, einzeichnen) {
   // Linienflamme: Kontur in Akzentfarbe, darin ein gefüllter Kern, der flackert
   const ns = 'http://www.w3.org/2000/svg';
@@ -104,6 +124,15 @@ function logo(groesse, still, einzeichnen) {
   p.setAttribute('stroke-linejoin', 'round');
   p.setAttribute('stroke-linecap', 'round');
   p.setAttribute('class', 'fl-a');
+  const id = 'flv' + (++logoNr);
+  const defs = document.createElementNS(ns, 'defs');
+  const lg = document.createElementNS(ns, 'linearGradient');
+  lg.setAttribute('id', id); lg.setAttribute('x1', '0'); lg.setAttribute('y1', '1'); lg.setAttribute('x2', '0'); lg.setAttribute('y2', '0');
+  const st1 = document.createElementNS(ns, 'stop'); st1.setAttribute('offset', '0'); st1.setAttribute('class', 'st1');
+  const st2 = document.createElementNS(ns, 'stop'); st2.setAttribute('offset', '1'); st2.setAttribute('class', 'st2');
+  lg.append(st1, st2); defs.append(lg);
+  p.setAttribute('stroke', 'url(#' + id + ')');
+  s.append(defs);
   const g = document.createElementNS(ns, 'g');
   g.setAttribute('class', 'fl-g');
   const k = document.createElementNS(ns, 'path');
@@ -131,7 +160,10 @@ function fav(tab) {
   const app = appFuer(h);
   const buchstabe = (app ? app.b : (h || tab.titel || 'N').charAt(0)).toUpperCase();
   const kachel = el('span', { klasse: 'fav', text: buchstabe, stil: { background: app ? app.farbe : farbeFuer(h || 'neu') } });
-  if (tab.symbol) {
+  if (tab.symbol && tab.symbol.startsWith('data:')) {
+    kachel.textContent = ''; kachel.style.background = 'transparent';
+    kachel.append(el('img', { src: tab.symbol, alt: '', draggable: 'false' }));
+  } else if (tab.symbol) {
     const bild = el('img', { src: tab.symbol, alt: '' });
     bild.addEventListener('load', () => { kachel.textContent = ''; kachel.style.background = 'transparent'; kachel.append(bild); });
   }
@@ -442,9 +474,11 @@ function fokusAdresse() {
 function zeichne() {
   if (!gebaut) baue();
   const b = z.bereiche.find((x) => x.id === z.bereich);
-  document.documentElement.style.setProperty('--a', b.farbe);
+  const [fa, fb] = teileFarbe(b.farbe);
+  document.documentElement.style.setProperty('--a', fa);
+  document.documentElement.style.setProperty('--a2', fb);
   const design = z.einst.design || 'daemmerung';
-  ['hell', 'daemmerung', 'dunkel'].forEach((d) => document.body.classList.toggle('d-' + d, d === design));
+  DESIGNS.forEach((d) => document.body.classList.toggle('d-' + d[0], d[0] === design));
   const anim = z.einst.animationen || 'immer';
   document.body.classList.toggle('ruhig', anim === 'aus' || (anim === 'system' && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
   document.body.classList.toggle('vollbild', z.vollbild);
@@ -457,19 +491,33 @@ function zeichne() {
   zeichneInhalt();
 }
 
+const bekannteTabs = new Set();
+const gehendeTabs = new Set();
+let ersteLeiste = true;
+function schliesseTab(id, knoten) {
+  if (gehendeTabs.has(id)) return;
+  gehendeTabs.add(id);
+  if (knoten) knoten.classList.add('geht');
+  setTimeout(() => sende('schliesse', { id: id }), 180);
+}
+
 function zeichneLeiste() {
   const liste = imBereich();
   teile.tabs.replaceChildren();
+  const ids = new Set(z.tabs.map((t) => t.id));
+  [...gehendeTabs].forEach((id) => { if (!ids.has(id)) gehendeTabs.delete(id); });
   liste.forEach((t) => {
     const an = t.id === z.aktiv && !z.uebersicht;
     const zu = el('span', { klasse: 'zu', role: 'button', 'aria-label': 'Tab schließen', title: 'Tab schließen (Strg+W)' }, symbol('x'));
-    zu.addEventListener('click', (e) => { e.stopPropagation(); sende('schliesse', { id: t.id }); });
-    const tab = el('button', { klasse: 'tab' + (an ? ' an' : ''), role: 'tab', 'aria-selected': an ? 'true' : 'false', title: t.titel, klick: () => sende('waehle', { id: t.id }) },
+    zu.addEventListener('click', (e) => { e.stopPropagation(); schliesseTab(t.id, tab); });
+    const neu = !ersteLeiste && !bekannteTabs.has(t.id);
+    bekannteTabs.add(t.id);
+    const tab = el('button', { klasse: 'tab' + (an ? ' an' : '') + (neu ? ' neu' : '') + (gehendeTabs.has(t.id) ? ' geht' : ''), role: 'tab', 'aria-selected': an ? 'true' : 'false', title: t.titel, klick: () => sende('waehle', { id: t.id }) },
       t.laedt ? el('span', { klasse: 'dreh' }) : fav(t),
       el('span', { klasse: 'el', text: t.titel || 'Neuer Tab', stil: { flex: '1' } }),
       t.ton ? symbol('ton') : null,
       zu);
-    tab.addEventListener('auxclick', (e) => { if (e.button === 1) sende('schliesse', { id: t.id }); });
+    tab.addEventListener('auxclick', (e) => { if (e.button === 1) schliesseTab(t.id, tab); });
     // Tabs per Ziehen sortieren
     tab.draggable = true;
     const rechtsVon = (e) => { const r = tab.getBoundingClientRect(); return e.clientX > r.left + r.width / 2; };
@@ -498,6 +546,7 @@ function zeichneLeiste() {
     });
     teile.tabs.append(tab);
   });
+  ersteLeiste = false;
   teile.max.replaceChildren(symbol(z.maximiert ? 'klein' : 'max'));
   teile.max.setAttribute('aria-label', z.maximiert ? 'Verkleinern' : 'Maximieren');
 }
@@ -699,18 +748,14 @@ function zeichneUebersicht() {
     z.bereiche.forEach((b) => {
       const n = z.tabs.filter((t) => t.bereich === b.id).length;
       s.append(el('button', { klasse: 'ber' + (b.id === z.bereich ? ' an' : ''), klick: () => sende('bereich', { id: b.id }) },
-        el('span', { klasse: 'punkt', stil: { background: b.farbe } }),
+        el('span', { klasse: 'punkt', stil: { background: farbFlaeche(b.farbe) } }),
         el('span', { text: b.name }),
         el('span', { text: n + (n === 1 ? ' Tab' : ' Tabs') })));
     });
   }
   const aktuell = z.bereiche.find((b) => b.id === z.bereich);
   s.append(el('div', { klasse: 'lbl', text: 'Akzentfarbe' }));
-  const farben = el('div', { klasse: 'farben' });
-  PALETTE.forEach((f) => {
-    farben.append(el('button', { klasse: 'sw' + (f.toLowerCase() === aktuell.farbe.toLowerCase() ? ' an' : ''), 'aria-label': 'Farbe ' + f, stil: { background: f }, klick: () => sende('farbe', { id: z.bereich, farbe: f }) }));
-  });
-  s.append(farben);
+  s.append(farbWahl(aktuell.farbe, false));
   s.append(el('div', { klasse: 'lbl', text: 'Schutz', stil: { 'margin-top': '10px' } }));
   s.append(el('div', { klasse: 'schalterz' },
     el('span', { text: 'Werbung blockieren' }),
@@ -824,14 +869,11 @@ function karte(titel, ...zeilen) {
 
 function zeichneEinstellungen() {
   const b = z.bereiche.find((x) => x.id === z.bereich);
-  const farben = el('div', { klasse: 'farben' });
-  PALETTE.forEach((f) => {
-    farben.append(el('button', { klasse: 'sw' + (f.toLowerCase() === b.farbe.toLowerCase() ? ' an' : ''), 'aria-label': 'Akzentfarbe ' + f, stil: { background: f }, klick: () => sende('farbe', { id: z.bereich, farbe: f }) }));
-  });
+  const farben = farbWahl(b.farbe, true);
   const designs = el('div', { klasse: 'designs' });
-  [['hell', 'Hell'], ['daemmerung', 'Dämmerung'], ['dunkel', 'Dunkel']].forEach((d) => {
-    designs.append(el('button', { klasse: 'dk v-' + d[0] + ((z.einst.design || 'daemmerung') === d[0] ? ' an' : ''), klick: () => sende('design', { wert: d[0] }) },
-      el('i', { 'aria-hidden': 'true' }), el('span', { text: d[1] })));
+  DESIGNS.forEach((d) => {
+    const vorschau = el('i', { 'aria-hidden': 'true', stil: { background: d[2] } }, el('b', { stil: { background: d[3] } }), el('em', { stil: { background: d[4] } }));
+    designs.append(el('button', { klasse: 'dk' + ((z.einst.design || 'daemmerung') === d[0] ? ' an' : ''), klick: () => sende('design', { wert: d[0] }) }, vorschau, el('span', { text: d[1] })));
   });
   const animationen = el('div', { klasse: 'filter' });
   [['immer', 'Immer'], ['system', 'Wie Windows'], ['aus', 'Aus']].forEach((a) => {
@@ -865,7 +907,7 @@ function zeichneEinstellungen() {
     el('div', { klasse: 'seitenkopf' }, el('div', {}, el('h1', { text: 'Einstellungen' }), el('div', { klasse: 'leise unter', text: 'Mach Glimm zu deinem.' }))),
     karte('Aussehen',
       zeile('Design', 'Wie hell Glimm sein soll.', designs),
-      zeile('Akzentfarbe', 'Färbt Knöpfe, Markierungen und die Flamme.', farben),
+      zeile('Akzentfarbe', 'Färbt Knöpfe, Markierungen und die Flamme. Zweifarbige Akzente laufen als Verlauf.', farben),
       zeile('Animationen', '„Wie Windows“ schaltet sie ab, wenn Windows-Animationen aus sind, wie oft auf Firmenrechnern.', animationen)),
     karte('Suche', zeile('Suchmaschine', 'Wird benutzt, wenn du in die Adresszeile etwas anderes als eine Adresse tippst.', suche)),
     karte('Start', zeile('Letzte Tabs wieder öffnen', 'Beim Start sind deine Tabs wieder da. Sie laden erst, wenn du sie anklickst.', schalter(z.einst.wiederherstellen, 'wiederherstellen', 'Letzte Tabs wieder öffnen'))),

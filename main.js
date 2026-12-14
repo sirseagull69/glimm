@@ -43,7 +43,8 @@ const STANDARD_FAVORITEN = [
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
 const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true };
-const DESIGN_FARBE = { hell: '#F4F0ED', daemmerung: '#363034', dunkel: '#1E1A1D' };
+const DESIGN_FARBE = { hell: '#F4F0ED', sand: '#F1E8DA', nebel: '#EEF1F6', daemmerung: '#363034', dunkel: '#1E1A1D', schwarz: '#0E0E10', ozean: '#172234', wald: '#17241D', pflaume: '#24192C' };
+const FARBMUSTER = /^#[0-9a-f]{6}(,#[0-9a-f]{6})?$/i;
 let verlaufListe = [];       // [{ url, titel, zeit }], neueste zuerst
 let verlaufTimer = null;
 const downloads = [];        // [{ id, name, pfad, url, empfangen, gesamt, zustand, zeit }]
@@ -112,6 +113,34 @@ function hostVon(url) {
 }
 
 // Aus der Eingabe in der Adresszeile eine Adresse machen.
+// Favicons lädt Glimm mit den Cookies des Tabs (manche Seiten wie claude.ai liefern
+// sie sonst nicht aus) und gibt sie als Daten-URL an die Oberfläche weiter.
+const symbolCache = new Map();
+async function holeSymbol(ses, kandidaten, seite) {
+  for (const url of kandidaten) {
+    if (url.startsWith('data:')) return url.length < 300000 ? url : '';
+    if (symbolCache.has(url)) return symbolCache.get(url);
+    try {
+      const antwort = await ses.fetch(url, { cache: 'force-cache' });
+      if (!antwort.ok) continue;
+      const art = (antwort.headers.get('content-type') || '').split(';')[0].trim() || 'image/x-icon';
+      if (!/^image\//i.test(art)) continue;
+      const puffer = Buffer.from(await antwort.arrayBuffer());
+      if (!puffer.length || puffer.length > 200000) continue;
+      const daten = 'data:' + art + ';base64,' + puffer.toString('base64');
+      if (symbolCache.size > 300) symbolCache.clear();
+      symbolCache.set(url, daten);
+      return daten;
+    } catch (e) { /* nächster Kandidat */ }
+  }
+  // Notlösung: Favicon-Dienst von Google
+  try {
+    const h = new URL(seite).hostname;
+    if (h) return 'https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(h);
+  } catch (e) { /* egal */ }
+  return '';
+}
+
 function zuAdresse(text) {
   const t = String(text || '').trim();
   if (!t) return START;
@@ -349,8 +378,12 @@ function verdrahte(tab) {
 
   wc.on('page-title-updated', (_e, titel) => { tab.titel = titel; verlaufTitel(tab.url, titel); meldeZustand(); merke(); });
   wc.on('page-favicon-updated', (_e, symbole) => {
-    tab.symbol = (symbole || []).find((s) => /^https?:/i.test(s)) || '';
-    meldeZustand();
+    const kandidaten = (symbole || []).filter((s) => /^(https?|data):/i.test(s));
+    holeSymbol(wc.session, kandidaten, tab.url).then((daten) => {
+      if (!tabs.has(tab.id)) return;
+      tab.symbol = daten;
+      meldeZustand();
+    });
   });
   wc.on('did-start-loading', () => { tab.laedt = true; meldeZustand(); });
   wc.on('did-stop-loading', () => {
@@ -664,7 +697,7 @@ function stelleWiederHer() {
   ladeVerlauf();
   let daten = null;
   try { daten = JSON.parse(fs.readFileSync(sitzungsDatei(), 'utf8')); } catch (e) { daten = null; }
-  if (daten && daten.farben) BEREICHE.forEach((b) => { if (/^#[0-9a-f]{6}$/i.test(daten.farben[b.id] || '')) farben[b.id] = daten.farben[b.id]; });
+  if (daten && daten.farben) BEREICHE.forEach((b) => { if (FARBMUSTER.test(daten.farben[b.id] || '')) farben[b.id] = daten.farben[b.id]; });
   if (daten && typeof daten.blockerAn === 'boolean') blockerAn = daten.blockerAn;
   if (daten && daten.einst) {
     if (SUCHMASCHINEN[daten.einst.suche]) einst.suche = daten.einst.suche;
@@ -859,7 +892,7 @@ function befehl(typ, d) {
     case 'uebersicht': zeigeUebersicht(d && typeof d.an === 'boolean' ? d.an : !uebersicht); break;
     case 'bereich': if (d) wechsleBereich(String(d.id)); break;
     case 'farbe':
-      if (d && farben[d.id] !== undefined && /^#[0-9a-f]{6}$/i.test(String(d.farbe))) { farben[d.id] = d.farbe; meldeZustand(); merke(); }
+      if (d && farben[d.id] !== undefined && FARBMUSTER.test(String(d.farbe))) { farben[d.id] = d.farbe; meldeZustand(); merke(); }
       break;
     case 'app': {
       if (!d || !d.url) break;
