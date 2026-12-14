@@ -97,13 +97,11 @@ function logo(groesse, still) {
   const p = document.createElementNS(ns, 'path');
   p.setAttribute('d', FLAMME);
   p.setAttribute('fill', 'none');
-  p.setAttribute('stroke', '#FF7557');
   p.setAttribute('stroke-width', '8');
   p.setAttribute('stroke-linejoin', 'round');
   p.setAttribute('class', 'fl-a');
   const c = document.createElementNS(ns, 'circle');
   c.setAttribute('cx', '50'); c.setAttribute('cy', '68'); c.setAttribute('r', '9');
-  c.setAttribute('fill', '#FFD2C6');
   c.setAttribute('class', 'fl-k');
   s.append(p, c);
   return s;
@@ -437,6 +435,10 @@ function zeichne() {
   if (!gebaut) baue();
   const b = z.bereiche.find((x) => x.id === z.bereich);
   document.documentElement.style.setProperty('--a', b.farbe);
+  const design = z.einst.design || 'daemmerung';
+  ['hell', 'daemmerung', 'dunkel'].forEach((d) => document.body.classList.toggle('d-' + d, d === design));
+  const anim = z.einst.animationen || 'immer';
+  document.body.classList.toggle('ruhig', anim === 'aus' || (anim === 'system' && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
   document.body.classList.toggle('vollbild', z.vollbild);
   zeichneLeiste();
   zeichneZeile();
@@ -815,6 +817,15 @@ function zeichneEinstellungen() {
   PALETTE.forEach((f) => {
     farben.append(el('button', { klasse: 'sw' + (f.toLowerCase() === b.farbe.toLowerCase() ? ' an' : ''), 'aria-label': 'Akzentfarbe ' + f, stil: { background: f }, klick: () => sende('farbe', { id: z.bereich, farbe: f }) }));
   });
+  const designs = el('div', { klasse: 'designs' });
+  [['hell', 'Hell'], ['daemmerung', 'Dämmerung'], ['dunkel', 'Dunkel']].forEach((d) => {
+    designs.append(el('button', { klasse: 'dk v-' + d[0] + ((z.einst.design || 'daemmerung') === d[0] ? ' an' : ''), klick: () => sende('design', { wert: d[0] }) },
+      el('i', { 'aria-hidden': 'true' }), el('span', { text: d[1] })));
+  });
+  const animationen = el('div', { klasse: 'filter' });
+  [['immer', 'Immer'], ['system', 'Wie Windows'], ['aus', 'Aus']].forEach((a) => {
+    animationen.append(el('button', { klasse: 'fch' + ((z.einst.animationen || 'immer') === a[0] ? ' an' : ''), text: a[1], klick: () => sende('animationen', { wert: a[0] }) }));
+  });
   const suche = el('div', { klasse: 'filter' });
   z.suchmaschinen.forEach((m) => {
     suche.append(el('button', { klasse: 'fch' + (z.einst.suche === m.id ? ' an' : ''), text: m.name, klick: () => sende('suche', { id: m.id }) }));
@@ -827,7 +838,10 @@ function zeichneEinstellungen() {
 
   teile.eInhalt.replaceChildren(
     el('div', { klasse: 'seitenkopf' }, el('div', {}, el('h1', { text: 'Einstellungen' }), el('div', { klasse: 'leise unter', text: 'Mach Glimm zu deinem.' }))),
-    karte('Aussehen', zeile('Akzentfarbe', 'Färbt Knöpfe, Markierungen und das Leuchten.', farben)),
+    karte('Aussehen',
+      zeile('Design', 'Wie hell Glimm sein soll.', designs),
+      zeile('Akzentfarbe', 'Färbt Knöpfe, Markierungen und die Flamme.', farben),
+      zeile('Animationen', '„Wie Windows“ schaltet sie ab, wenn Windows-Animationen aus sind, wie oft auf Firmenrechnern.', animationen)),
     karte('Suche', zeile('Suchmaschine', 'Wird benutzt, wenn du in die Adresszeile etwas anderes als eine Adresse tippst.', suche)),
     karte('Start', zeile('Letzte Tabs wieder öffnen', 'Beim Start sind deine Tabs wieder da. Sie laden erst, wenn du sie anklickst.', schalter(z.einst.wiederherstellen, 'wiederherstellen', 'Letzte Tabs wieder öffnen'))),
     karte('Schutz',

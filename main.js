@@ -17,6 +17,14 @@ const BEREICHE = [
   { id: 'privat', name: 'Privat', farbe: '#FF7557' }
 ];
 const HINWEIS = 44; // Höhe der Hinweisleiste für Erlaubnis-Fragen
+
+// Google sperrt die Anmeldung in Browsern, die es als eingebettet (Electron) erkennt.
+// Auf den Anmeldeseiten gibt sich Glimm deshalb als Firefox aus, wie andere
+// Electron-Browser auch. Überall sonst bleibt die normale Chrome-Kennung.
+const FIREFOX_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0';
+function istGoogleAnmeldung(url) {
+  return /^https:\/\/accounts\.google\.[a-z.]+\//i.test(String(url || ''));
+}
 const START = 'glimm://start';
 // Eigene Seiten von Glimm, erreichbar unter glimm://name
 const SEITEN = { start: 'Neuer Tab', einstellungen: 'Einstellungen', verlauf: 'Verlauf', downloads: 'Downloads', lesezeichen: 'Lesezeichen' };
@@ -33,7 +41,8 @@ const STANDARD_FAVORITEN = [
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [] };
+const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], design: 'daemmerung', animationen: 'immer' };
+const DESIGN_FARBE = { hell: '#F4F0ED', daemmerung: '#363034', dunkel: '#1E1A1D' };
 let verlaufListe = [];       // [{ url, titel, zeit }], neueste zuerst
 let verlaufTimer = null;
 const downloads = [];        // [{ id, name, pfad, url, empfangen, gesamt, zustand, zeit }]
@@ -150,6 +159,13 @@ function sitzungFuer(bereichId) {
     const tab = tabVonInhalt(details.webContentsId);
     if (tab) { tab.geblockt += 1; meldeZustand(); }
     weiter({ cancel: true });
+  });
+
+  ses.webRequest.onBeforeSendHeaders({ urls: ['https://accounts.google.com/*', 'https://accounts.google.de/*'] }, (details, weiter) => {
+    const kopf = details.requestHeaders;
+    kopf['User-Agent'] = FIREFOX_UA;
+    Object.keys(kopf).forEach((k) => { if (/^sec-ch-ua/i.test(k)) delete kopf[k]; });
+    weiter({ requestHeaders: kopf });
   });
 
   ses.setPermissionRequestHandler((wc, erlaubnis, antwort, details) => {
@@ -366,6 +382,15 @@ function verdrahte(tab) {
     meldeZustand();
   });
   wc.on('did-start-navigation', (details) => {
+    if (!details || !details.isMainFrame || details.isSameDocument) return;
+    // Kennung auch für JavaScript auf der Seite umstellen (navigator.userAgent)
+    const google = istGoogleAnmeldung(details.url);
+    if (google !== !!tab.firefox) {
+      tab.firefox = google;
+      wc.setUserAgent(google ? FIREFOX_UA : app.userAgentFallback);
+    }
+  });
+  wc.on('did-start-navigation', (details) => {
     if (tab.suche && details && details.isMainFrame && !details.isSameDocument) { tab.suche.treffer = 0; tab.suche.aktiv = 0; }
   });
   wc.on('audio-state-changed', (e) => { tab.ton = !!(e && e.audible); meldeZustand(); });
@@ -560,7 +585,7 @@ function zustand() {
     maximiert: fenster ? fenster.isMaximized() : false,
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, design: einst.design, animationen: einst.animationen },
     suchmaschinen: Object.keys(SUCHMASCHINEN).map((k) => ({ id: k, name: SUCHMASCHINEN[k].name })),
     downloads: downloads.slice(0, 60),
     downloadOrdner: app.getPath('downloads'),
@@ -621,6 +646,9 @@ function stelleWiederHer() {
   if (daten && daten.einst) {
     if (SUCHMASCHINEN[daten.einst.suche]) einst.suche = daten.einst.suche;
     if (typeof daten.einst.wiederherstellen === 'boolean') einst.wiederherstellen = daten.einst.wiederherstellen;
+    if (DESIGN_FARBE[daten.einst.design]) einst.design = daten.einst.design;
+    if (['immer', 'system', 'aus'].includes(daten.einst.animationen)) einst.animationen = daten.einst.animationen;
+    if (fenster) fenster.setBackgroundColor(DESIGN_FARBE[einst.design]);
     if (Array.isArray(daten.einst.lesezeichen)) {
       einst.lesezeichen = daten.einst.lesezeichen
         .filter((l) => l && typeof l.url === 'string' && /^https?:/i.test(l.url))
@@ -826,6 +854,12 @@ function befehl(typ, d) {
     case 'seite': if (d) { uebersicht = false; oeffneSeite(String(d.name)); } break;
     case 'link': if (d && /^https?:/i.test(String(d.url))) neuerTab(String(d.url)); break;
     case 'suche': if (d && SUCHMASCHINEN[d.id]) { einst.suche = d.id; meldeZustand(); merke(); } break;
+    case 'design':
+      if (d && DESIGN_FARBE[d.wert]) { einst.design = d.wert; fenster.setBackgroundColor(DESIGN_FARBE[d.wert]); meldeZustand(); merke(); }
+      break;
+    case 'animationen':
+      if (d && ['immer', 'system', 'aus'].includes(d.wert)) { einst.animationen = d.wert; meldeZustand(); merke(); }
+      break;
     case 'sucheOeffnen': oeffneSuche(); break;
     case 'sucheZu': if (tab) schliesseSuche(tab); break;
     case 'finden': {
@@ -956,7 +990,7 @@ function erstelleFenster() {
     minHeight: 620,
     frame: false,
     show: false,
-    backgroundColor: '#151214',
+    backgroundColor: DESIGN_FARBE.daemmerung,
     title: 'Glimm',
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: {
