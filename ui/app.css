@@ -1290,7 +1290,7 @@ body.einrichtung #ki, body.vollbild #ki { display: none !important; }
 .ki-reihe.frisch .ki-wahl { animation: kilogoein .5s calc(var(--i, 0) * 45ms) var(--feder) both; }
 @keyframes kilogoein { from { opacity: 0; transform: translateY(-8px) scale(.6); } to { opacity: 1; transform: none; } }
 .kilogo { width: 18px; height: 18px; flex: none; border-radius: 5px; background: var(--kf, var(--flaeche3)); color: #FFFFFF; font-size: 10.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; transition: transform .2s var(--weich); }
-.kilogo.echt { background: transparent; }
+.kilogo.echt { background: #FFFFFF; padding: 2px; }
 .kilogo img { width: 100%; height: 100%; border-radius: 4px; display: block; }
 .ki-knoepfe { display: flex; align-items: center; gap: 1px; flex: none; }
 .ki-knoepfe .ib[disabled] .ic { color: var(--aus); }

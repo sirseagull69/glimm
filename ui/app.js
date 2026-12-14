@@ -291,6 +291,9 @@ const EINGEBAUT = {
   'calendar.google.com': 'kalender', 'youtube.com': 'youtube', 'm.youtube.com': 'youtube', 'music.youtube.com': 'youtube',
   'open.spotify.com': 'spotify', 'spotify.com': 'spotify', 'netflix.com': 'netflix', 'notion.so': 'notion', 'notion.com': 'notion',
   'github.com': 'github', 'claude.ai': 'claude', 'claude.com': 'claude',
+  // KIs der KI-Seite (Copilot hat kein freies Logo, dort bleibt das Favicon)
+  'chatgpt.com': 'chatgpt', 'chat.openai.com': 'chatgpt', 'gemini.google.com': 'gemini', 'chat.mistral.ai': 'lechat',
+  'perplexity.ai': 'perplexity', 'grok.com': 'grok', 'chat.deepseek.com': 'deepseek',
 };
 function logoFuer(url) {
   let h = '';
