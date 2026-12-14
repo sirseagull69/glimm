@@ -4,8 +4,9 @@ Ein eigener Browser auf Chromium-Basis (Electron), im Glimm-Look: warmes Schwarz
 
 ## Herunterladen
 
-Unter [Releases › aktuell](../../releases/tag/aktuell) liegt immer die neueste `Glimm.exe` für Windows.
-Sie ist portabel: herunterladen, starten, fertig. Eine Installation oder Admin-Rechte braucht es nicht.
+Unter [Releases › aktuell](../../releases/tag/aktuell) liegt immer die neueste Version für Windows.
+`Glimm-Setup.exe` installiert Glimm ohne Admin-Rechte nach `%LOCALAPPDATA%\Programs\Glimm`, legt Verknüpfungen an
+und aktualisiert sich danach selbst. `Glimm.exe` ist die portable Variante (zieht beim ersten Update in die Installation um).
 
 Die Datei ist nicht signiert. Windows zeigt deshalb beim ersten Start eine SmartScreen-Warnung
 („Weitere Informationen“ › „Trotzdem ausführen“).
@@ -59,7 +60,7 @@ Der Werbeblocker ist bewusst simpel und kein Ersatz für eine richtige Filterlis
 ```
 npm install
 npm start        # startet Glimm zum Entwickeln
-npm run build    # baut dist/Glimm.exe (unter Windows)
+npm run build    # baut dist/Glimm-Setup.exe und dist/Glimm.exe (unter Windows)
 ```
 
 Jeder Push auf `main` baut die EXE automatisch über GitHub Actions und erneuert das Release „aktuell“.
