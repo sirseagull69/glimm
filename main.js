@@ -28,7 +28,17 @@ function istGoogleAnmeldung(url) {
 }
 const START = 'glimm://start';
 // Eigene Seiten von Glimm, erreichbar unter glimm://name
-const SEITEN = { start: 'Neuer Tab', einstellungen: 'Einstellungen', verlauf: 'Verlauf', downloads: 'Downloads', lesezeichen: 'Lesezeichen', anpassen: 'Anpassen' };
+const SEITEN = { start: 'Neuer Tab', einstellungen: 'Einstellungen', verlauf: 'Verlauf', downloads: 'Downloads', lesezeichen: 'Lesezeichen', anpassen: 'Anpassen', willkommen: 'Einrichten' };
+// Fertige Stil-Vorlagen für die Einrichtung (müssen zu VORLAGEN in ui/app.js passen)
+const VORLAGEN = [
+  { id: 'klassisch', name: 'Klassisch', text: 'Tabs oben, schmale Leiste. Wie du es kennst, nur schöner.', design: 'daemmerung', farbe: '#FF7557', layout: { tabs: 'oben', seite: 'links', breite: 'kompakt' } },
+  { id: 'shift', name: 'Wie Shift', text: 'Tabs seitlich als Liste, deine Apps oben drüber. Alles auf einen Blick.', design: 'dunkel', farbe: '#8EDDB0,#8FB8FF', layout: { tabs: 'seitlich', seite: 'links' } },
+  { id: 'hell', name: 'Hell & klar', text: 'Helles Design, Leiste mit Namen. Gut fürs Büro und tagsüber.', design: 'hell', farbe: '#7C7CFF', layout: { tabs: 'oben', seite: 'links', breite: 'breit' } },
+  { id: 'fokus', name: 'Fokus', text: 'Schwarz und reduziert: nur die nötigsten Knöpfe, nichts lenkt ab.', design: 'schwarz', farbe: '#C9A7FF', layout: { tabs: 'seitlich', vor: false, neuLaden: false, stern: false, blocker: false, hintergrund: false } },
+  { id: 'wald', name: 'Waldlicht', text: 'Dunkles Grün mit Mint. Ruhig, warm und angenehm für lange Abende.', design: 'wald', farbe: '#8EDDB0', layout: { tabs: 'oben', breite: 'breit' } },
+  { id: 'abend', name: 'Abendrot', text: 'Pflaume mit Sonnenuntergang-Verlauf, Leiste rechts.', design: 'pflaume', farbe: '#FF7557,#F5C451', layout: { tabs: 'seitlich', seite: 'rechts' } },
+];
+
 // Baukasten: wie Glimm aufgebaut ist (über glimm://anpassen einstellbar)
 const LAYOUT_STANDARD = { tabs: 'oben', seite: 'links', breite: 'kompakt', hintergrund: true, vor: true, neuLaden: true, stern: true, blocker: true, alleTabs: true, seitenKnoepfe: true };
 const LAYOUT_WERTE = { tabs: ['oben', 'seitlich'], seite: ['links', 'rechts'], breite: ['kompakt', 'breit'] };
@@ -49,7 +59,7 @@ const STANDARD_FAVORITEN = [
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A' };
+const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false };
 const DESIGN_FARBE = { hell: '#F4F0ED', sand: '#F1E8DA', nebel: '#EEF1F6', daemmerung: '#363034', dunkel: '#1E1A1D', schwarz: '#0E0E10', ozean: '#172234', wald: '#17241D', pflaume: '#24192C' };
 const FARBMUSTER = /^#[0-9a-f]{6}(,#[0-9a-f]{6})?$/i;
 Object.assign(DESIGN_FARBE, { rose: '#FBEFF2', graphit: '#242528', mokka: '#261D18', mitternacht: '#191936', eigen: '#2B3A4A' });
@@ -708,7 +718,7 @@ function zustand() {
     maximiert: fenster ? fenster.isMaximized() : false,
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: einst.apps || [], eigeneFarbe: einst.eigeneFarbe },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: einst.apps || [], eigeneFarbe: einst.eigeneFarbe, eingerichtet: einst.eingerichtet },
     update: update.stand(),
     suchmaschinen: Object.keys(SUCHMASCHINEN).map((k) => ({ id: k, name: SUCHMASCHINEN[k].name })),
     downloads: downloads.slice(0, 60),
@@ -783,6 +793,7 @@ function ladeSitzung() {
     if (SUCHMASCHINEN[daten.einst.suche]) einst.suche = daten.einst.suche;
     if (typeof daten.einst.wiederherstellen === 'boolean') einst.wiederherstellen = daten.einst.wiederherstellen;
     if (typeof daten.einst.autoUpdate === 'boolean') einst.autoUpdate = daten.einst.autoUpdate;
+    if (typeof daten.einst.eingerichtet === 'boolean') einst.eingerichtet = daten.einst.eingerichtet;
     if (/^#[0-9a-f]{6}$/i.test(String(daten.einst.eigeneFarbe || ''))) einst.eigeneFarbe = daten.einst.eigeneFarbe;
     if (DESIGN_FARBE[daten.einst.design]) einst.design = daten.einst.design;
     if (['immer', 'system', 'aus'].includes(daten.einst.animationen)) einst.animationen = daten.einst.animationen;
@@ -840,6 +851,8 @@ function stelleWiederHer(daten) {
     erstelleFenster();
     neuerTab(START, { bereich: 'privat' });
   }
+  // Erster Start: Einrichtung zeigen
+  if (!einst.eingerichtet) { nimm(ersteF()); oeffneSeite('willkommen'); }
 }
 
 // Eigene Seite öffnen: vorhandenen Tab nehmen, sonst neuen aufmachen.
@@ -1100,6 +1113,21 @@ function befehl(typ, d) {
       break;
     }
     case 'neuesFenster': neuesFenster(); break;
+    case 'vorlage': {
+      const v = d && VORLAGEN.find((x) => x.id === d.id);
+      if (!v) break;
+      einst.design = v.design;
+      farben.privat = v.farbe;
+      einst.layout = { ...LAYOUT_STANDARD, ...v.layout };
+      alleFenster((f) => { f.win.setBackgroundColor(designHintergrund()); ordneAn(); });
+      meldeZustand(); merke();
+      break;
+    }
+    case 'eingerichtet':
+      einst.eingerichtet = true;
+      if (tab && tab.intern === 'willkommen') lade(tab, START);
+      meldeZustand(); merke();
+      break;
     case 'tabLoesen': if (d && tabs.has(d.id)) loeseTab(d.id); break;
     case 'tabSchieben': {
       if (!d || !tabs.has(d.id) || d.id === d.vor) break;
@@ -1341,6 +1369,9 @@ ipcMain.on('befehl', (ereignis, typ, daten) => {
   nimm(f);
   try { befehl(typ, daten); } catch (e) { console.error('Befehl fehlgeschlagen:', typ, e); }
 });
+
+// Eigene App-Kennung: Windows ordnet Fenster und angeheftetes Taskleisten-Symbol darüber zu
+if (process.platform === 'win32') app.setAppUserModelId('de.sirseagull69.glimm');
 
 const einzige = app.requestSingleInstanceLock();
 if (!einzige) {

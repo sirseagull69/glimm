@@ -1,11 +1,15 @@
-// Auto-Update für die portable Glimm.exe.
+// Auto-Update für Glimm.
 //
-// Ablauf: Glimm fragt beim Start und danach alle zwei Stunden die Datei version.json
-// aus dem GitHub-Release "aktuell" ab. Ist dort eine neuere Version, lädt Glimm die
-// neue exe still neben die alte (Glimm-update-<version>.exe) und prüft ihre SHA-256-
-// Prüfsumme. Erst wenn alles stimmt, erscheint oben "Neu starten". Beim Klick startet
-// direkt die neue exe und die alte beendet sich. Die neue kopiert sich dann selbst über
-// die alte Glimm.exe, sobald Windows die Datei freigibt. Kein Skript, keine Konsole.
+// Glimm wird installiert (Glimm-Setup.exe, ohne Adminrechte nach
+// %LOCALAPPDATA%\Programs\Glimm). Dadurch liegt die exe immer am selben Ort und
+// lässt sich an die Taskleiste heften.
+//
+// Ablauf: Beim Start und alle zwei Stunden fragt Glimm version.json aus dem
+// GitHub-Release "aktuell" ab. Ist dort eine neuere Version, lädt Glimm die
+// Glimm-Setup.exe still in den Temp-Ordner und prüft ihre SHA-256-Prüfsumme. Erst
+// dann erscheint oben "Neu starten". Beim Klick startet das Setup unsichtbar
+// (/S), installiert über die alte Version und startet Glimm danach selbst neu.
+// Die alte portable Glimm.exe zieht auf demselben Weg in die Installation um.
 
 const { app, net } = require('electron');
 const path = require('path');
@@ -19,19 +23,12 @@ const ALLE_ZWEI_STUNDEN = 2 * 60 * 60 * 1000;
 let melde = () => {};
 let timer = null;
 let laeuft = false;
-const stand = { zustand: 'ruhe', neu: '', prozent: 0, fehler: '', geprueft: 0 };
+const stand = { zustand: 'ruhe', neu: '', prozent: 0, fehler: '', geprueft: 0, portabel: !!process.env.PORTABLE_EXECUTABLE_FILE };
 // zustand: ruhe | suche | aktuell | laedt | bereit | fehler | aus (nur bei Entwicklung)
+let setupDatei = '';
 
-function exePfad() {
-  // Nur gesetzt, wenn Glimm als portable exe läuft (nicht beim Entwickeln mit npm start)
-  return process.env.PORTABLE_EXECUTABLE_FILE || '';
-}
-const ARG = '--glimm-ersetze=';
-// Läuft gerade eine frisch geladene Update-exe, steht hier, welche Glimm.exe sie ersetzen soll
-function ersetzeZiel() { const a = process.argv.find((x) => String(x).startsWith(ARG)); return a ? a.slice(ARG.length) : ''; }
-function hauptPfad() { return ersetzeZiel() || exePfad(); }
-function neuPfad(version) { return path.join(path.dirname(exePfad()), 'Glimm-update-' + String(version).replace(/[^0-9.]/g, '') + '.exe'); }
-function altPfad() { return exePfad() + '.alt'; }
+function aktiv() { return app.isPackaged && process.platform === 'win32'; }
+function ordner() { return path.join(app.getPath('temp'), 'glimm-update'); }
 
 function istNeuer(a, b) {
   const x = String(a).split('.').map((n) => parseInt(n, 10) || 0);
@@ -44,49 +41,33 @@ function istNeuer(a, b) {
 
 function setze(teil) { Object.assign(stand, teil); melde(); }
 
+// Alte Update-Reste wegräumen (Setup-Dateien, Zwischenstände der portablen Version)
 function raeumeAuf() {
-  if (!exePfad()) return;
-  const ordner = path.dirname(exePfad());
-  const ich = path.basename(exePfad()).toLowerCase();
-  const weg = () => {
-    try { fs.unlinkSync(altPfad()); } catch (e) { /* nicht da */ }
-    let namen = [];
-    try { namen = fs.readdirSync(ordner); } catch (e) { return; }
-    namen.filter((n) => /^glimm-(update-[0-9.]+|neu)\.exe$/i.test(n) && n.toLowerCase() !== ich)
-      .forEach((n) => { try { fs.unlinkSync(path.join(ordner, n)); } catch (e) { /* läuft noch */ } });
-  };
-  weg();
-  setTimeout(weg, 20000);
-}
-
-// Als Update gestartet: sich selbst über die alte Glimm.exe kopieren, sobald sie frei ist
-function ersetzeAlte() {
-  const ziel = ersetzeZiel();
-  if (!ziel || !exePfad() || path.resolve(ziel) === path.resolve(exePfad())) return;
-  let versuche = 0;
-  const versuch = () => {
-    try {
-      fs.copyFileSync(exePfad(), ziel);
-    } catch (e) {
-      if (++versuche < 90) setTimeout(versuch, 1000);
-      return;
-    }
-  };
-  setTimeout(versuch, 1500);
+  if (stand.zustand === 'laedt' || stand.zustand === 'bereit') return;
+  try { fs.rmSync(ordner(), { recursive: true, force: true }); } catch (e) { /* egal */ }
+  const exe = process.env.PORTABLE_EXECUTABLE_FILE;
+  if (!exe) return;
+  const dir = path.dirname(exe);
+  const ich = path.basename(exe).toLowerCase();
+  try {
+    fs.readdirSync(dir)
+      .filter((n) => /^glimm-(update-[0-9.]+|neu)\.exe$/i.test(n) && n.toLowerCase() !== ich)
+      .forEach((n) => { try { fs.unlinkSync(path.join(dir, n)); } catch (e) { /* läuft noch */ } });
+  } catch (e) { /* egal */ }
 }
 
 async function holeInfo() {
   const antwort = await net.fetch(QUELLE + 'version.json?t=' + Date.now(), { cache: 'no-store' });
   if (!antwort.ok) throw new Error('Keine Versionsinfo (' + antwort.status + ')');
   const info = await antwort.json();
-  if (!info || typeof info.version !== 'string' || !/^[0-9a-f]{64}$/i.test(String(info.sha256))) throw new Error('Versionsinfo unvollständig');
+  if (!info || typeof info.version !== 'string' || !/^[0-9a-f]{64}$/i.test(String(info.setup_sha256))) throw new Error('Versionsinfo unvollständig');
   return info;
 }
 
 async function lade(info) {
-  const ziel = neuPfad(info.version);
-  stand.datei = ziel;
-  const antwort = await net.fetch(QUELLE + 'Glimm.exe?t=' + Date.now(), { cache: 'no-store' });
+  fs.mkdirSync(ordner(), { recursive: true });
+  const ziel = path.join(ordner(), 'Glimm-Setup-' + String(info.version).replace(/[^0-9.]/g, '') + '.exe');
+  const antwort = await net.fetch(QUELLE + 'Glimm-Setup.exe?t=' + Date.now(), { cache: 'no-store' });
   if (!antwort.ok || !antwort.body) throw new Error('Download fehlgeschlagen (' + antwort.status + ')');
   const gesamt = Number(antwort.headers.get('content-length')) || 0;
   const hash = crypto.createHash('sha256');
@@ -108,21 +89,23 @@ async function lade(info) {
   } finally {
     await new Promise((r) => datei.end(r));
   }
-  if (hash.digest('hex').toLowerCase() !== info.sha256.toLowerCase()) {
+  if (hash.digest('hex').toLowerCase() !== info.setup_sha256.toLowerCase()) {
     try { fs.unlinkSync(ziel); } catch (e) { /* egal */ }
     throw new Error('Prüfsumme stimmt nicht, Update verworfen');
   }
+  setupDatei = ziel;
 }
 
 async function pruefe(vonHand) {
-  if (!exePfad()) { setze({ zustand: 'aus' }); return; }
+  if (!aktiv()) { setze({ zustand: 'aus' }); return; }
   if (laeuft || stand.zustand === 'bereit') return;
   laeuft = true;
   try {
     setze({ zustand: 'suche', fehler: '' });
     const info = await holeInfo();
     stand.geprueft = Date.now();
-    if (!istNeuer(info.version, app.getVersion())) { setze({ zustand: 'aktuell' }); return; }
+    // Die portable Version zieht immer in die Installation um, auch ohne neue Version
+    if (!stand.portabel && !istNeuer(info.version, app.getVersion())) { setze({ zustand: 'aktuell' }); return; }
     setze({ zustand: 'laedt', neu: info.version, prozent: 0 });
     await lade(info);
     setze({ zustand: 'bereit' });
@@ -135,14 +118,13 @@ async function pruefe(vonHand) {
 }
 
 function neuStarten(vorher) {
-  if (stand.zustand !== 'bereit' || !stand.datei || !fs.existsSync(stand.datei)) return false;
+  if (stand.zustand !== 'bereit' || !setupDatei || !fs.existsSync(setupDatei)) return false;
   if (vorher) vorher();
   try {
-    app.releaseSingleInstanceLock();
-    spawn(stand.datei, [ARG + hauptPfad()], { detached: true, stdio: 'ignore', cwd: path.dirname(stand.datei) }).unref();
+    // /S = unsichtbar, --updated = Update statt Neuinstallation, --force-run = danach Glimm starten
+    spawn(setupDatei, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore', cwd: ordner() }).unref();
   } catch (e) {
-    app.requestSingleInstanceLock();
-    setze({ zustand: 'fehler', fehler: 'Konnte die neue Version nicht starten: ' + e.message });
+    setze({ zustand: 'fehler', fehler: 'Konnte das Update nicht starten: ' + e.message });
     return false;
   }
   app.exit(0);
@@ -151,16 +133,15 @@ function neuStarten(vorher) {
 
 function starte(aufMelden, an) {
   melde = aufMelden;
-  ersetzeAlte();
-  raeumeAuf();
+  setTimeout(raeumeAuf, 20000);
   stelle(an);
 }
 
 function stelle(an) {
   clearTimeout(timer);
   clearInterval(timer);
-  if (!exePfad()) { stand.zustand = 'aus'; return; }
-  if (!an) return;
+  if (!aktiv()) { stand.zustand = 'aus'; return; }
+  if (!an && !stand.portabel) return;
   timer = setTimeout(() => {
     pruefe(false);
     timer = setInterval(() => pruefe(false), ALLE_ZWEI_STUNDEN);

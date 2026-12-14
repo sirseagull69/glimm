@@ -29,6 +29,7 @@ const SYMBOLE = {
   play: 'M8 5l11 7-11 7z',
   muell: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
   pfeil: 'M5 12h14M13 6l6 6-6 6',
+  haken: 'M5 12.5l4.5 4.5L19 7.5',
   stern: 'M12 4l2.5 5 5.5.8-4 3.9.9 5.5L12 16.6 7.1 19.2l.9-5.5-4-3.9 5.5-.8z',
   regler: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   griff: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
@@ -173,9 +174,9 @@ function fav(tab) {
     const sym = { einstellungen: 'zahnrad', verlauf: 'uhr', downloads: 'runter', lesezeichen: 'stern', anpassen: 'regler' }[tab.intern];
     if (sym) return el('span', { klasse: 'fav gk' }, symbol(sym));
     const f = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    f.setAttribute('viewBox', '0 0 64 64'); f.setAttribute('class', 'ic');
+    f.setAttribute('viewBox', '4 2 56 60'); f.setAttribute('class', 'ic fl');
     const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    p.setAttribute('d', FLAMME); p.setAttribute('style', 'stroke-width: 7');
+    p.setAttribute('d', FLAMME);
     f.append(p);
     return el('span', { klasse: 'fav gk' }, f);
   }
@@ -388,6 +389,8 @@ function baue() {
   document.getElementById('einstellungen').append(teile.eInhalt);
   teile.aInhalt = el('div', { klasse: 'blatt' });
   document.getElementById('anpassen').append(teile.aInhalt);
+  teile.wInhalt = el('div', { klasse: 'wk' });
+  document.getElementById('willkommen').append(teile.wInhalt);
 }
 
 /* ---------- Bestätigen für Löschknöpfe: erster Klick fragt, zweiter löscht ---------- */
@@ -580,24 +583,51 @@ function zeichne() {
 const tabKnoten = new Map();   // Tab-ID -> { el, sig }
 const gehendeTabs = new Set();
 let ersteLeiste = true;
+const WEICH = 'cubic-bezier(.22, 1, .36, 1)';
+function animiert() { return !document.body.classList.contains('ruhig'); }
 
-function klappeZu(knoten) {
-  if (!knoten || knoten.classList.contains('geht')) return;
+// Lage aller Tabs merken, dann nach der Änderung jeden Tab von alter zu neuer Lage gleiten lassen
+function merkeLagen() {
+  const m = new Map();
+  tabKnoten.forEach((k, id) => { if (k.el.isConnected) m.set(id, k.el.getBoundingClientRect()); });
+  return m;
+}
+function gleite(lagen) {
+  if (!lagen || !animiert()) return;
+  tabKnoten.forEach((k, id) => {
+    const alt = lagen.get(id);
+    if (!alt || !k.el.isConnected) return;
+    const neu = k.el.getBoundingClientRect();
+    const dx = alt.left - neu.left;
+    const dy = alt.top - neu.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    k.el.animate([{ transform: 'translate(' + dx + 'px, ' + dy + 'px)' }, { transform: 'none' }], { duration: 300, easing: WEICH });
+  });
+}
+// Geschlossener Tab: ein Abbild blendet an seiner Stelle aus, der echte ist sofort weg
+function geist(knoten) {
+  if (!animiert() || !knoten.isConnected) return;
   const r = knoten.getBoundingClientRect();
-  const seitlich = document.body.classList.contains('t-seitlich');
-  knoten.classList.remove('neu');
-  if (seitlich) knoten.style.height = r.height + 'px'; else knoten.style.maxWidth = r.width + 'px';
-  void knoten.offsetWidth;
-  knoten.classList.add('geht');
-  if (seitlich) knoten.style.height = '0px'; else knoten.style.maxWidth = '0px';
+  if (!r.width) return;
+  const g = knoten.cloneNode(true);
+  g.classList.remove('zieht', 'ziel-l', 'ziel-r');
+  Object.assign(g.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', pointerEvents: 'none', zIndex: '40', maxWidth: 'none' });
+  document.body.append(g);
+  g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(4px) scale(.94)' }], { duration: 170, easing: 'ease-in', fill: 'forwards' }).onfinish = () => g.remove();
+}
+function taucheAuf(knoten) {
+  if (!animiert()) return;
+  knoten.animate([{ opacity: 0, transform: 'translateY(6px) scale(.92)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: WEICH });
 }
 
 function schliesseTab(id) {
   if (gehendeTabs.has(id)) return;
   gehendeTabs.add(id);
+  const lagen = merkeLagen();
   const k = tabKnoten.get(id);
-  if (k) klappeZu(k.el);
-  setTimeout(() => sende('schliesse', { id: id }), 200);
+  if (k) { geist(k.el); k.el.remove(); tabKnoten.delete(id); }
+  gleite(lagen);
+  sende('schliesse', { id: id });
 }
 
 function baueTab(id) {
@@ -605,7 +635,6 @@ function baueTab(id) {
   const zu = el('span', { klasse: 'zu', role: 'button', 'aria-label': 'Tab schließen', title: 'Tab schließen (Strg+W)' }, symbol('x'));
   zu.addEventListener('click', (e) => { e.stopPropagation(); schliesseTab(id); });
   tab.addEventListener('auxclick', (e) => { if (e.button === 1) schliesseTab(id); });
-  tab.addEventListener('animationend', (e) => { if (e.target === tab) tab.classList.remove('neu'); });
   // Tabs per Ziehen sortieren
   tab.draggable = true;
   const rechtsVon = (e) => {
@@ -644,28 +673,24 @@ function baueTab(id) {
 }
 
 function zeichneLeiste() {
-  const liste = imBereich();
-  const ids = new Set(liste.map((t) => t.id));
   [...gehendeTabs].forEach((id) => { if (!z.tabs.some((t) => t.id === id)) gehendeTabs.delete(id); });
-  // Weg: schon zugeklappte sofort entfernen, sonst (z. B. Strg+W) erst zuklappen
+  const liste = imBereich().filter((t) => !gehendeTabs.has(t.id));
+  const ids = new Set(liste.map((t) => t.id));
+  const lagen = ersteLeiste ? null : merkeLagen();
+  const neue = [];
+  // Weg (z. B. per Strg+W geschlossen): Abbild ausblenden, echten Tab entfernen
   for (const [id, k] of tabKnoten) {
     if (ids.has(id)) continue;
     tabKnoten.delete(id);
-    if (!k.el.classList.contains('geht')) klappeZu(k.el);
-    setTimeout(() => k.el.remove(), 320);
+    geist(k.el);
+    k.el.remove();
   }
   liste.forEach((t) => {
     let k = tabKnoten.get(t.id);
     if (!k) {
       k = baueTab(t.id);
       tabKnoten.set(t.id, k);
-      if (!ersteLeiste) {
-        // Zielbreite schätzen (so breit wie die anderen Tabs), damit das Aufgehen gleichmäßig ausläuft
-        const nachbar = [...teile.tabs.children].find((x) => !x.classList.contains('geht'));
-        const breite = nachbar ? Math.min(200, Math.round(nachbar.getBoundingClientRect().width)) : 190;
-        k.el.style.setProperty('--zielb', breite + 'px');
-        k.el.classList.add('neu');
-      }
+      if (!ersteLeiste) neue.push(k.el);
     }
     const an = t.id === z.aktiv && !z.uebersicht;
     const sig = [an, t.laedt, t.titel, t.symbol, t.url, t.ton, t.intern, z.bereiche[0] && z.bereiche[0].farbe].join('|');
@@ -681,12 +706,12 @@ function zeichneLeiste() {
         k.zu].filter(Boolean));
     }
   });
-  // Reihenfolge nur anfassen, wenn sie sich geändert hat (Verschieben startet Animationen neu)
-  const jetzt = [...teile.tabs.children].filter((x) => !x.classList.contains('geht'));
+  // Reihenfolge nur anfassen, wenn sie sich geändert hat
+  const jetzt = [...teile.tabs.children];
   const soll = liste.map((t) => tabKnoten.get(t.id).el);
-  if (jetzt.length !== soll.length || jetzt.some((x, i) => x !== soll[i])) {
-    soll.forEach((x) => teile.tabs.append(x));
-  }
+  if (jetzt.length !== soll.length || jetzt.some((x, i) => x !== soll[i])) soll.forEach((x) => teile.tabs.append(x));
+  gleite(lagen);
+  neue.forEach(taucheAuf);
   ersteLeiste = false;
   teile.max.replaceChildren(symbol(z.maximiert ? 'klein' : 'max'));
   teile.max.setAttribute('aria-label', z.maximiert ? 'Verkleinern' : 'Maximieren');
@@ -858,7 +883,7 @@ function zeichneInhalt() {
   ueb.hidden = !zeigeUeb;
   fehler.hidden = !zeigeFehler;
   start.hidden = seite !== 'start';
-  ['einstellungen', 'verlauf', 'downloads', 'lesezeichen', 'anpassen'].forEach((n) => {
+  ['einstellungen', 'verlauf', 'downloads', 'lesezeichen', 'anpassen', 'willkommen'].forEach((n) => {
     const abschnitt = document.getElementById(n);
     const war = !abschnitt.hidden;
     abschnitt.hidden = seite !== n;
@@ -999,6 +1024,7 @@ function zeichneSeiten() {
   if (seite === 'downloads') zeichneDownloads();
   if (seite === 'lesezeichen') zeichneLesezeichen();
   if (seite === 'anpassen') zeichneAnpassen();
+  if (seite === 'willkommen') zeichneWillkommen();
 }
 
 function zeile(titel, text, steuerung) {
@@ -1314,7 +1340,7 @@ function zeichneAnpassen() {
 
   teile.aInhalt.replaceChildren(
     el('div', { klasse: 'seitenkopf' }, el('div', {}, el('h1', { text: 'Anpassen' }), el('div', { klasse: 'leise unter', text: 'Bau dir Glimm so zusammen, wie du arbeitest. Alles wirkt sofort.' })),
-      el('button', { klasse: 'knopf2', klick: () => sende('layoutZurueck') }, 'Aufbau zurücksetzen')),
+      el('div', { klasse: 'filter' }, el('button', { klasse: 'knopf2', klick: () => sende('seite', { name: 'willkommen' }) }, 'Einrichtung neu starten'), el('button', { klasse: 'knopf2', klick: () => sende('layoutZurueck') }, 'Aufbau zurücksetzen'))),
     el('div', { klasse: 'abau' },
       karte('Aufbau',
         zeile('Tabs', 'Oben wie in Chrome oder seitlich als Liste wie in Shift und Arc.', wahl('tabs', [['oben', 'Oben'], ['seitlich', 'Seitlich']])),
@@ -1333,4 +1359,121 @@ function zeichneAnpassen() {
       zeile('Lesezeichen, Verlauf, Downloads', 'Die Knöpfe unten in der Leiste. Anpassen und Einstellungen bleiben immer.', schalter('seitenKnoepfe', 'Seitenknöpfe'))),
     karte('Hintergrund',
       zeile('Bewegter Hintergrund', 'Sanft wandernde Farbflächen in deiner Akzentfarbe auf der Startseite und den Glimm-Seiten. Webseiten bleiben unberührt.', schalter('hintergrund', 'Bewegter Hintergrund'))));
+}
+
+/* ---------- Einrichtung beim ersten Start ---------- */
+
+const VORLAGEN = [
+  { id: 'klassisch', name: 'Klassisch', text: 'Tabs oben, schmale Leiste. Wie du es kennst, nur schöner.', design: 'daemmerung', farbe: '#FF7557', layout: { tabs: 'oben', seite: 'links', breite: 'kompakt' } },
+  { id: 'shift', name: 'Wie Shift', text: 'Tabs seitlich als Liste, deine Apps oben drüber. Alles auf einen Blick.', design: 'dunkel', farbe: '#8EDDB0,#8FB8FF', layout: { tabs: 'seitlich', seite: 'links' } },
+  { id: 'hell', name: 'Hell & klar', text: 'Helles Design, Leiste mit Namen. Gut fürs Büro und tagsüber.', design: 'hell', farbe: '#7C7CFF', layout: { tabs: 'oben', seite: 'links', breite: 'breit' } },
+  { id: 'fokus', name: 'Fokus', text: 'Schwarz und reduziert: nur die nötigsten Knöpfe, nichts lenkt ab.', design: 'schwarz', farbe: '#C9A7FF', layout: { tabs: 'seitlich', vor: false, neuLaden: false, stern: false, blocker: false, hintergrund: false } },
+  { id: 'wald', name: 'Waldlicht', text: 'Dunkles Grün mit Mint. Ruhig, warm und angenehm für lange Abende.', design: 'wald', farbe: '#8EDDB0', layout: { tabs: 'oben', breite: 'breit' } },
+  { id: 'abend', name: 'Abendrot', text: 'Pflaume mit Sonnenuntergang-Verlauf, Leiste rechts.', design: 'pflaume', farbe: '#FF7557,#F5C451', layout: { tabs: 'seitlich', seite: 'rechts' } },
+];
+
+const APP_VORSCHLAEGE = [
+  ['WhatsApp', 'https://web.whatsapp.com'], ['Outlook', 'https://outlook.office.com'], ['Teams', 'https://teams.microsoft.com'],
+  ['Gmail', 'https://mail.google.com'], ['Google Drive', 'https://drive.google.com'], ['Kalender', 'https://calendar.google.com'],
+  ['YouTube', 'https://www.youtube.com'], ['Spotify', 'https://open.spotify.com'], ['Netflix', 'https://www.netflix.com'],
+  ['Notion', 'https://www.notion.so'], ['GitHub', 'https://github.com'], ['Claude', 'https://claude.ai'],
+];
+const SCHRITTE = ['Stil', 'Farben', 'Aufbau', 'Apps', 'Fertig'];
+let wSchritt = 0;
+
+// Kleine Vorschau eines Aufbaus in bestimmten Farben
+function miniVorschau(design, farbe, layout, klein) {
+  const d = DESIGNS.find((x) => x[0] === design) || DESIGNS[0];
+  const fl = d[2], gr = d[3], tx = d[4];
+  const l = layout || {};
+  const seitlich = l.tabs === 'seitlich';
+  const akzent = farbFlaeche(farbe);
+  const blass = 'color-mix(in srgb, ' + tx + ' 18%, ' + fl + ')';
+  return el('div', { klasse: 'mini' + (seitlich ? ' seitlich' : '') + (l.seite === 'rechts' ? ' rechts' : '') + (l.breite === 'breit' && !seitlich ? ' breit' : ''), stil: { background: fl } },
+    seitlich ? null : el('div', { klasse: 'm-tabs' }, el('i', { stil: { background: akzent } }), el('i', { stil: { background: blass } }), el('i', { stil: { background: blass } })),
+    el('div', { klasse: 'm-zeile', stil: { background: blass } }),
+    el('div', { klasse: 'm-rumpf' },
+      el('div', { klasse: 'm-leiste' }, ...[0, 1, 2, 3].slice(0, seitlich ? 4 : 3).map((n) => el('i', { stil: { background: n === 0 ? akzent : blass } }))),
+      el('div', { klasse: 'm-inhalt', stil: { background: gr } })));
+}
+
+function zeichneWillkommen() {
+  const l = layout();
+  const b = z.bereiche[0];
+  const apps = leistenApps();
+  const sig = JSON.stringify([wSchritt, l, z.einst.design, z.einst.eigeneFarbe, b.farbe, apps.map((x) => x.url)]);
+  if (sig === teile.wSig) return;
+  teile.wSig = sig;
+  const gehe = (n) => { wSchritt = Math.max(0, Math.min(SCHRITTE.length - 1, n)); teile.wSig = ''; zeichneWillkommen(); document.getElementById('willkommen').scrollTop = 0; };
+
+  const punkte = el('div', { klasse: 'wk-punkte' }, ...SCHRITTE.map((s, i) =>
+    el('button', { klasse: (i === wSchritt ? 'an' : '') + (i < wSchritt ? ' fertig' : ''), klick: () => gehe(i) }, (i + 1) + ' · ' + s)));
+  const kopf = el('div', { klasse: 'wk-kopf' }, el('div', { klasse: 'wk-marke' }, logo(30), 'glimm'), punkte);
+
+  let titel = '', unter = '', inhalt = [];
+  if (wSchritt === 0) {
+    titel = 'Willkommen bei Glimm.';
+    unter = 'Such dir einen Stil aus. Glimm ändert sich sofort mit, und in den nächsten Schritten kannst du alles feinjustieren.';
+    const aktuell = VORLAGEN.find((v) => v.design === z.einst.design && v.farbe === b.farbe && Object.keys(v.layout).every((k) => l[k] === v.layout[k]));
+    inhalt = [el('div', { klasse: 'vorlagen' }, ...VORLAGEN.map((v) =>
+      el('button', { klasse: 'vorlage' + (aktuell && aktuell.id === v.id ? ' an' : ''), klick: () => sende('vorlage', { id: v.id }) },
+        miniVorschau(v.design, v.farbe, Object.assign({}, v.layout)),
+        el('div', { klasse: 'vtext' }, el('b', { text: v.name }), el('span', { klasse: 'leise', text: v.text })))))];
+  } else if (wSchritt === 1) {
+    titel = 'Deine Farben.';
+    unter = 'Ein Design für den Hintergrund und eine Akzentfarbe für Knöpfe, Markierungen und die Flamme. Zweifarbige Akzente laufen als Verlauf.';
+    const designs = el('div', { klasse: 'designs' });
+    DESIGNS.forEach((d) => {
+      const vorschau = el('i', { 'aria-hidden': 'true', stil: { background: d[2] } }, el('b', { stil: { background: d[3] } }), el('em', { stil: { background: d[4] } }));
+      designs.append(el('button', { klasse: 'dk' + (z.einst.design === d[0] ? ' an' : ''), klick: () => sende('design', { wert: d[0] }) }, vorschau, el('span', { text: d[1] })));
+    });
+    inhalt = [el('div', { klasse: 'wk-karte' }, el('div', { klasse: 'lbl', text: 'Design' }), designs),
+      el('div', { klasse: 'wk-karte' }, el('div', { klasse: 'lbl', text: 'Akzentfarbe' }), farbWahl(b.farbe, true))];
+  } else if (wSchritt === 2) {
+    titel = 'Wie soll Glimm aufgebaut sein?';
+    unter = 'Tabs oben wie in Chrome oder seitlich wie in Shift. Die Leiste mit deinen Apps kann links oder rechts sitzen.';
+    const gross = (schluessel, optionen) => el('div', { klasse: 'wahlgross' }, ...optionen.map((o) => {
+      const probe = Object.assign({}, l, { [schluessel]: o[0] });
+      return el('button', { klasse: l[schluessel] === o[0] ? 'an' : '', klick: () => sende('layout', { schluessel: schluessel, wert: o[0] }) }, miniVorschau(z.einst.design, b.farbe, probe), o[1]);
+    }));
+    inhalt = [
+      el('div', { klasse: 'wk-zwei' },
+        el('div', { klasse: 'wk-karte' }, el('div', { klasse: 'lbl', text: 'Tabs' }), gross('tabs', [['oben', 'Oben'], ['seitlich', 'Seitlich']])),
+        el('div', { klasse: 'wk-karte' }, el('div', { klasse: 'lbl', text: 'Leiste' }), gross('seite', [['links', 'Links'], ['rechts', 'Rechts']]))),
+      l.tabs === 'seitlich' ? null : el('div', { klasse: 'wk-zwei' },
+        el('div', { klasse: 'wk-karte' }, el('div', { klasse: 'lbl', text: 'Leistenbreite' }), gross('breite', [['kompakt', 'Nur Symbole'], ['breit', 'Mit Namen']])),
+        el('div', { klasse: 'wk-karte' }, el('div', { klasse: 'lbl', text: 'Bewegter Hintergrund' }),
+          el('div', { klasse: 'leise', text: 'Sanft wandernde Farbflächen auf der Startseite und den Glimm-Seiten.' }),
+          el('div', { klasse: 'filter' }, ...[[true, 'An'], [false, 'Aus']].map((o) =>
+            el('button', { klasse: 'fch' + ((l.hintergrund !== false) === o[0] ? ' an' : ''), text: o[1], klick: () => sende('layout', { schluessel: 'hintergrund', wert: o[0] }) })))))];
+  } else if (wSchritt === 3) {
+    titel = 'Deine Apps.';
+    unter = 'Was du oft offen hast, kommt in die Leiste. Ein Klick springt dann zum offenen Tab oder öffnet die App. Mehr hinzufügen geht später unter Anpassen.';
+    const drin = new Map(apps.map((x) => [x.url, x.index]));
+    inhalt = [el('div', { klasse: 'appwahl' }, ...APP_VORSCHLAEGE.map((v) => {
+      const url = v[1];
+      const an = drin.has(url);
+      const app = { name: v[0], url: url, b: v[0].charAt(0), farbe: farbeFuer(host(url)) };
+      const bild = el('span', { klasse: 'abild', text: app.b, stil: { color: app.farbe } });
+      ladeAppSymbol(app, bild, 22);
+      return el('button', { klasse: an ? 'an' : '', klick: () => (an ? sende('appWeg', { index: drin.get(url) }) : sende('appHinzu', { name: v[0], url: url })) },
+        el('span', { klasse: 'haken' }, symbol('haken')), bild, v[0]);
+    }))];
+  } else {
+    titel = '';
+    inhalt = [el('div', { klasse: 'wk-karte wk-ende' }, logo(72, false, true),
+      el('h1', { text: 'Fertig. Viel Spaß mit Glimm!' }),
+      el('div', { klasse: 'leise unter', text: 'Alles lässt sich jederzeit ändern: Farben unter Einstellungen, Aufbau und Apps unter Anpassen. Glimm hält sich selbst aktuell.' }))];
+  }
+
+  const letzter = wSchritt === SCHRITTE.length - 1;
+  const fuss = el('div', { klasse: 'wk-fuss' },
+    wSchritt === 0 ? el('button', { klasse: 'knopf2', klick: () => sende('eingerichtet') }, 'Überspringen')
+      : el('button', { klasse: 'knopf2', klick: () => gehe(wSchritt - 1) }, symbol('zurueck'), 'Zurück'),
+    letzter ? el('button', { klasse: 'knopf', klick: () => { wSchritt = 0; sende('eingerichtet'); } }, 'Los geht’s', symbol('pfeil'))
+      : el('button', { klasse: 'knopf', klick: () => gehe(wSchritt + 1) }, 'Weiter', symbol('pfeil')));
+
+  teile.wInhalt.replaceChildren(kopf,
+    el('div', { klasse: 'wk-inhalt' }, titel ? el('div', {}, el('h1', { text: titel }), el('div', { klasse: 'leise unter', text: unter })) : null, ...inhalt.filter(Boolean)),
+    fuss);
 }

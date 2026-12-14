@@ -29,11 +29,13 @@ jobs:
         shell: bash
         run: npm pkg set version="0.2.${{ github.run_number }}"
       - name: Portable EXE bauen
-        run: npx electron-builder --win portable --publish never
+        run: npx electron-builder --win nsis portable --publish never
       - uses: actions/upload-artifact@v4
         with:
           name: Glimm
-          path: dist/Glimm.exe
+          path: |
+            dist/Glimm-Setup.exe
+            dist/Glimm.exe
           if-no-files-found: error
       - name: Release "aktuell" erneuern
         shell: bash
@@ -42,10 +44,11 @@ jobs:
         run: |
           VERSION=$(node -p "require('./package.json').version")
           SHA=$(sha256sum dist/Glimm.exe | cut -d' ' -f1)
-          printf '{"version":"%s","sha256":"%s","commit":"%s"}\n' "$VERSION" "$SHA" "${GITHUB_SHA::7}" > dist/version.json
+          SETUP=$(sha256sum dist/Glimm-Setup.exe | cut -d' ' -f1)
+          printf '{"version":"%s","sha256":"%s","setup_sha256":"%s","commit":"%s"}\n' "$VERSION" "$SHA" "$SETUP" "${GITHUB_SHA::7}" > dist/version.json
           cat dist/version.json
           gh release delete aktuell --yes --cleanup-tag || true
-          gh release create aktuell dist/Glimm.exe dist/version.json \
+          gh release create aktuell dist/Glimm-Setup.exe dist/Glimm.exe dist/version.json \
             --title "Glimm – aktueller Stand" \
-            --notes "Automatisch gebaut aus Commit ${GITHUB_SHA::7}. Einfach Glimm.exe herunterladen und starten, eine Installation ist nicht noetig." \
+            --notes "Automatisch gebaut aus Commit ${GITHUB_SHA::7}. Glimm-Setup.exe herunterladen und starten: installiert ohne Adminrechte und aktualisiert sich danach selbst. Glimm.exe ist die portable Variante." \
             --target "$GITHUB_SHA"

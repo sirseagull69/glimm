@@ -10,7 +10,7 @@
   "scripts": {
     "start": "electron .",
     "check": "node --check main.js && node --check aktualisierung.js && node --check preload.js && node --check blockliste.js && node --check ui/app.js",
-    "build": "electron-builder --win portable --publish never"
+    "build": "electron-builder --win nsis portable --publish never"
   },
   "devDependencies": {
     "electron": "45.7.0",
@@ -30,6 +30,12 @@
     "win": {
       "target": [
         {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
           "target": "portable",
           "arch": [
             "x64"
@@ -40,6 +46,17 @@
     },
     "portable": {
       "artifactName": "Glimm.exe"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "allowElevation": false,
+      "artifactName": "Glimm-Setup.exe",
+      "shortcutName": "Glimm",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false
     }
   }
 }
