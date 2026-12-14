@@ -18,6 +18,7 @@ const SYMBOLE = {
   standort: 'M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5',
   glocke: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0',
   schluessel: 'M14.5 9.5a4 4 0 1 0-1.4 3L20 19.5M17 16.5l2-2M15 14.5l1.5-1.5',
+  puzzle: 'M10 4.5a2 2 0 0 1 4 0V6h4v4h-1.5a2 2 0 0 0 0 4H18v4h-4v-1.5a2 2 0 0 0-4 0V18H6v-4h1.5a2 2 0 0 0 0-4H6V6h4z',
   frage: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01',
   zurueck: 'M15 6l-6 6 6 6',
   vor: 'M9 6l6 6-6 6',
@@ -224,7 +225,7 @@ function orbit() {
 function fav(tab) {
   if (tab.intern) {
     // Glimm-Seiten: kleine Kachel im Akzent-Verlauf mit passendem Symbol
-    const sym = { einstellungen: 'zahnrad', verlauf: 'uhr', downloads: 'runter', lesezeichen: 'stern', anpassen: 'regler' }[tab.intern];
+    const sym = { einstellungen: 'zahnrad', verlauf: 'uhr', downloads: 'runter', lesezeichen: 'stern', anpassen: 'regler', erweiterungen: 'puzzle' }[tab.intern];
     if (sym) return el('span', { klasse: 'fav gk' }, symbol(sym));
     const f = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     f.setAttribute('viewBox', '4 2 56 60'); f.setAttribute('class', 'ic fl');
@@ -291,6 +292,7 @@ function baue() {
   teile.stern = el('button', { type: 'button', klasse: 'stern', 'aria-label': 'Lesezeichen', title: 'Lesezeichen setzen (Strg+D)', klick: (e) => sternFeld(e) }, symbol('stern'));
   teile.vbox = el('div', { klasse: 'vorschl', role: 'listbox', hidden: true });
   const formular = el('form', { klasse: 'adr' }, teile.adrSymbol, teile.adresse, teile.stern, teile.chip, teile.vbox);
+  teile.erw = el('div', { klasse: 'erwleiste', role: 'toolbar', 'aria-label': 'Erweiterungen' });
   formular.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = teile.adresse.value.trim();
@@ -335,7 +337,7 @@ function baue() {
   teile.ladebalken = el('div', { klasse: 'ladebalken', 'aria-hidden': 'true' }, el('i'));
   teile.privatHinweis = el('span', { klasse: 'pille privatpille', title: 'Privates Fenster: kein Verlauf, keine Cookies nach dem Schließen' }, symbol('maske'), 'Privat');
   teile.claude = el('span', { klasse: 'pille claudepille', hidden: true, title: 'Claude bedient Glimm gerade über den Konnektor (Einstellungen › Claude)' }, symbol('funke'), 'Claude');
-  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.claude, teile.privatHinweis, teile.update, teile.alle, teile.fensterZeile, teile.ladebalken);
+  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.erw, teile.claude, teile.privatHinweis, teile.update, teile.alle, teile.fensterZeile, teile.ladebalken);
 
   // App-Leiste
   const apps = document.getElementById('apps');
@@ -450,6 +452,8 @@ function baue() {
   document.getElementById('einstellungen').append(teile.eInhalt);
   teile.aInhalt = el('div', { klasse: 'blatt' });
   document.getElementById('anpassen').append(teile.aInhalt);
+  teile.xInhalt = el('div', { klasse: 'blatt' });
+  document.getElementById('erweiterungen').append(teile.xInhalt);
   teile.wInhalt = el('div', { klasse: 'wk' });
   document.getElementById('willkommen').append(teile.wInhalt);
 }
@@ -874,6 +878,7 @@ function zeichneZeile() {
   teile.update.hidden = u.zustand !== 'bereit';
   if (u.zustand === 'bereit') teile.update.replaceChildren(symbol('neu'), 'Neu starten', el('small', { text: 'v' + u.neu }));
   teile.alle.replaceChildren(symbol('raster'), 'Alle Tabs', el('small', { text: String(imBereich().length) }));
+  zeichneErwKnoepfe();
 }
 
 // Leiste für Erlaubnis-Fragen (Standort, Kamera ...) unter der Adresszeile.
@@ -1008,7 +1013,7 @@ function zeichneInhalt() {
   ueb.hidden = !zeigeUeb;
   fehler.hidden = !zeigeFehler;
   start.hidden = seite !== 'start';
-  ['einstellungen', 'verlauf', 'downloads', 'lesezeichen', 'anpassen', 'willkommen'].forEach((n) => {
+  ['einstellungen', 'verlauf', 'downloads', 'lesezeichen', 'anpassen', 'willkommen', 'erweiterungen'].forEach((n) => {
     const abschnitt = document.getElementById(n);
     const war = !abschnitt.hidden;
     abschnitt.hidden = seite !== n;
@@ -1158,6 +1163,7 @@ function zeichneSeiten() {
   if (seite === 'lesezeichen') zeichneLesezeichen();
   if (seite === 'anpassen') zeichneAnpassen();
   if (seite === 'willkommen') zeichneWillkommen();
+  if (seite === 'erweiterungen') zeichneErweiterungen();
 }
 
 function zeile(titel, text, steuerung) {
@@ -1226,6 +1232,7 @@ function zeichneEinstellungen() {
       ...((z.pw && z.pw.liste) || []).map((p, i) => zeile(p.host, p.user || 'ohne Benutzername', el('button', { klasse: 'knopf2', klick: () => sende('pwWeg', { index: i }) }, symbol('muell'), 'Löschen')))),
     karteClaude(schalter),
     karteSync(),
+    karte('Erweiterungen', zeile('Chrome-Erweiterungen', 'Dark Reader, Bitwarden und Co. aus dem Chrome Web Store. Installieren, an- und ausschalten, entfernen.', el('button', { klasse: 'knopf2', klick: () => sende('seite', { name: 'erweiterungen' }) }, 'Verwalten', symbol('pfeil')))),
     karte('Aufbau', zeile('Glimm zusammenbauen', 'Tabs oben oder seitlich, Leiste links oder rechts, eigene Apps, Knöpfe ein- und ausblenden.', el('button', { klasse: 'knopf2', klick: () => sende('seite', { name: 'anpassen' }) }, 'Anpassen', symbol('pfeil')))),
     karte('Suche', zeile('Suchmaschine', 'Wird benutzt, wenn du in die Adresszeile etwas anderes als eine Adresse tippst.', suche)),
     karte('Start', zeile('Letzte Tabs wieder öffnen', 'Beim Start sind deine Tabs wieder da. Sie laden erst, wenn du sie anklickst.', schalter(z.einst.wiederherstellen, 'wiederherstellen', 'Letzte Tabs wieder öffnen'))),
@@ -1783,6 +1790,98 @@ function zeichneAnpassen() {
       zeile('Lesezeichen, Verlauf, Downloads', 'Die Knöpfe unten in der Leiste. Anpassen und Einstellungen bleiben immer.', schalter('seitenKnoepfe', 'Seitenknöpfe'))),
     karte('Hintergrund',
       zeile('Bewegter Hintergrund', 'Sanft wandernde Farbflächen in deiner Akzentfarbe auf der Startseite und den Glimm-Seiten. Webseiten bleiben unberührt.', schalter('hintergrund', 'Bewegter Hintergrund'))));
+}
+
+/* ---------- Erweiterungen ---------- */
+
+// Knöpfe der Erweiterungen rechts neben der Adresszeile (wie in Chrome).
+// Klick öffnet das Popup der Erweiterung, Rechtsklick das Glimm-Menü dazu.
+const erwKnoten = new Map();   // ID -> { knopf, bild, zahl, sig }
+function zeichneErwKnoepfe() {
+  const liste = (z.erw && z.erw.knoepfe) || [];
+  const da = new Set(liste.map((k) => k.id));
+  erwKnoten.forEach((k, id) => { if (!da.has(id)) { k.knopf.remove(); erwKnoten.delete(id); } });
+  liste.forEach((k, i) => {
+    let n = erwKnoten.get(k.id);
+    if (!n) {
+      const bild = el('img', { alt: '', draggable: 'false' });
+      const buchstabe = el('span', { klasse: 'erwb' });
+      const zahl = el('span', { klasse: 'erwzahl', hidden: true });
+      const knopf = el('button', { type: 'button', klasse: 'ib erwk' }, bild, buchstabe, zahl);
+      bild.addEventListener('error', () => { bild.hidden = true; buchstabe.hidden = false; });
+      bild.addEventListener('load', () => { bild.hidden = false; buchstabe.hidden = true; });
+      const rahmen = () => { const r = knopf.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+      knopf.addEventListener('click', () => sende('erwKlick', { id: k.id, rahmen: rahmen() }));
+      knopf.addEventListener('contextmenu', (e) => { e.preventDefault(); const r = rahmen(); sende('erwMenue', { id: k.id, x: r.x, y: r.y + r.h + 6 }); });
+      n = { knopf: knopf, bild: bild, buchstabe: buchstabe, zahl: zahl, sig: '' };
+      erwKnoten.set(k.id, n);
+    }
+    if (teile.erw.children[i] !== n.knopf) teile.erw.insertBefore(n.knopf, teile.erw.children[i] || null);
+    const sig = JSON.stringify(k);
+    if (sig === n.sig) return;
+    n.sig = sig;
+    n.knopf.title = k.titel || k.name;
+    n.knopf.setAttribute('aria-label', k.titel || k.name);
+    n.buchstabe.textContent = (k.name || '?').trim().charAt(0).toUpperCase();
+    if (n.bild.getAttribute('src') !== k.symbol) n.bild.src = k.symbol;
+    n.zahl.hidden = !k.text;
+    n.zahl.textContent = k.text;
+  });
+  teile.erw.hidden = !liste.length;
+}
+
+// Beliebte Erweiterungen, die in Glimm laufen (zum schnellen Installieren)
+const ERW_TIPPS = [
+  { id: 'eimadpbcbfnmbkopoojfekhnkhdbieeh', name: 'Dark Reader' },
+  { id: 'nngceckbapebfimnlniiiahkandclblb', name: 'Bitwarden' },
+];
+let erwEingabe = '';
+function zeichneErweiterungen() {
+  const e = z.erw || {};
+  const liste = e.liste || [];
+  const sig = JSON.stringify([liste, e.meldung, e.laeuft, z.privat]);
+  if (sig === teile.xSig) return;
+  teile.xSig = sig;
+
+  const feld = el('input', { type: 'text', placeholder: 'Link aus dem Chrome Web Store oder ID der Erweiterung', spellcheck: 'false', value: erwEingabe, 'aria-label': 'Link oder ID' });
+  feld.addEventListener('input', () => { erwEingabe = feld.value; });
+  const form = el('form', { klasse: 'aform erwform' }, feld, el('button', { type: 'submit', klasse: 'knopf2 voll', disabled: e.laeuft ? true : null }, symbol('plus'), 'Hinzufügen'));
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (!feld.value.trim()) { feld.focus(); return; }
+    sende('erwInstallieren', { text: feld.value });
+    erwEingabe = '';
+  });
+  const drin = new Set(liste.map((x) => x.id));
+  const tipps = ERW_TIPPS.filter((t) => !drin.has(t.id));
+
+  const reihen = el('div', { klasse: 'aliste' });
+  liste.forEach((x) => {
+    const bild = el('span', { klasse: 'abild' }, x.bild ? el('img', { src: x.bild, alt: '', width: '22', height: '22' }) : symbol('puzzle'));
+    reihen.append(el('div', { klasse: 'areihe erwreihe' + (x.an ? '' : ' aus') },
+      bild,
+      el('div', { klasse: 'atext' }, el('b', { text: x.name }),
+        el('span', { klasse: 'leise', text: 'Version ' + x.version + (x.quelle === 'ordner' ? ' · aus Ordner' : '') + (x.text ? ' · ' + x.text : ''), title: x.text || null }),
+        x.hinweis ? el('span', { klasse: 'erwhinweis', text: x.hinweis }) : null),
+      x.optionen && x.an ? el('button', { klasse: 'ib klein', 'aria-label': 'Optionen von ' + x.name, title: 'Optionen', klick: () => sende('erwOptionen', { id: x.id }) }, symbol('zahnrad')) : null,
+      el('button', { klasse: 'ib klein', 'aria-label': x.name + ' entfernen', title: 'Entfernen', klick: () => sende('erwEntfernen', { id: x.id }) }, symbol('muell')),
+      el('button', { klasse: 'tg' + (x.an ? ' an' : ''), 'aria-label': x.name + ' eingeschaltet', 'aria-pressed': x.an ? 'true' : 'false', title: x.an ? 'Ausschalten' : 'Einschalten', klick: () => sende('erwSchalten', { id: x.id, an: !x.an }) })));
+  });
+  if (!liste.length) reihen.append(leerZustand('Noch keine Erweiterungen. Such dir eine im Chrome Web Store aus.'));
+
+  teile.xInhalt.replaceChildren(
+    el('div', { klasse: 'seitenkopf' },
+      el('div', {}, el('h1', { text: 'Erweiterungen' }), el('div', { klasse: 'leise unter', text: z.privat ? 'In privaten Fenstern sind sie aus, verwalten geht trotzdem.' : 'Aus dem Chrome Web Store. In privaten Fenstern sind sie aus.' })),
+      el('div', { klasse: 'filter' },
+        el('button', { klasse: 'knopf2', klick: () => sende('erwOrdner') }, symbol('ordner'), 'Ordner laden'),
+        el('button', { klasse: 'knopf', klick: () => sende('erwStore') }, 'Chrome Web Store', symbol('pfeil')))),
+    karte('Hinzufügen',
+      el('div', { klasse: 'leise', text: 'Im Chrome Web Store auf „Hinzufügen“ klicken, oder den Link der Erweiterung hier einfügen.' }),
+      form,
+      e.meldung ? el('div', { klasse: 'upd-t erwmeldung', text: e.meldung }) : null,
+      tipps.length ? el('div', { klasse: 'filter' }, el('span', { klasse: 'leise', text: 'Läuft gut in Glimm:' }),
+        ...tipps.map((t) => el('button', { klasse: 'fch', disabled: e.laeuft ? true : null, klick: () => sende('erwInstallieren', { text: t.id }) }, symbol('plus'), t.name))) : null),
+    karte('Installiert' + (liste.length ? ' · ' + liste.length : ''), reihen));
 }
 
 /* ---------- Einrichtung beim ersten Start ---------- */

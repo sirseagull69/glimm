@@ -55,6 +55,23 @@ Tabs auflisten, öffnen, wechseln und schließen, Seiten aufrufen, lesen, scroll
   Anfragen aus Webseiten werden abgelehnt. Private Fenster, Passwörter, Verlauf und Cookies sieht Claude nie, Passwortfelder füllt der
   Konnektor nicht aus, und es gibt kein freies JavaScript. Solange Claude etwas tut, zeigt die Adresszeile eine „Claude“-Pille.
 
+## Erweiterungen
+
+Glimm kann Chrome-Erweiterungen (Manifest V3) aus dem Chrome Web Store installieren, über
+[electron-chrome-extensions](https://github.com/samuelmaddock/electron-browser-shell) und electron-chrome-web-store.
+
+- **Installieren:** im Chrome Web Store auf „Hinzufügen“ klicken (Glimm fragt vorher nach), oder unter
+  `glimm://erweiterungen` den Link bzw. die ID einfügen. Entpackte Erweiterungen lädt „Ordner laden“.
+- **Verwalten:** `glimm://erweiterungen` (auch über Einstellungen › Erweiterungen): an/aus, Optionen, entfernen.
+  Updates holt Glimm selbst aus dem Web Store.
+- **Knöpfe:** rechts neben der Adresszeile, Klick öffnet das Popup, Rechtsklick das Menü (Optionen, Ausschalten, Entfernen).
+- **Private Fenster:** keine Erweiterungen.
+- Ablage: `Erweiterungen/` im Glimm-Ordner, ausgeschaltete und Ordner-Erweiterungen in `erweiterungen.json`.
+- Getestet: Dark Reader und Bitwarden laufen. Werbeblocker nach Manifest V3 (uBlock Origin Lite, AdGuard …) blocken
+  nichts, weil Electron `declarativeNetRequest` nicht kann. Der eingebaute Glimm-Blocker bleibt dafür zuständig.
+- Test: `GLIMM_TEST_DATEI=./test/erweiterungen.js GLIMM_ERW_ORDNER=<Ordner mit entpackten Erweiterungen>`.
+  Service Worker der Erweiterungen brauchen die Chromium-Sandbox, also nicht mit `--no-sandbox` testen.
+
 ## Tastenkürzel
 
 | Kürzel | Aktion |
@@ -79,7 +96,7 @@ Tabs auflisten, öffnen, wechseln und schließen, Seiten aufrufen, lesen, scroll
 
 ## Was noch fehlt
 
-Passwörter, Chrome-Erweiterungen, automatische Updates.
+Werbeblocker-Erweiterungen nach Manifest V3 (siehe oben).
 Der Werbeblocker ist bewusst simpel und kein Ersatz für eine richtige Filterliste.
 
 ## Selbst bauen

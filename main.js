@@ -8,6 +8,7 @@ const BLOCKLISTE = require('./blockliste.js');
 const update = require('./aktualisierung.js');
 const erstelleKonnektor = require('./konnektor.js');
 const erstelleSync = require('./sync.js');
+const erstelleErweiterungen = require('./erweiterungen.js');
 const crypto = require('crypto');
 
 // Maße der Oberfläche in Pixeln. Müssen zu ui/app.css passen.
@@ -31,7 +32,7 @@ function istGoogleAnmeldung(url) {
 }
 const START = 'glimm://start';
 // Eigene Seiten von Glimm, erreichbar unter glimm://name
-const SEITEN = { start: 'Neuer Tab', einstellungen: 'Einstellungen', verlauf: 'Verlauf', downloads: 'Downloads', lesezeichen: 'Lesezeichen', anpassen: 'Anpassen', willkommen: 'Einrichten' };
+const SEITEN = { start: 'Neuer Tab', einstellungen: 'Einstellungen', verlauf: 'Verlauf', downloads: 'Downloads', lesezeichen: 'Lesezeichen', anpassen: 'Anpassen', willkommen: 'Einrichten', erweiterungen: 'Erweiterungen' };
 // Fertige Stil-Vorlagen für die Einrichtung (müssen zu VORLAGEN in ui/app.js passen)
 const VORLAGEN = [
   { id: 'klassisch', name: 'Klassisch', text: 'Tabs oben, schmale Leiste. Wie du es kennst, nur schöner.', design: 'daemmerung', farbe: '#FF7557', layout: { tabs: 'oben', seite: 'links', breite: 'kompakt' } },
@@ -212,6 +213,7 @@ function zuAdresse(text) {
 }
 
 function erlaubteAdresse(url) {
+  if (/^chrome-extension:/i.test(url)) return erw.erlaubt(url);   // nur geladene Erweiterungen
   return /^(https?|file|about|data|blob|view-source):/i.test(url);
 }
 
@@ -434,6 +436,7 @@ function neuerTab(adresse, opt) {
   tabs.set(tab.id, tab);
   reihenfolge.push(tab.id);
   verdrahte(tab);
+  if (!privat) erw.tabDazu(view.webContents, fenster);
 
   if (!seite) {
     if (o.schlafend) tab.schlafend = true;
@@ -642,6 +645,8 @@ function zeigeMenue(tab, p) {
     punkte.push({ text: 'Drucken …', sym: 'drucker', kuerzel: 'Strg+P', tu: () => wc.print() });
     punkte.push('-');
   }
+  const vonErweiterungen = tab.privat ? [] : erw.menuePunkte(wc, p);
+  if (vonErweiterungen.length) { vonErweiterungen.forEach((x) => punkte.push(Object.assign({ sym: 'puzzle' }, x))); punkte.push('-'); }
   punkte.push({ text: 'Untersuchen', sym: 'code', kuerzel: 'F12', tu: () => wc.inspectElement(p.x, p.y) });
   oeffneMenue(r.x + p.x, r.y + p.y, punkte);
 }
@@ -716,6 +721,7 @@ function waehle(id) {
   aktiv = id;
   bereich = tab.bereich;
   zuletztAktiv[bereich] = id;
+  if (!tab.privat) erw.tabGewaehlt(tab.view.webContents);
   uebersicht = false;
   ueberlagert = false;
   ueberlagertWunsch = false;
@@ -887,6 +893,7 @@ function zustand() {
     einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: einst.apps || [], eigeneFarbe: einst.eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor },
     konnektor: konnektorStand(),
     sync: sync.stand(),
+    erw: erwStand(),
     claudeAktiv: !!(einst.konnektor && aktuellesF && !aktuellesF.privat && Date.now() - (aktuellesF.claudeZeit || 0) < CLAUDE_ANZEIGE),
     pw: { moeglich: pwMoeglich(), liste: pwLaden().map((x) => ({ host: hostVon(x.origin), user: x.user })) },
     update: update.stand(),
@@ -1093,7 +1100,13 @@ function loescheDaten(was) {
   const aufgaben = [];
   BEREICHE.forEach((b) => {
     const ses = sitzungFuer(b.id);
-    if (was === 'cookies' || was === 'alles') aufgaben.push(ses.clearStorageData());
+    // Speicher der Erweiterungen (z. B. Bitwarden-Tresor, Einstellungen) bleibt dabei stehen
+    const erwHerkunft = b.id === 'privat' ? erw.stand().liste.map((e) => 'chrome-extension://' + e.id) : [];
+    if (was === 'cookies' || was === 'alles') {
+      aufgaben.push(erwHerkunft.length
+        ? ses.clearData({ dataTypes: ['cookies', 'localStorage', 'indexedDB', 'serviceWorkers', 'fileSystems', 'webSQL'], excludeOrigins: erwHerkunft })
+        : ses.clearStorageData());
+    }
     if (was === 'cache' || was === 'alles') aufgaben.push(ses.clearCache());
   });
   Promise.all(aufgaben).catch(() => {}).then(() => { meldeZustand(); merke(); });
@@ -1311,6 +1324,14 @@ function befehl(typ, d) {
       if (d && Number.isInteger(d.index) && pwLaden()[d.index]) { pwListe.splice(d.index, 1); pwSichern(); meldeZustand(); }
       break;
     case 'passwoerter': einst.passwoerter = !einst.passwoerter; meldeZustand(); merke(); break;
+    case 'erwKlick': { if (d && tab && !aktuellesF.privat) erw.klick(String(d.id), tab.view.webContents, d.rahmen); break; }
+    case 'erwMenue': if (d) erwMenue(String(d.id), Number(d.x) || 0, Number(d.y) || 0); break;
+    case 'erwInstallieren': if (d) erw.installiere(String(d.text || '').slice(0, 500)); break;
+    case 'erwOrdner': erw.ordnerLaden(fenster); break;
+    case 'erwSchalten': if (d) erw.schalte(String(d.id), !!d.an); break;
+    case 'erwEntfernen': if (d) erw.entferne(String(d.id)); break;
+    case 'erwOptionen': if (d) { const u = erw.optionenAdresse(String(d.id)); if (u) imNormalenFenster(u); } break;
+    case 'erwStore': imNormalenFenster('https://chromewebstore.google.com/category/extensions?hl=de'); break;
     case 'konnektor': konnektorSchalten(!einst.konnektor); meldeZustand(); merke(); break;
     case 'konnektorNeu': konnektorDaten(true); konnektorSchreiben(); konnektor.setzeSchluessel(konnektorDaten().schluessel); konnektorMeldung = 'Neuer Schlüssel. Trag Glimm in Claude neu ein.'; meldeZustand(); break;
     case 'konnektorKopieren':
@@ -1719,6 +1740,7 @@ function verschiebeTab(id, ziel, vor) {
   fenster.contentView.addChildView(tab.view);
   schwebeNachOben(ziel);
   tab.fenster = ziel.id;
+  if (!tab.privat) erw.tabUmgezogen(tab.view.webContents, fenster);
   const s = vor && reihenfolge.includes(vor) ? reihenfolge.indexOf(vor) : reihenfolge.length;
   reihenfolge.splice(s, 0, id);
   waehle(id);
@@ -1896,6 +1918,81 @@ function claudeTab(t) {
   if (!f || f.privat) return null;
   return { id: t.id, wc: t.view.webContents, intern: t.intern, schlafend: t.schlafend, url: t.url, titel: t.titel };
 }
+/* ---------- Chrome-Erweiterungen ----------
+   Laufen nur in der normalen Sitzung (siehe erweiterungen.js). Private Fenster haben
+   eine eigene Sitzung ohne Erweiterungen und zeigen keine Erweiterungsknöpfe. */
+function normalesFenster(winId) {
+  const liste = [...fensterListe.values()].filter((f) => f.win && !f.win.isDestroyed() && !f.privat);
+  if (winId) { const f = liste.find((x) => x.win.id === winId); if (f) return f; }
+  if (aktuellesF && !aktuellesF.privat && liste.includes(aktuellesF)) return aktuellesF;
+  return liste.sort((a, b) => b.fokusZeit - a.fokusZeit)[0] || null;
+}
+// Adresse in einem normalen Fenster öffnen (aus privaten Fenstern heraus im zuletzt benutzten)
+function imNormalenFenster(url) {
+  const f = normalesFenster();
+  if (!f) { neuesFenster(url); return; }
+  nimm(f);
+  neuerTab(url);
+  f.win.focus();
+}
+function erwStand() {
+  const privat = !!(aktuellesF && aktuellesF.privat);
+  const t = tabs.get(aktiv);
+  const raus = { knoepfe: privat || !t ? [] : erw.knoepfe(t.view.webContents) };
+  if (reihenfolge.some((id) => tabs.get(id).intern === 'erweiterungen')) Object.assign(raus, erw.stand());
+  return raus;
+}
+function erwMenue(id, x, y) {
+  const k = erw.stand().liste.find((e) => e.id === id);
+  if (!k) return;
+  oeffneMenue(x, y, [
+    { text: k.name, sym: 'puzzle', aus: true },
+    '-',
+    k.optionen ? { text: 'Optionen', sym: 'zahnrad', tu: () => { const u = erw.optionenAdresse(id); if (u) imNormalenFenster(u); } } : null,
+    { text: 'Erweiterungen verwalten', sym: 'regler', tu: () => oeffneSeite('erweiterungen') },
+    '-',
+    { text: 'Ausschalten', sym: 'pause', tu: () => erw.schalte(id, false) },
+    { text: 'Entfernen', sym: 'muell', gefahr: true, tu: () => erw.entferne(id) },
+  ]);
+}
+const erw = erstelleErweiterungen({
+  sitzung: () => sitzungFuer('privat'),
+  neuerTab(url, aktivieren, winId) {
+    const f = normalesFenster(winId) || erstelleFenster();
+    nimm(f);
+    const ziel = url ? String(url) : START;
+    const t = neuerTab(seiteVon(ziel) || erlaubteAdresse(ziel) ? ziel : START, { aktivieren: aktivieren });
+    if (aktivieren) f.win.focus();
+    return [t.view.webContents, f.win];
+  },
+  waehleInhalt(wc) {
+    const t = tabVonInhalt(wc.id);
+    const f = t && fensterVon(t);
+    if (!t || !f) return;
+    nimm(f);
+    if (aktiv !== t.id) waehle(t.id);
+  },
+  schliesseInhalt(wc) {
+    const t = tabVonInhalt(wc.id);
+    if (t && imFensterVon(t)) schliesse(t.id);
+  },
+  neuesFenster(url) {
+    const u = url && (erlaubteAdresse(String(url)) || seiteVon(String(url))) ? String(url) : null;
+    return neuesFenster(u).win;
+  },
+  frage(text, ja, wc) {
+    return new Promise((fertig) => {
+      const t = wc ? tabVonInhalt(wc.id) : tabs.get(aktiv);
+      if (!t || t.privat || !imFensterVon(t)) return fertig(false);
+      if (t.frage) beantworte(t, false);
+      t.frage = { art: 'puzzle', text: text, ja: ja, nein: 'Abbrechen', antwort: (x) => fertig(!!x) };
+      ordneAn();
+      meldeZustand();
+    });
+  },
+  gemeldet() { meldeZustand(); }
+});
+
 const konnektor = erstelleKonnektor({
   tabs() {
     const reihe = [...fensterListe.values()].filter((f) => f.win && !f.win.isDestroyed() && !f.privat);
@@ -1947,6 +2044,7 @@ function starteGlimm() {
   Menu.setApplicationMenu(null);
   const daten = ladeSitzung();
   appsVorbereiten();
+  erw.starte();
   stelleWiederHer(daten);
   update.starte(meldeZustand, einst.autoUpdate);
   if (einst.konnektor) konnektorSchalten(true);
@@ -1961,6 +2059,7 @@ function starteGlimm() {
       fensterListe: () => [...fensterListe.values()],
       zustand: () => { sichere(); return zustand(); },
       verschiebeTab: verschiebeTab,
+      erw: erw,
       lade: (u) => tabs.get(aktiv).view.webContents.downloadURL(u),
       sync: sync,
       tabWc: (f) => { if (f) nimm(f); sichere(); const t = tabs.get(aktiv); return t ? t.view.webContents : null; }

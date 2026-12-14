@@ -1053,3 +1053,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, [role=button]:focus-
 .sf-ordner input { height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--linie); background: var(--grund); outline: 0; user-select: text; font-size: 13px; color: var(--text); transition: border-color .2s; }
 .sf-ordner input:focus { border-color: var(--at); }
 .sf-ordner input[hidden] { display: none; }
+/* ---------- Erweiterungen ---------- */
+/* Knöpfe neben der Adresszeile: wie .ib, Symbol der Erweiterung statt Linie */
+.erwleiste { display: flex; align-items: center; gap: 2px; margin-right: 4px; }
+.erwleiste[hidden] { display: none; }
+.erwk { position: relative; }
+.erwk img { width: 18px; height: 18px; object-fit: contain; pointer-events: none; }
+.erwk .erwb { width: 20px; height: 20px; border-radius: 6px; background: var(--flaeche3); color: var(--text); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.erwk .erwb[hidden], .erwk img[hidden] { display: none; }
+.erwzahl { position: absolute; right: 1px; bottom: 2px; min-width: 15px; height: 14px; padding: 0 3px; border-radius: 7px; background: var(--verlauf); color: #151214; font-size: 9.5px; font-weight: 800; line-height: 14px; text-align: center; border: 1.5px solid var(--flaeche); pointer-events: none; }
+.erwzahl[hidden] { display: none; }
+/* Liste unter glimm://erweiterungen: Zeilen wie die Apps in „Anpassen“ */
+.erwreihe { cursor: default; }
+.erwreihe.aus .abild, .erwreihe.aus .atext { opacity: .5; }
+.erwreihe .atext span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.erwreihe .abild img { width: 22px; height: 22px; object-fit: contain; }
+.erwreihe .abild .ic { width: 16px; height: 16px; color: var(--at); }
+.erwform { grid-template-columns: 1fr auto; }
+.erwform .knopf2 { display: flex; align-items: center; gap: 6px; }
+.erwform .knopf2[disabled] { opacity: .5; pointer-events: none; }
+.erwmeldung { color: var(--text); }
+.erwhinweis { font-size: 12px; color: var(--at); }
