@@ -1561,11 +1561,11 @@ function setzeSchwebe(f, d) {
   let b;
   if (d.modal) b = { x: 0, y: 0, width: breite, height: hoehe };
   else {
-    const rand = 28;   // Platz für den Schatten
+    const rand = 48;   // Platz für den Schatten (sonst wird er hart abgeschnitten)
     const x1 = Math.max(0, Math.min(...rects.map((r) => r.x)) - rand);
     const y1 = Math.max(0, Math.min(...rects.map((r) => r.y)) - 6);
     const x2 = Math.min(breite, Math.max(...rects.map((r) => r.x + r.w)) + rand);
-    const y2 = Math.min(hoehe, Math.max(...rects.map((r) => r.y + r.h)) + rand + 12);
+    const y2 = Math.min(hoehe, Math.max(...rects.map((r) => r.y + r.h)) + rand + 8);
     b = { x: Math.round(x1), y: Math.round(y1), width: Math.max(1, Math.round(x2 - x1)), height: Math.max(1, Math.round(y2 - y1)) };
   }
   s.view.setBounds(b);

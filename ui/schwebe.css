@@ -40,3 +40,6 @@ body.schwebe { display: block; }
 
 kbd { margin-left: auto; padding-left: 18px; font-family: inherit; font-size: 11.5px; color: var(--leise); }
 .keintrag[disabled] { opacity: .4; pointer-events: none; }
+
+/* Schatten so weich, dass er innerhalb der Ebene ausläuft */
+body.schwebe .sfeld, body.schwebe .kmenue, body.schwebe .sfind { box-shadow: 0 12px 32px rgba(0, 0, 0, .28), 0 1px 4px rgba(0, 0, 0, .16); }
