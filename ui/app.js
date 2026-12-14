@@ -365,7 +365,8 @@ function baue() {
   apps.append(teile.kopf);
   teile.appLeiste = el('div', { klasse: 'appleiste' });
   teile.apps = [];
-  apps.append(teile.appLeiste);
+  // Überschrift nur in der Leiste mit Namen sichtbar
+  apps.append(el('div', { klasse: 'lbl aueber', text: 'Apps' }), teile.appLeiste);
   teile.luecke = el('span', { klasse: 'luecke' });
   apps.append(teile.luecke);
   teile.unten = el('div', { klasse: 'unten' });

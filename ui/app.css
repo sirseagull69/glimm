@@ -671,8 +671,6 @@ h1, h2, h3, .marke, .pille, .knopf, .knopf2, .lbl, .dk span { font-family: 'Outf
 .farbwahl small { font-size: 11px; color: var(--leise); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
 .sw.zwei { position: relative; }
 
-.tab { overflow: hidden; }
-.tab.an { box-shadow: inset 0 2px 0 var(--at); }
 .fav img { width: 16px; height: 16px; image-rendering: -webkit-optimize-contrast; }
 
 
@@ -1104,3 +1102,64 @@ input::placeholder { color: var(--leise); }
 .karte, .tk { transition: transform .25s var(--weich), box-shadow .25s var(--weich), border-color .2s var(--weich); }
 /* Felder, die selbst schon einen Fokus-Ring haben, bekommen keinen zweiten Rahmen innen */
 .such input:focus-visible, .suchk input:focus-visible, .fl input:focus-visible, .favform input:focus-visible, .sf-ordner input:focus-visible { outline: none; }
+
+/* =================== Leiste mit Namen: ruhige Liste statt Kästen =================== */
+/* Abgeleitet von den Zeilen der Vorschläge (.vpunkt) und den App-Zeilen in „Anpassen“ (.areihe .abild):
+   Zeilen ohne eigene Fläche, Fläche erst beim Drüberfahren, aktive Seite mit Akzent-Strich. */
+.aueber { display: none; }
+body.l-breit .aueber { display: block; padding: 14px 10px 6px; font-size: 10.5px; }
+body.l-breit .akopf { padding: 0 4px 2px; }
+body.l-breit .heim { padding: 4px 6px; }
+body.l-breit .appleiste, body.l-breit .unten { gap: 2px; }
+body.l-breit .app { height: 38px; padding: 0 8px; gap: 11px; border: 0; border-radius: 10px; background: transparent; position: relative;
+  transition: background .2s var(--weich), color .2s var(--weich), transform .15s var(--weich); }
+body.l-breit .app:hover { background: var(--flaeche2); }
+body.l-breit .app:active { transform: scale(.97); }
+body.l-breit .app .abild { width: 26px; height: 26px; flex: none; border-radius: 8px; background: var(--flaeche2); font-size: 13px; font-weight: 700; overflow: hidden;
+  transition: background .2s var(--weich); }
+body.l-breit .app:hover .abild { background: var(--flaeche3); }
+body.l-breit .app .abild img { width: 18px; height: 18px; border-radius: 4px; }
+body.l-breit .aname { font-weight: 500; color: var(--leise); transition: color .2s var(--weich); }
+body.l-breit .app:hover .aname { color: var(--text); }
+/* Aktiv: Fläche, kräftiger Name und ein kurzer Strich im Akzent links */
+body.l-breit .app.an { background: var(--flaeche2); border: 0; }
+body.l-breit .app.an .aname { color: var(--text); font-weight: 600; }
+body.l-breit .app.an::before { content: ""; position: absolute; left: -6px; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--verlauf); }
+body.l-breit.l-rechts .app.an::before { left: auto; right: -6px; }
+/* Glimm-Seiten unten: gleiche Zeilen, durch eine feine Linie von den Apps getrennt */
+body.l-breit .unten { padding-top: 10px; border-top: 1px solid var(--linie2); }
+body.l-breit .app.sk .ic { width: 26px; height: 17px; flex: none; }
+body.l-breit .app.sk.an { color: var(--at); }
+body.l-breit .app.sk.an .aname { color: var(--text); }
+body.l-breit .app .zahl { top: 50%; right: 8px; transform: translateY(-50%); border-color: transparent; }
+body.l-breit .app.leer { border: 1px dashed var(--linie); }
+
+/* =================== Tabs oben: weich in die Adresszeile übergehend =================== */
+/* Aktiver Tab: dieselbe Fläche wie die Adresszeile, mit runden „Schultern“ unten, die in sie übergehen.
+   Andere Tabs: ohne Kasten, beim Drüberfahren eine schwebende Pille (wie .fch/.pille), dazwischen feine Trenner. */
+#leiste .tab { position: relative; isolation: isolate; border-radius: 11px 11px 0 0; padding: 0 6px 0 12px; }
+#leiste .tab:hover { background: none; }
+#leiste .tab::before, #leiste .tab::after { content: ""; position: absolute; pointer-events: none; }
+/* Hover-Pille und Trenner (nicht aktiv) */
+#leiste .tab:not(.an)::before { inset: 3px 0 5px; border-radius: 9px; background: var(--hover); opacity: 0; transform: scale(.96); z-index: -1;
+  transition: opacity .2s var(--weich), transform .2s var(--weich); }
+#leiste .tab:not(.an):hover::before { opacity: 1; transform: none; }
+body.d-daemmerung #leiste .tab:not(.an)::before, body.d-dunkel #leiste .tab:not(.an)::before, body.d-schwarz #leiste .tab:not(.an)::before,
+body.d-ozean #leiste .tab:not(.an)::before, body.d-wald #leiste .tab:not(.an)::before, body.d-pflaume #leiste .tab:not(.an)::before,
+body.d-graphit #leiste .tab:not(.an)::before, body.d-mokka #leiste .tab:not(.an)::before, body.d-mitternacht #leiste .tab:not(.an)::before { background: color-mix(in srgb, var(--flaeche) 70%, transparent); }
+#leiste .tab:not(.an)::after { right: -2.5px; top: 11px; bottom: 13px; width: 1px; background: var(--linie2); transition: opacity .2s var(--weich); }
+#leiste .tab:not(.an):hover::after, #leiste .tab:has(+ .tab.an)::after, #leiste .tab:has(+ .tab:hover)::after, #leiste .tab:last-child::after { opacity: 0; }
+/* Aktiv: Schultern links und rechts */
+#leiste .tab.an::before, #leiste .tab.an::after { bottom: 0; width: 11px; height: 11px; }
+#leiste .tab.an::before { left: -11px; background: radial-gradient(circle at 0 0, transparent 10.5px, var(--flaeche) 11px); }
+#leiste .tab.an::after { right: -11px; background: radial-gradient(circle at 100% 0, transparent 10.5px, var(--flaeche) 11px); }
+#leiste .tab.an { box-shadow: none; }
+#leiste .tab.an .fav { transform: none; }
+/* Titel läuft weich aus statt mit „…“ */
+#leiste .tab .el { text-overflow: clip; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent); }
+/* Schließen-Knopf nur am aktiven Tab und beim Drüberfahren, ohne dass sich etwas verschiebt */
+#leiste .tab:not(.an) .zu { opacity: 0; }
+#leiste .tab:not(.an):hover .zu { opacity: .6; }
+#leiste .tab .zu:hover { opacity: 1; }
+/* Tabs nehmen sich ihre volle Breite (wie Chrome) und werden erst schmaler, wenn es eng wird */
+#leiste .tab { width: 210px; flex: 0 1 210px; max-width: 210px; }
