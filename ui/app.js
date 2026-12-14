@@ -44,7 +44,12 @@ const VERLAEUFE = [
   ['#FF7557,#F5C451', 'Sonnenuntergang'], ['#FF5E5E,#FFB648', 'Glut'], ['#FF8FB8,#C9A7FF', 'Bonbon'],
   ['#8EDDB0,#8FB8FF', 'Aurora'], ['#5BC8E8,#7C7CFF', 'Ozean'], ['#5FE3C0,#C6F36E', 'Limette'],
 ];
-const DESIGNS = [['hell', 'Hell', '#F4F0ED', '#FFFFFF', '#1F1A1C'], ['sand', 'Sand', '#F1E8DA', '#FBF6EE', '#2A2118'], ['nebel', 'Nebel', '#EEF1F6', '#FFFFFF', '#171B24'], ['daemmerung', 'Dämmerung', '#363034', '#2B2629', '#FAF7F8'], ['dunkel', 'Dunkel', '#1E1A1D', '#151214', '#F6F2F4'], ['schwarz', 'Schwarz', '#0E0E10', '#000000', '#F7F7F9'], ['ozean', 'Ozean', '#172234', '#0F1724', '#F0F5FC'], ['wald', 'Wald', '#17241D', '#101A15', '#F0F7F2'], ['pflaume', 'Pflaume', '#24192C', '#1A1220', '#F8F0FB']];
+const DESIGNS = [['hell', 'Hell', '#F4F0ED', '#FFFFFF', '#1F1A1C'], ['sand', 'Sand', '#F1E8DA', '#FBF6EE', '#2A2118'], ['nebel', 'Nebel', '#EEF1F6', '#FFFFFF', '#171B24'], ['daemmerung', 'Dämmerung', '#363034', '#2B2629', '#FAF7F8'], ['dunkel', 'Dunkel', '#1E1A1D', '#151214', '#F6F2F4'], ['schwarz', 'Schwarz', '#0E0E10', '#000000', '#F7F7F9'], ['ozean', 'Ozean', '#172234', '#0F1724', '#F0F5FC'], ['wald', 'Wald', '#17241D', '#101A15', '#F0F7F2'], ['pflaume', 'Pflaume', '#24192C', '#1A1220', '#F8F0FB'], ['rose', 'Rosé', '#FBEFF2', '#FFF9FA', '#2A1A20'], ['graphit', 'Graphit', '#242528', '#1B1C1E', '#F4F5F7'], ['mokka', 'Mokka', '#261D18', '#1C1511', '#F8F1EC'], ['mitternacht', 'Mitternacht', '#191936', '#11112A', '#F1F1FD']];
+function helligkeit(hex) {
+  const n = parseInt(String(hex).slice(1), 16);
+  const k = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+  return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2] > 0.18 ? 1 : 0;
+}
 function teileFarbe(f) { const t = String(f || '#FF7557').split(','); return [t[0], t[1] || t[0]]; }
 function farbFlaeche(f) { const t = teileFarbe(f); return t[0] === t[1] ? t[0] : 'linear-gradient(135deg, ' + t[0] + ', ' + t[1] + ')'; }
 function farbWahl(aktuell, beschriftet) {
@@ -552,6 +557,12 @@ function zeichne() {
   document.documentElement.style.setProperty('--a2', fb);
   const design = z.einst.design || 'daemmerung';
   DESIGNS.forEach((d) => document.body.classList.toggle('d-' + d[0], d[0] === design));
+  document.body.classList.toggle('d-eigen', design === 'eigen');
+  const eg = z.einst.eigeneFarbe || '#2B3A4A';
+  const hellEg = helligkeit(eg) > 0.55;
+  document.body.classList.toggle('eg-hell', hellEg);
+  document.documentElement.style.setProperty('--eg', eg);
+  document.documentElement.style.setProperty('--egt', hellEg ? '#1C1719' : '#F7F3F5');
   const anim = z.einst.animationen || 'immer';
   document.body.classList.toggle('ruhig', anim === 'aus' || (anim === 'system' && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
   document.body.classList.toggle('vollbild', z.vollbild);
@@ -566,64 +577,116 @@ function zeichne() {
   zeichneInhalt();
 }
 
-const bekannteTabs = new Set();
+const tabKnoten = new Map();   // Tab-ID -> { el, sig }
 const gehendeTabs = new Set();
 let ersteLeiste = true;
-function schliesseTab(id, knoten) {
+
+function klappeZu(knoten) {
+  if (!knoten || knoten.classList.contains('geht')) return;
+  const r = knoten.getBoundingClientRect();
+  const seitlich = document.body.classList.contains('t-seitlich');
+  knoten.classList.remove('neu');
+  if (seitlich) knoten.style.height = r.height + 'px'; else knoten.style.maxWidth = r.width + 'px';
+  void knoten.offsetWidth;
+  knoten.classList.add('geht');
+  if (seitlich) knoten.style.height = '0px'; else knoten.style.maxWidth = '0px';
+}
+
+function schliesseTab(id) {
   if (gehendeTabs.has(id)) return;
   gehendeTabs.add(id);
-  if (knoten) knoten.classList.add('geht');
-  setTimeout(() => sende('schliesse', { id: id }), 180);
+  const k = tabKnoten.get(id);
+  if (k) klappeZu(k.el);
+  setTimeout(() => sende('schliesse', { id: id }), 200);
+}
+
+function baueTab(id) {
+  const tab = el('button', { klasse: 'tab', role: 'tab', klick: () => { if (!gehendeTabs.has(id)) sende('waehle', { id: id }); } });
+  const zu = el('span', { klasse: 'zu', role: 'button', 'aria-label': 'Tab schließen', title: 'Tab schließen (Strg+W)' }, symbol('x'));
+  zu.addEventListener('click', (e) => { e.stopPropagation(); schliesseTab(id); });
+  tab.addEventListener('auxclick', (e) => { if (e.button === 1) schliesseTab(id); });
+  tab.addEventListener('animationend', (e) => { if (e.target === tab) tab.classList.remove('neu'); });
+  // Tabs per Ziehen sortieren
+  tab.draggable = true;
+  const rechtsVon = (e) => {
+    const r = tab.getBoundingClientRect();
+    return document.body.classList.contains('t-seitlich') ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2;
+  };
+  tab.addEventListener('dragstart', (e) => {
+    e.dataTransfer.setData('text/glimm-tab', String(id));
+    e.dataTransfer.effectAllowed = 'move';
+    tab.classList.add('zieht');
+  });
+  tab.addEventListener('dragend', () => tab.classList.remove('zieht'));
+  tab.addEventListener('dragover', (e) => {
+    if (!e.dataTransfer.types.includes('text/glimm-tab')) return;
+    e.preventDefault();
+    const r = rechtsVon(e);
+    tab.classList.toggle('ziel-l', !r);
+    tab.classList.toggle('ziel-r', r);
+  });
+  tab.addEventListener('dragleave', () => tab.classList.remove('ziel-l', 'ziel-r'));
+  tab.addEventListener('drop', (e) => {
+    e.preventDefault();
+    tab.classList.remove('ziel-l', 'ziel-r');
+    const von = Number(e.dataTransfer.getData('text/glimm-tab'));
+    if (!von || von === id) return;
+    const liste = imBereich();
+    const i = liste.findIndex((x) => x.id === id);
+    const vor = rechtsVon(e) ? (liste[i + 1] ? liste[i + 1].id : null) : id;
+    sende('tabSchieben', { id: von, vor: vor });
+  });
+  return { el: tab, zu: zu, sig: '' };
 }
 
 function zeichneLeiste() {
   const liste = imBereich();
-  teile.tabs.replaceChildren();
-  const ids = new Set(z.tabs.map((t) => t.id));
-  [...gehendeTabs].forEach((id) => { if (!ids.has(id)) gehendeTabs.delete(id); });
+  const ids = new Set(liste.map((t) => t.id));
+  [...gehendeTabs].forEach((id) => { if (!z.tabs.some((t) => t.id === id)) gehendeTabs.delete(id); });
+  // Weg: schon zugeklappte sofort entfernen, sonst (z. B. Strg+W) erst zuklappen
+  for (const [id, k] of tabKnoten) {
+    if (ids.has(id)) continue;
+    tabKnoten.delete(id);
+    if (!k.el.classList.contains('geht')) klappeZu(k.el);
+    setTimeout(() => k.el.remove(), 320);
+  }
   liste.forEach((t) => {
+    let k = tabKnoten.get(t.id);
+    if (!k) {
+      k = baueTab(t.id);
+      tabKnoten.set(t.id, k);
+      if (!ersteLeiste) {
+        // Zielbreite schätzen (so breit wie die anderen Tabs), damit das Aufgehen gleichmäßig ausläuft
+        const nachbar = [...teile.tabs.children].find((x) => !x.classList.contains('geht'));
+        const breite = nachbar ? Math.min(200, Math.round(nachbar.getBoundingClientRect().width)) : 190;
+        k.el.style.setProperty('--zielb', breite + 'px');
+        k.el.classList.add('neu');
+      }
+    }
     const an = t.id === z.aktiv && !z.uebersicht;
-    const zu = el('span', { klasse: 'zu', role: 'button', 'aria-label': 'Tab schließen', title: 'Tab schließen (Strg+W)' }, symbol('x'));
-    zu.addEventListener('click', (e) => { e.stopPropagation(); schliesseTab(t.id, tab); });
-    const neu = !ersteLeiste && !bekannteTabs.has(t.id);
-    bekannteTabs.add(t.id);
-    const tab = el('button', { klasse: 'tab' + (an ? ' an' : '') + (neu ? ' neu' : '') + (gehendeTabs.has(t.id) ? ' geht' : ''), role: 'tab', 'aria-selected': an ? 'true' : 'false', title: t.titel, klick: () => sende('waehle', { id: t.id }) },
-      t.laedt ? el('span', { klasse: 'dreh' }) : fav(t),
-      el('span', { klasse: 'el', text: t.titel || 'Neuer Tab', stil: { flex: '1' } }),
-      t.ton ? symbol('ton') : null,
-      zu);
-    tab.addEventListener('auxclick', (e) => { if (e.button === 1) schliesseTab(t.id, tab); });
-    // Tabs per Ziehen sortieren
-    tab.draggable = true;
-    const rechtsVon = (e) => { const r = tab.getBoundingClientRect(); return e.clientX > r.left + r.width / 2; };
-    tab.addEventListener('dragstart', (e) => {
-      e.dataTransfer.setData('text/glimm-tab', String(t.id));
-      e.dataTransfer.effectAllowed = 'move';
-      tab.classList.add('zieht');
-    });
-    tab.addEventListener('dragend', () => tab.classList.remove('zieht'));
-    tab.addEventListener('dragover', (e) => {
-      if (!e.dataTransfer.types.includes('text/glimm-tab')) return;
-      e.preventDefault();
-      const r = rechtsVon(e);
-      tab.classList.toggle('ziel-l', !r);
-      tab.classList.toggle('ziel-r', r);
-    });
-    tab.addEventListener('dragleave', () => tab.classList.remove('ziel-l', 'ziel-r'));
-    tab.addEventListener('drop', (e) => {
-      e.preventDefault();
-      tab.classList.remove('ziel-l', 'ziel-r');
-      const id = Number(e.dataTransfer.getData('text/glimm-tab'));
-      if (!id || id === t.id) return;
-      const i = liste.findIndex((x) => x.id === t.id);
-      const vor = rechtsVon(e) ? (liste[i + 1] ? liste[i + 1].id : null) : t.id;
-      sende('tabSchieben', { id: id, vor: vor });
-    });
-    teile.tabs.append(tab);
+    const sig = [an, t.laedt, t.titel, t.symbol, t.url, t.ton, t.intern, z.bereiche[0] && z.bereiche[0].farbe].join('|');
+    if (k.sig !== sig) {
+      k.sig = sig;
+      k.el.classList.toggle('an', an);
+      k.el.setAttribute('aria-selected', an ? 'true' : 'false');
+      k.el.title = t.titel || '';
+      k.el.replaceChildren(...[
+        t.laedt ? el('span', { klasse: 'dreh' }) : fav(t),
+        el('span', { klasse: 'el', text: t.titel || 'Neuer Tab', stil: { flex: '1' } }),
+        t.ton ? symbol('ton') : null,
+        k.zu].filter(Boolean));
+    }
   });
+  // Reihenfolge nur anfassen, wenn sie sich geändert hat (Verschieben startet Animationen neu)
+  const jetzt = [...teile.tabs.children].filter((x) => !x.classList.contains('geht'));
+  const soll = liste.map((t) => tabKnoten.get(t.id).el);
+  if (jetzt.length !== soll.length || jetzt.some((x, i) => x !== soll[i])) {
+    soll.forEach((x) => teile.tabs.append(x));
+  }
   ersteLeiste = false;
   teile.max.replaceChildren(symbol(z.maximiert ? 'klein' : 'max'));
   teile.max.setAttribute('aria-label', z.maximiert ? 'Verkleinern' : 'Maximieren');
+  if (teile.max2) teile.max2.replaceChildren(symbol(z.maximiert ? 'klein' : 'max'));
 }
 
 function zeichneZeile() {
@@ -952,6 +1015,15 @@ function zeichneEinstellungen() {
     const vorschau = el('i', { 'aria-hidden': 'true', stil: { background: d[2] } }, el('b', { stil: { background: d[3] } }), el('em', { stil: { background: d[4] } }));
     designs.append(el('button', { klasse: 'dk' + ((z.einst.design || 'daemmerung') === d[0] ? ' an' : ''), klick: () => sende('design', { wert: d[0] }) }, vorschau, el('span', { text: d[1] })));
   });
+  // Eigenes Design: eine Grundfarbe wählen, Glimm baut den Rest
+  const eg = z.einst.eigeneFarbe || '#2B3A4A';
+  const egText = helligkeit(eg) ? '#1C1719' : '#F7F3F5';
+  const egVorschau = el('i', { 'aria-hidden': 'true', stil: { background: 'color-mix(in srgb, ' + eg + ' 92%, ' + egText + ')' } },
+    el('b', { stil: { background: eg } }), el('em', { stil: { background: egText } }));
+  const egWahl = el('input', { type: 'color', klasse: 'egwahl', value: eg, title: 'Eigene Grundfarbe wählen', 'aria-label': 'Eigene Grundfarbe' });
+  egWahl.addEventListener('change', () => sende('eigeneFarbe', { farbe: egWahl.value }));
+  egWahl.addEventListener('click', (e) => e.stopPropagation());
+  designs.append(el('label', { klasse: 'dk eigen' + (z.einst.design === 'eigen' ? ' an' : ''), title: 'Eigenes Design: Grundfarbe wählen' }, egVorschau, el('span', { text: 'Eigenes' }), egWahl));
   const animationen = el('div', { klasse: 'filter' });
   [['immer', 'Immer'], ['system', 'Wie Windows'], ['aus', 'Aus']].forEach((a) => {
     animationen.append(el('button', { klasse: 'fch' + ((z.einst.animationen || 'immer') === a[0] ? ' an' : ''), text: a[1], klick: () => sende('animationen', { wert: a[0] }) }));
@@ -983,7 +1055,7 @@ function zeichneEinstellungen() {
   teile.eInhalt.replaceChildren(
     el('div', { klasse: 'seitenkopf' }, el('div', {}, el('h1', { text: 'Einstellungen' }), el('div', { klasse: 'leise unter', text: 'Mach Glimm zu deinem.' }))),
     karte('Aussehen',
-      zeile('Design', 'Wie hell Glimm sein soll.', designs),
+      zeile('Design', 'Fertige Designs oder „Eigenes“: Grundfarbe wählen, Glimm baut daraus das ganze Design.', designs),
       zeile('Akzentfarbe', 'Färbt Knöpfe, Markierungen und die Flamme. Zweifarbige Akzente laufen als Verlauf.', farben),
       zeile('Animationen', '„Wie Windows“ schaltet sie ab, wenn Windows-Animationen aus sind, wie oft auf Firmenrechnern.', animationen)),
     karte('Aufbau', zeile('Glimm zusammenbauen', 'Tabs oben oder seitlich, Leiste links oder rechts, eigene Apps, Knöpfe ein- und ausblenden.', el('button', { klasse: 'knopf2', klick: () => sende('seite', { name: 'anpassen' }) }, 'Anpassen', symbol('pfeil')))),

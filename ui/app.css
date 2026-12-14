@@ -546,11 +546,110 @@ body.ruhig *, body.ruhig *::before, body.ruhig *::after { animation: none !impor
 .heim:hover { background: var(--flaeche2); transform: translateY(-1px); }
 .heim:active { transform: scale(.94); }
 
+body.d-rose {
+  --grund: #FFF9FA;
+  --flaeche: #FBEFF2;
+  --flaeche2: #F4E1E6;
+  --flaeche3: #EBD1D9;
+  --linie: #E6CAD2;
+  --linie2: #F3E2E7;
+  --text: #2A1A20;
+  --leise: #6E5560;
+  --aus: color-mix(in srgb, #6E5560 45%, #FBEFF2);
+  --platz1: #EBD1D9;
+  --platz2: #F4E1E6;
+  --dunkel: color-mix(in srgb, #FFF9FA 88%, transparent);
+  --schatten: rgba(60, 40, 30, .14);
+  --hover: color-mix(in srgb, #FFF9FA 50%, #FBEFF2);
+  --at: color-mix(in srgb, var(--a) 68%, #000000);
+  --a2t: color-mix(in srgb, var(--a2) 68%, #000000);
+  --kern: color-mix(in srgb, var(--a) 70%, #FFFFFF);
+}
+body.d-graphit {
+  --grund: #1B1C1E;
+  --flaeche: #242528;
+  --flaeche2: #303235;
+  --flaeche3: #3B3D41;
+  --linie: #45484D;
+  --linie2: #33353A;
+  --text: #F4F5F7;
+  --leise: #B8BCC3;
+  --aus: color-mix(in srgb, #B8BCC3 45%, #242528);
+  --platz1: #3B3D41;
+  --platz2: #303235;
+  --dunkel: color-mix(in srgb, #1B1C1E 88%, transparent);
+  --schatten: rgba(0, 0, 0, .45);
+  --hover: color-mix(in srgb, #1B1C1E 50%, #242528);
+  --at: var(--a);
+  --a2t: var(--a2);
+  --kern: color-mix(in srgb, var(--a) 55%, #FFFFFF);
+}
+body.d-mokka {
+  --grund: #1C1511;
+  --flaeche: #261D18;
+  --flaeche2: #332821;
+  --flaeche3: #40332B;
+  --linie: #4A3B31;
+  --linie2: #382C24;
+  --text: #F8F1EC;
+  --leise: #C9B6A8;
+  --aus: color-mix(in srgb, #C9B6A8 45%, #261D18);
+  --platz1: #40332B;
+  --platz2: #332821;
+  --dunkel: color-mix(in srgb, #1C1511 88%, transparent);
+  --schatten: rgba(0, 0, 0, .45);
+  --hover: color-mix(in srgb, #1C1511 50%, #261D18);
+  --at: var(--a);
+  --a2t: var(--a2);
+  --kern: color-mix(in srgb, var(--a) 55%, #FFFFFF);
+}
+body.d-mitternacht {
+  --grund: #11112A;
+  --flaeche: #191936;
+  --flaeche2: #232347;
+  --flaeche3: #2E2E58;
+  --linie: #383868;
+  --linie2: #27274D;
+  --text: #F1F1FD;
+  --leise: #B4B4DA;
+  --aus: color-mix(in srgb, #B4B4DA 45%, #191936);
+  --platz1: #2E2E58;
+  --platz2: #232347;
+  --dunkel: color-mix(in srgb, #11112A 88%, transparent);
+  --schatten: rgba(0, 0, 0, .45);
+  --hover: color-mix(in srgb, #11112A 50%, #191936);
+  --at: var(--a);
+  --a2t: var(--a2);
+  --kern: color-mix(in srgb, var(--a) 55%, #FFFFFF);
+}
+/* Eigenes Design: aus einer Grundfarbe (--eg) und passender Schriftfarbe (--egt) */
+body.d-eigen {
+  --grund: var(--eg);
+  --flaeche: color-mix(in srgb, var(--eg) 92%, var(--egt));
+  --flaeche2: color-mix(in srgb, var(--eg) 85%, var(--egt));
+  --flaeche3: color-mix(in srgb, var(--eg) 78%, var(--egt));
+  --linie: color-mix(in srgb, var(--eg) 73%, var(--egt));
+  --linie2: color-mix(in srgb, var(--eg) 86%, var(--egt));
+  --text: var(--egt);
+  --leise: color-mix(in srgb, var(--egt) 72%, var(--eg));
+  --aus: color-mix(in srgb, var(--egt) 40%, var(--eg));
+  --platz1: color-mix(in srgb, var(--eg) 78%, var(--egt));
+  --platz2: color-mix(in srgb, var(--eg) 85%, var(--egt));
+  --dunkel: color-mix(in srgb, var(--eg) 88%, transparent);
+  --schatten: rgba(0, 0, 0, .45);
+  --hover: color-mix(in srgb, var(--eg) 96%, var(--egt));
+  --at: var(--a); --a2t: var(--a2); --kern: color-mix(in srgb, var(--a) 55%, #FFFFFF);
+}
+body.d-eigen.eg-hell {
+  --schatten: rgba(60, 40, 30, .14);
+  --at: color-mix(in srgb, var(--a) 68%, #000000); --a2t: color-mix(in srgb, var(--a2) 68%, #000000); --kern: color-mix(in srgb, var(--a) 70%, #FFFFFF);
+}
+
 /* ---------- Überschriften und Marken in Outfit ---------- */
 h1, h2, h3, .marke, .pille, .knopf, .knopf2, .lbl, .dk span { font-family: 'Outfit', 'Segoe UI', system-ui, sans-serif; }
 
 /* ---------- Design-Auswahl ---------- */
-.designs { display: grid; grid-template-columns: repeat(3, 108px); gap: 10px; }
+.designs { display: grid; grid-template-columns: repeat(4, 100px); gap: 10px; }
 .dk { border-radius: 12px; border: 2px solid var(--linie); padding: 6px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; transition: border-color .2s, transform .2s; }
 .dk:hover { transform: translateY(-2px); }
 .dk.an { border-color: var(--at); }
@@ -565,18 +664,6 @@ h1, h2, h3, .marke, .pille, .knopf, .knopf2, .lbl, .dk span { font-family: 'Outf
 .farbwahl small { font-size: 11px; color: var(--leise); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
 .sw.zwei { position: relative; }
 
-/* ---------- Tabs: weiches Öffnen und Schließen ---------- */
-.tab.neu { animation: tabrein .32s cubic-bezier(.2, .9, .3, 1.15) both; }
-.tab.geht { animation: tabraus .2s ease-in both; pointer-events: none; }
-@keyframes tabrein {
-  from { max-width: 0; min-width: 0; padding-left: 0; padding-right: 0; opacity: 0; transform: translateY(8px); }
-  60% { opacity: 1; }
-  to { max-width: 200px; opacity: 1; transform: none; }
-}
-@keyframes tabraus {
-  from { max-width: 200px; opacity: 1; }
-  to { max-width: 0; min-width: 0; padding-left: 0; padding-right: 0; gap: 0; opacity: 0; transform: translateY(6px) scale(.96); }
-}
 .tab { overflow: hidden; }
 .tab.an { box-shadow: inset 0 2px 0 var(--at); }
 .fav img { width: 16px; height: 16px; image-rendering: -webkit-optimize-contrast; }
@@ -633,10 +720,6 @@ body.t-seitlich .tabs::-webkit-scrollbar { width: 6px; }
 body.t-seitlich .tabs::-webkit-scrollbar-thumb { background: var(--linie); border-radius: 3px; }
 body.t-seitlich .tab { flex: none; max-width: none; min-width: 0; height: 36px; border-radius: 10px; padding: 0 6px 0 10px; }
 body.t-seitlich .tab.an { background: var(--flaeche2); box-shadow: inset 3px 0 0 var(--at); }
-body.t-seitlich .tab.neu { animation: tabreinv .3s cubic-bezier(.2, .9, .3, 1.15) both; }
-body.t-seitlich .tab.geht { animation: tabrausv .2s ease-in both; }
-@keyframes tabreinv { from { height: 0; opacity: 0; transform: translateX(-10px); } to { height: 36px; opacity: 1; transform: none; } }
-@keyframes tabrausv { from { height: 36px; opacity: 1; } to { height: 0; opacity: 0; transform: translateX(-10px); } }
 body.t-seitlich .luecke { display: none; }
 body.t-seitlich .unten { flex-direction: row; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--linie2); }
 body.t-seitlich .unten .app { width: 38px; height: 38px; }
@@ -698,3 +781,21 @@ body.d-hell.bg-an #inhalt::before, body.d-sand.bg-an #inhalt::before, body.d-neb
 /* Glimm-Seiten im Tab: Kachel im Akzent-Verlauf mit dunklem Symbol */
 .fav.gk { background: var(--verlauf); color: #151214; display: flex; align-items: center; justify-content: center; }
 .fav.gk .ic { width: 11px; height: 11px; stroke-width: 2.6; }
+
+/* ---------- Tabs: weich öffnen und schließen ---------- */
+/* Öffnen: Breite wächst mit sanftem Auslaufen, Inhalt blendet leicht verzögert ein */
+.tab.neu { animation: tabauf .42s cubic-bezier(.22, 1, .36, 1) both; }
+.tab.neu > * { animation: tabinhalt .34s .08s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes tabauf { from { max-width: 0; min-width: 0; padding-left: 0; padding-right: 0; } to { max-width: var(--zielb, 200px); min-width: 0; } }
+@keyframes tabinhalt { from { opacity: 0; transform: translateY(6px) scale(.92); } to { opacity: 1; transform: none; } }
+/* Schließen: Startbreite wird per Skript gesetzt, dann gleitet sie auf 0 */
+.tab.geht { pointer-events: none; min-width: 0 !important; padding-left: 0; padding-right: 0; gap: 0; opacity: 0;
+  transition: max-width .3s cubic-bezier(.4, 0, .2, 1), padding .3s cubic-bezier(.4, 0, .2, 1), gap .3s, opacity .18s ease-out, height .3s cubic-bezier(.4, 0, .2, 1); }
+.tab.geht > * { transform: scale(.85); transition: transform .2s ease-out; }
+body.t-seitlich .tab.neu { animation: tabaufv .38s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes tabaufv { from { height: 0; } to { height: 36px; } }
+
+/* Eigenes Design: Kachel öffnet den Farbwähler */
+.dk.eigen { position: relative; cursor: pointer; }
+.dk.eigen span::after { content: " ✎"; opacity: .6; }
+.egwahl { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; border: 0; padding: 0; }

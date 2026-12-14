@@ -49,9 +49,11 @@ const STANDARD_FAVORITEN = [
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null };
+const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A' };
 const DESIGN_FARBE = { hell: '#F4F0ED', sand: '#F1E8DA', nebel: '#EEF1F6', daemmerung: '#363034', dunkel: '#1E1A1D', schwarz: '#0E0E10', ozean: '#172234', wald: '#17241D', pflaume: '#24192C' };
 const FARBMUSTER = /^#[0-9a-f]{6}(,#[0-9a-f]{6})?$/i;
+Object.assign(DESIGN_FARBE, { rose: '#FBEFF2', graphit: '#242528', mokka: '#261D18', mitternacht: '#191936', eigen: '#2B3A4A' });
+function designHintergrund() { return einst.design === 'eigen' ? einst.eigeneFarbe : DESIGN_FARBE[einst.design]; }
 let verlaufListe = [];       // [{ url, titel, zeit }], neueste zuerst
 let verlaufTimer = null;
 const downloads = [];        // [{ id, name, pfad, url, empfangen, gesamt, zustand, zeit }]
@@ -657,7 +659,7 @@ function zustand() {
     maximiert: fenster ? fenster.isMaximized() : false,
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: einst.apps || [] },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: einst.apps || [], eigeneFarbe: einst.eigeneFarbe },
     update: update.stand(),
     suchmaschinen: Object.keys(SUCHMASCHINEN).map((k) => ({ id: k, name: SUCHMASCHINEN[k].name })),
     downloads: downloads.slice(0, 60),
@@ -724,9 +726,10 @@ function stelleWiederHer() {
     if (SUCHMASCHINEN[daten.einst.suche]) einst.suche = daten.einst.suche;
     if (typeof daten.einst.wiederherstellen === 'boolean') einst.wiederherstellen = daten.einst.wiederherstellen;
     if (typeof daten.einst.autoUpdate === 'boolean') einst.autoUpdate = daten.einst.autoUpdate;
+    if (/^#[0-9a-f]{6}$/i.test(String(daten.einst.eigeneFarbe || ''))) einst.eigeneFarbe = daten.einst.eigeneFarbe;
     if (DESIGN_FARBE[daten.einst.design]) einst.design = daten.einst.design;
     if (['immer', 'system', 'aus'].includes(daten.einst.animationen)) einst.animationen = daten.einst.animationen;
-    if (fenster) fenster.setBackgroundColor(DESIGN_FARBE[einst.design]);
+    if (fenster) fenster.setBackgroundColor(designHintergrund());
     if (Array.isArray(daten.einst.lesezeichen)) {
       einst.lesezeichen = daten.einst.lesezeichen
         .filter((l) => l && typeof l.url === 'string' && /^https?:/i.test(l.url))
@@ -939,7 +942,10 @@ function befehl(typ, d) {
     case 'link': if (d && /^https?:/i.test(String(d.url))) neuerTab(String(d.url)); break;
     case 'suche': if (d && SUCHMASCHINEN[d.id]) { einst.suche = d.id; meldeZustand(); merke(); } break;
     case 'design':
-      if (d && DESIGN_FARBE[d.wert]) { einst.design = d.wert; fenster.setBackgroundColor(DESIGN_FARBE[d.wert]); meldeZustand(); merke(); }
+      if (d && DESIGN_FARBE[d.wert]) { einst.design = d.wert; fenster.setBackgroundColor(designHintergrund()); meldeZustand(); merke(); }
+      break;
+    case 'eigeneFarbe':
+      if (d && /^#[0-9a-f]{6}$/i.test(String(d.farbe))) { einst.eigeneFarbe = d.farbe; einst.design = 'eigen'; fenster.setBackgroundColor(designHintergrund()); meldeZustand(); merke(); }
       break;
     case 'animationen':
       if (d && ['immer', 'system', 'aus'].includes(d.wert)) { einst.animationen = d.wert; meldeZustand(); merke(); }
