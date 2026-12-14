@@ -282,3 +282,24 @@ svg { flex: none; }
 
 .app img { border-radius: 6px; display: block; }
 .kachel img { border-radius: 9px; display: block; }
+
+/* ---------- Favoriten bearbeiten ---------- */
+.appleiste { display: flex; flex-direction: column; gap: 8px; }
+.favk { position: relative; }
+.fwz { position: absolute; top: 6px; right: 6px; display: flex; gap: 3px; opacity: 0; transform: translateY(-3px); transition: opacity .15s, transform .15s; }
+.favk:hover .fwz, .favk:focus-within .fwz { opacity: 1; transform: none; }
+.fw { width: 22px; height: 22px; border-radius: 7px; background: var(--flaeche3); display: flex; align-items: center; justify-content: center; transition: background .15s; }
+.fw:hover { background: var(--linie); }
+.fw:last-child:hover { background: #E5484D; color: #FFFFFF; }
+.fw .ic { width: 12px; height: 12px; }
+.favk.neu { border-style: dashed; color: var(--leise); background: transparent; }
+.favk.neu:hover { color: var(--text); }
+.plusk { background: var(--flaeche2); color: var(--leise); }
+.plusk .ic { width: 18px; height: 18px; }
+.favform { grid-column: span 2; padding: 12px; display: flex; flex-direction: column; gap: 8px; animation: auf .2s both; }
+.favform:hover { transform: none; box-shadow: none; }
+.favform input { height: 32px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--linie); background: var(--grund); outline: 0; user-select: text; transition: border-color .2s; }
+.favform input:focus { border-color: var(--a); }
+.favknoepfe { display: flex; justify-content: flex-end; gap: 8px; }
+.knopf2.voll { background: var(--a); color: #151214; font-weight: 700; }
+.knopf2.voll:hover { background: var(--a); filter: brightness(1.08); }

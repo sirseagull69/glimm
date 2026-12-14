@@ -20,6 +20,14 @@ module.exports = function rauchtest(g) {
     try {
       await warte(2500);
       await schritt('start');
+      g.befehl('favHinzu', { name: 'Kickbase', url: 'kickbase.com' });
+      g.befehl('favHinzu', { name: '', url: 'lootkurs.de' });
+      g.befehl('favWeg', { index: 2 });
+      g.befehl('favSchieben', { index: 0, richtung: 1 });
+      g.befehl('favHinzu', { name: 'kaputt', url: 'javascript:alert(1)' });
+      await warte(900);
+      console.log('FAVS', JSON.stringify(g.zustand().einst.favoriten));
+      await schritt('favoriten');
       const datei = path.join(ziel, 'testseite.html');
       fs.writeFileSync(datei, '<title>Testseite</title><body style="margin:0;font:40px sans-serif;background:#cfe"><h1 style="padding:40px">Hallo Glimm</h1><script>navigator.geolocation.getCurrentPosition(function(){document.title="erlaubt"},function(){document.title="abgelehnt"})</script>');
       g.befehl('gehe', { text: 'file://' + datei });

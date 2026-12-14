@@ -27,7 +27,13 @@ const SUCHMASCHINEN = {
   ecosia: { name: 'Ecosia', url: 'https://www.ecosia.org/search?q=' },
   startpage: { name: 'Startpage', url: 'https://www.startpage.com/do/search?q=' }
 };
-const einst = { suche: 'google', wiederherstellen: true };
+const STANDARD_FAVORITEN = [
+  { name: 'GitHub', url: 'https://github.com' },
+  { name: 'YouTube', url: 'https://www.youtube.com' },
+  { name: 'Notion', url: 'https://www.notion.so' },
+  { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
+];
+const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice() };
 let verlaufListe = [];       // [{ url, titel, zeit }], neueste zuerst
 let verlaufTimer = null;
 const downloads = [];        // [{ id, name, pfad, url, empfangen, gesamt, zustand, zeit }]
@@ -70,6 +76,16 @@ function verlaufDatei() {
 function suchAdresse(text) {
   const m = SUCHMASCHINEN[einst.suche] || SUCHMASCHINEN.google;
   return m.url + encodeURIComponent(String(text || '').trim());
+}
+
+// Eingabe für einen Favoriten prüfen und aufräumen. Gibt null zurück, wenn unbrauchbar.
+function favorit(name, url) {
+  let u = String(url || '').trim();
+  if (!u) return null;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = 'https://' + u;
+  if (!/^https?:\/\//i.test(u) || !hostVon(u)) return null;
+  const n = String(name || '').trim().slice(0, 40) || hostVon(u).replace(/^www\./, '');
+  return { name: n, url: u };
 }
 
 function seiteVon(url) {
@@ -529,7 +545,7 @@ function zustand() {
     maximiert: fenster ? fenster.isMaximized() : false,
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten },
     suchmaschinen: Object.keys(SUCHMASCHINEN).map((k) => ({ id: k, name: SUCHMASCHINEN[k].name })),
     downloads: downloads.slice(0, 60),
     downloadOrdner: app.getPath('downloads'),
@@ -590,6 +606,9 @@ function stelleWiederHer() {
   if (daten && daten.einst) {
     if (SUCHMASCHINEN[daten.einst.suche]) einst.suche = daten.einst.suche;
     if (typeof daten.einst.wiederherstellen === 'boolean') einst.wiederherstellen = daten.einst.wiederherstellen;
+    if (Array.isArray(daten.einst.favoriten)) {
+      einst.favoriten = daten.einst.favoriten.map((f) => f && favorit(f.name, f.url)).filter(Boolean).slice(0, 24);
+    }
   }
   if (daten && Array.isArray(daten.geschlossen)) geschlossen = daten.geschlossen.filter((g) => g && typeof g.url === 'string').slice(0, 12);
   if (!daten || !einst.wiederherstellen || !Array.isArray(daten.tabs) || !daten.tabs.length) {
@@ -732,6 +751,24 @@ function befehl(typ, d) {
     case 'seite': if (d) { uebersicht = false; oeffneSeite(String(d.name)); } break;
     case 'link': if (d && /^https?:/i.test(String(d.url))) neuerTab(String(d.url)); break;
     case 'suche': if (d && SUCHMASCHINEN[d.id]) { einst.suche = d.id; meldeZustand(); merke(); } break;
+    case 'favHinzu': {
+      const f = d && favorit(d.name, d.url);
+      if (f && einst.favoriten.length < 24) { einst.favoriten.push(f); meldeZustand(); merke(); }
+      break;
+    }
+    case 'favWeg':
+      if (d && Number.isInteger(d.index) && einst.favoriten[d.index]) { einst.favoriten.splice(d.index, 1); meldeZustand(); merke(); }
+      break;
+    case 'favSchieben': {
+      if (!d || !Number.isInteger(d.index) || !einst.favoriten[d.index]) break;
+      const ziel = d.index + (d.richtung < 0 ? -1 : 1);
+      if (ziel < 0 || ziel >= einst.favoriten.length) break;
+      const [f] = einst.favoriten.splice(d.index, 1);
+      einst.favoriten.splice(ziel, 0, f);
+      meldeZustand();
+      merke();
+      break;
+    }
     case 'wiederherstellen': einst.wiederherstellen = !einst.wiederherstellen; meldeZustand(); merke(); break;
     case 'verlaufWeg': {
       if (!d) break;

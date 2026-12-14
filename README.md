@@ -14,7 +14,7 @@ Die Datei ist nicht signiert. Windows zeigt deshalb beim ersten Start eine Smart
 
 - Tabs mit Titel, Seitensymbol, Lade- und Ton-Anzeige
 - Adresszeile mit Suche (Google), Zurück, Vorwärts, Neu laden
-- Startseite mit Favoriten
+- Startseite mit Favoriten, die du hinzufügen, entfernen und verschieben kannst (sie stehen auch in der Leiste links)
 - Tab-Übersicht mit Vorschaubildern, Gruppen nach Seite, Filtern und Suche
 - Einstellungen: Akzentfarbe, Suchmaschine, Tabs beim Start wiederherstellen, Werbeblocker, Verlauf, Cookies und Cache löschen
 - Verlauf mit Suche, nach Tagen sortiert

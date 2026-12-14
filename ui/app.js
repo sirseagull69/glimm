@@ -30,12 +30,16 @@ const SYMBOLE = {
   pfeil: 'M5 12h14M13 6l6 6-6 6'
 };
 const PALETTE = ['#FF7557', '#8FB8FF', '#8EDDB0', '#F5C451', '#C9A7FF'];
-const APPS = [
-  { name: 'GitHub', url: 'https://github.com', b: 'G', farbe: '#8FB8FF' },
-  { name: 'YouTube', url: 'https://www.youtube.com', b: 'Y', farbe: '#FF9C8A' },
-  { name: 'Notion', url: 'https://www.notion.so', b: 'N', farbe: '#F5C451' },
-  { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de', b: 'F', farbe: '#C9A7FF' }
-];
+// Favoriten kommen aus den Einstellungen (main.js). Farbe und Buchstabe
+// werden aus Name und Adresse abgeleitet.
+function favoriten() {
+  return (z && z.einst && z.einst.favoriten ? z.einst.favoriten : []).map((f, i) => ({
+    index: i, name: f.name, url: f.url, b: (f.name || host(f.url) || '?').charAt(0).toUpperCase(), farbe: farbeFuer(host(f.url))
+  }));
+}
+function appFuer(h) {
+  return h ? favoriten().find((a) => host(a.url) === h) : null;
+}
 
 let z = null;                       // letzter Zustand aus main.js
 const vorschauen = new Map();       // Tab-ID -> Vorschaubild
@@ -116,7 +120,7 @@ function farbeFuer(text) {
 function fav(tab) {
   if (tab.intern && tab.intern !== 'start') return el('span', { klasse: 'fav' }, logo(16, true));
   const h = host(tab.url);
-  const app = APPS.find((a) => h && host(a.url) === h);
+  const app = appFuer(h);
   const buchstabe = (app ? app.b : (h || tab.titel || 'N').charAt(0)).toUpperCase();
   const kachel = el('span', { klasse: 'fav', text: buchstabe, stil: { background: app ? app.farbe : farbeFuer(h || 'neu') } });
   if (tab.symbol) {
@@ -185,12 +189,9 @@ function baue() {
   // App-Leiste
   const apps = document.getElementById('apps');
   apps.append(el('span', { stil: { display: 'flex', 'margin-bottom': '6px' } }, logo(30)));
-  teile.apps = APPS.slice(0, 5).map((a) => {
-    const k = el('button', { klasse: 'app', 'aria-label': a.name, title: a.name, text: a.b, stil: { color: a.farbe }, klick: () => sende('app', { url: a.url }) });
-    apps.append(k);
-    ladeAppSymbol(a, k, 22);
-    return { knopf: k, app: a };
-  });
+  teile.appLeiste = el('div', { klasse: 'appleiste' });
+  teile.apps = [];
+  apps.append(teile.appLeiste);
   apps.append(el('span', { stil: { flex: '1' } }));
   teile.seitenKnoepfe = {};
   [['verlauf', 'uhr', 'Verlauf (Strg+H)'], ['downloads', 'runter', 'Downloads (Strg+J)'], ['einstellungen', 'zahnrad', 'Einstellungen (Strg+,)']].forEach((x) => {
@@ -213,13 +214,7 @@ function baue() {
   });
   teile.startSuche = startSuche;
   const favs = el('div', { klasse: 'favs' });
-  APPS.forEach((a) => {
-    const kachel = el('span', { klasse: 'kachel', text: a.b, stil: { background: a.farbe } });
-    ladeAppSymbol(a, kachel, 36, () => { kachel.style.background = 'transparent'; });
-    favs.append(el('button', { klasse: 'karte favk', klick: () => sende('app', { url: a.url }) },
-      kachel,
-      el('span', { text: a.name })));
-  });
+  teile.favs = favs;
   const marke = el('div', { klasse: 'marke' }, logo(52), el('span', {}, 'gl', el('i', { text: 'i' }), 'mm'));
   document.getElementById('start').append(marke, el('h1', { text: 'Wohin heute?' }), startForm, favs);
 
@@ -287,6 +282,64 @@ function loeschKnopfText(was, normal) {
   return bestaetigung === was ? 'Sicher? Nochmal klicken' : normal;
 }
 
+/* ---------- Favoriten: App-Leiste und Startseite ---------- */
+
+let favForm = false;   // Formular zum Hinzufügen offen?
+
+function zeichneFavoriten() {
+  const liste = favoriten();
+  const sig = JSON.stringify(liste.map((f) => [f.name, f.url])) + favForm;
+  if (sig === teile.favSig) return;
+  teile.favSig = sig;
+
+  // App-Leiste: die ersten acht Favoriten
+  teile.appLeiste.replaceChildren();
+  teile.apps = liste.slice(0, 8).map((a) => {
+    const k = el('button', { klasse: 'app', 'aria-label': a.name, title: a.name, text: a.b, stil: { color: a.farbe }, klick: () => sende('app', { url: a.url }) });
+    ladeAppSymbol(a, k, 22);
+    teile.appLeiste.append(k);
+    return { knopf: k, app: a };
+  });
+
+  // Startseite: Kacheln mit Entfernen und Verschieben, dazu Hinzufügen
+  teile.favs.replaceChildren();
+  liste.forEach((a, i) => {
+    const kachel = el('span', { klasse: 'kachel', text: a.b, stil: { background: a.farbe } });
+    ladeAppSymbol(a, kachel, 36, () => { kachel.style.background = 'transparent'; });
+    const werkzeug = (sym, label, fn) => {
+      const w = el('span', { klasse: 'fw', role: 'button', tabindex: '0', 'aria-label': label, title: label }, symbol(sym));
+      w.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+      return w;
+    };
+    const leiste = el('span', { klasse: 'fwz' },
+      i > 0 ? werkzeug('zurueck', 'Nach links', () => sende('favSchieben', { index: i, richtung: -1 })) : null,
+      i < liste.length - 1 ? werkzeug('vor', 'Nach rechts', () => sende('favSchieben', { index: i, richtung: 1 })) : null,
+      werkzeug('x', 'Entfernen', () => sende('favWeg', { index: i })));
+    teile.favs.append(el('button', { klasse: 'karte favk', title: a.url, klick: () => sende('app', { url: a.url }) },
+      kachel, el('span', { klasse: 'el', text: a.name, stil: { 'max-width': '100%', padding: '0 10px' } }), leiste));
+  });
+  if (favForm) {
+    const name = el('input', { type: 'text', placeholder: 'Name', 'aria-label': 'Name', spellcheck: 'false' });
+    const adr = el('input', { type: 'text', placeholder: 'Adresse, z. B. kickbase.com', 'aria-label': 'Adresse', spellcheck: 'false' });
+    const form = el('form', { klasse: 'karte favform' }, name, adr,
+      el('span', { klasse: 'favknoepfe' },
+        el('button', { type: 'button', klasse: 'knopf2', text: 'Abbrechen', klick: () => { favForm = false; zeichneFavoriten(); } }),
+        el('button', { type: 'submit', klasse: 'knopf2 voll', text: 'Hinzufügen' })));
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!adr.value.trim()) { adr.focus(); return; }
+      favForm = false;
+      sende('favHinzu', { name: name.value, url: adr.value });
+    });
+    form.addEventListener('keydown', (e) => { if (e.key === 'Escape') { favForm = false; zeichneFavoriten(); } });
+    teile.favs.append(form);
+    setTimeout(() => adr.focus(), 30);
+  } else if (liste.length < 24) {
+    teile.favs.append(el('button', { klasse: 'karte favk neu', title: 'Favorit hinzufügen', klick: () => { favForm = true; zeichneFavoriten(); } },
+      el('span', { klasse: 'kachel plusk' }, symbol('plus')), el('span', { text: 'Hinzufügen' })));
+  }
+}
+
 function fokusAdresse() {
   setTimeout(() => {
     const tab = aktiverTab();
@@ -305,6 +358,7 @@ function zeichne() {
   zeichneLeiste();
   zeichneZeile();
   zeichneHinweis();
+  zeichneFavoriten();
   zeichneApps();
   zeichneInhalt();
 }
@@ -496,7 +550,7 @@ function zeichneGruppen() {
   }
   let nr = 0;
   gruppen.forEach((tabs, name) => {
-    const farbe = (APPS.find((a) => host(a.url) === name) || {}).farbe || farbeFuer(name);
+    const farbe = farbeFuer(name);
     const raster = el('div', { klasse: 'raster' });
     tabs.forEach((t) => {
       const bild = el('span', { klasse: 'bild' });
