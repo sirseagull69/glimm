@@ -4,6 +4,8 @@
 // wo ihre Teile liegen, und verschiebt sich dann um den Versatz, den Glimm zurückschickt.
 'use strict';
 const SYMBOLE = {
+  ki: 'M12 3c.7 4.8 2.6 7 7.5 7.6-4.9.6-6.8 2.8-7.5 7.6-.7-4.8-2.6-7-7.5-7.6C9.4 10 11.3 7.8 12 3zM19 15.5c.3 1.6.9 2.3 2.4 2.5-1.5.2-2.1.9-2.4 2.5-.3-1.6-.9-2.3-2.4-2.5 1.5-.2 2.1-.9 2.4-2.5z',
+  zettel: 'M6 3h9l4 4v14H6zM9 11h7M9 14.5h7M9 18h4',
   lupe: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4',
   bild: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9.5h.01',
   kette: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',

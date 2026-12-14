@@ -16,6 +16,7 @@ module.exports = function (g) {
       const einrichtTab = g.zustand().aktiv;
       for (const n of ['github', 'wetter']) { g.befehl('neuerTab', { url: 'http://127.0.0.1:8765/' + n + '.html' }); await w(400); }
       g.befehl('waehle', { id: einrichtTab }); await w(600);
+      if (process.env.GLIMM_KI) { g.befehl('ki', { an: true }); await w(400); }
       await w(1500);
       fs.writeFileSync(ziel + '/film.start', '');
       await w(300);

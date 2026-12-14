@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><title>Test-KI</title>
+<style>
+  body { margin: 0; font: 14px/1.5 system-ui, sans-serif; background: #FAF8F6; color: #222; display: flex; flex-direction: column; height: 100vh; }
+  header { padding: 14px 18px; font-weight: 700; border-bottom: 1px solid #E5E0DC; }
+  header small { font-weight: 400; color: #888; margin-left: 6px; }
+  #verlauf { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .nutzer, .antwort { padding: 10px 14px; border-radius: 14px; max-width: 85%; white-space: pre-wrap; }
+  .nutzer { align-self: flex-end; background: #EDE6E1; }
+  .antwort { align-self: flex-start; background: #fff; border: 1px solid #E5E0DC; }
+  .leer { margin: auto; color: #999; text-align: center; }
+  #eingabe { margin: 12px; padding: 12px 14px; min-height: 22px; max-height: 140px; overflow: auto; border-radius: 16px; background: #fff; border: 1px solid #DDD5D0; outline: none; }
+  #eingabe:empty::before { content: 'Schreib eine Nachricht …'; color: #aaa; }
+</style></head>
+<body>
+<header>Test-KI <small id="name"></small></header>
+<div id="verlauf"><div class="leer">Nur eine Testseite für Glimm.<br>Sie tut so, als wäre sie eine KI.</div></div>
+<div id="eingabe" class="ProseMirror" contenteditable="true"></div>
+<script>
+  const ki = new URLSearchParams(location.search).get('ki') || '?';
+  document.getElementById('name').textContent = '(' + ki + ')';
+  const eingabe = document.getElementById('eingabe');
+  const verlauf = document.getElementById('verlauf');
+  window.empfangen = [];
+  function blase(klasse, text) { const leer = verlauf.querySelector('.leer'); if (leer) leer.remove(); const d = document.createElement('div'); d.className = klasse; d.textContent = text; verlauf.append(d); verlauf.scrollTop = 1e9; }
+  eingabe.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.shiftKey) return;
+    e.preventDefault();
+    const text = eingabe.innerText.trim();
+    if (!text) return;
+    window.empfangen.push(text);
+    eingabe.textContent = '';
+    blase('nutzer', text.length > 260 ? text.slice(0, 260) + ' … (' + text.length + ' Zeichen)' : text);
+    setTimeout(() => {
+      const erste = text.split('\n')[0];
+      const titel = (text.match(/Titel: (.*)/) || [])[1];
+      blase('antwort', titel
+        ? 'Test-Antwort: Ich habe die Seite „' + titel + '“ bekommen (' + text.length + ' Zeichen).\n\nAuftrag: ' + erste
+        : 'Test-Antwort: angekommen (' + text.length + ' Zeichen).\n\nAuftrag: ' + erste);
+    }, 700);
+  });
+</script>
+</body></html>

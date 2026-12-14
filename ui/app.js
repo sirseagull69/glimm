@@ -5,6 +5,9 @@
 const FLAMME = 'M32 4C36 14 50 22 50 38C50 50 42 60 32 60C22 60 14 50 14 38C14 30 18 25 22 20C23 26 26 28 28 28C27 18 28 10 32 4Z';
 const KERN = 'M32 36C36 41 38.5 44 38.5 48.5C38.5 52.5 35.6 55 32 55C28.4 55 25.5 52.5 25.5 48.5C25.5 44 29 41.5 32 36Z';
 const SYMBOLE = {
+  ki: 'M12 3c.7 4.8 2.6 7 7.5 7.6-4.9.6-6.8 2.8-7.5 7.6-.7-4.8-2.6-7-7.5-7.6C9.4 10 11.3 7.8 12 3zM19 15.5c.3 1.6.9 2.3 2.4 2.5-1.5.2-2.1.9-2.4 2.5-.3-1.6-.9-2.3-2.4-2.5 1.5-.2 2.1-.9 2.4-2.5z',
+  zettel: 'M6 3h9l4 4v14H6zM9 11h7M9 14.5h7M9 18h4',
+  mehr: 'M6 12h.01M12 12h.01M18 12h.01',
   lupe: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4',
   bild: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9.5h.01',
   kette: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
@@ -380,8 +383,9 @@ function baue() {
   teile.update = el('button', { klasse: 'pille an update', hidden: true, title: 'Neue Glimm-Version ist geladen. Klicken zum Neustarten, deine Tabs bleiben.', klick: () => sende('updateStarten') });
   teile.ladebalken = el('div', { klasse: 'ladebalken', 'aria-hidden': 'true' }, el('i'));
   teile.privatHinweis = el('span', { klasse: 'pille privatpille', title: 'Privates Fenster: kein Verlauf, keine Cookies nach dem Schließen' }, symbol('maske'), 'Privat');
+  teile.kiKnopf = el('button', { klasse: 'pille kiknopf', klick: () => sende('ki') });
   teile.claude = el('span', { klasse: 'pille claudepille', hidden: true, title: 'Claude bedient Glimm gerade über den Konnektor (Einstellungen › Claude)' }, symbol('funke'), 'Claude');
-  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.erw, teile.claude, teile.privatHinweis, teile.update, teile.alle, teile.fensterZeile, teile.ladebalken);
+  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.erw, teile.claude, teile.privatHinweis, teile.update, teile.kiKnopf, teile.alle, teile.fensterZeile, teile.ladebalken);
 
   // App-Leiste
   const apps = document.getElementById('apps');
@@ -499,6 +503,11 @@ function baue() {
   document.getElementById('anpassen').append(teile.aInhalt);
   teile.xInhalt = el('div', { klasse: 'blatt' });
   document.getElementById('erweiterungen').append(teile.xInhalt);
+  teile.kiReihe = el('div', { klasse: 'ki-reihe', role: 'tablist', 'aria-label': 'KI wählen' });
+  teile.kiKnoepfe = el('div', { klasse: 'ki-knoepfe' });
+  teile.kiMeldung = el('div', { klasse: 'ki-meldung', hidden: true });
+  teile.kiKoerper = el('div', { klasse: 'ki-koerper' });
+  document.getElementById('ki').append(el('div', { klasse: 'ki-kopf' }, teile.kiReihe, teile.kiKnoepfe), teile.kiMeldung, teile.kiKoerper);
   teile.wInhalt = el('div', { klasse: 'wk' });
   document.getElementById('willkommen').append(teile.wInhalt);
 }
@@ -737,6 +746,7 @@ function zeichne() {
   zeichneAppLeiste();
   zeichneApps();
   zeichneInhalt();
+  zeichneKi();
   if (warEinrichtung && !einrichtung && bauGewuenscht) { bauGewuenscht = false; spieleAufbau(); }
   // Neues Design gewählt: Glimm baut sich darin einmal neu auf
   const designJetzt = design + '|' + (design === 'eigen' ? eg : '');
@@ -1268,7 +1278,7 @@ function zeichneEinstellungen() {
   };
   const schalter = (an, typ, name) => el('button', { klasse: 'tg' + (an ? ' an' : ''), 'aria-label': name, 'aria-pressed': an ? 'true' : 'false', klick: () => sende(typ) });
   const loesch = (was, text) => el('button', { klasse: 'knopf2' + (bestaetigung === was ? ' warn' : ''), text: loeschKnopfText(was, text), klick: () => bestaetige(was) });
-  const kuerzel = [['Strg+T', 'Neuer Tab'], ['Strg+W', 'Tab schließen'], ['Strg+N', 'Neues Fenster'], ['Strg+Umschalt+N', 'Privates Fenster'], ['Tab rausziehen', 'Eigenes Fenster'], ['Strg+Umschalt+T', 'Tab wieder öffnen'], ['Strg+L', 'Adresszeile'], ['Strg+F', 'Auf der Seite suchen'], ['Strg+D', 'Lesezeichen setzen'], ['Strg+Umschalt+O', 'Lesezeichen'], ['Strg+Umschalt+A', 'Alle Tabs'], ['Strg+Tab', 'Nächster Tab'], ['Strg+H', 'Verlauf'], ['Strg+J', 'Downloads'], ['Strg+,', 'Einstellungen'], ['F5', 'Neu laden'], ['F11', 'Vollbild'], ['F12', 'Entwicklerwerkzeuge']];
+  const kuerzel = [['Strg+T', 'Neuer Tab'], ['Strg+W', 'Tab schließen'], ['Strg+N', 'Neues Fenster'], ['Strg+Umschalt+N', 'Privates Fenster'], ['Tab rausziehen', 'Eigenes Fenster'], ['Strg+Umschalt+T', 'Tab wieder öffnen'], ['Strg+L', 'Adresszeile'], ['Strg+F', 'Auf der Seite suchen'], ['Strg+D', 'Lesezeichen setzen'], ['Strg+Umschalt+O', 'Lesezeichen'], ['Strg+Umschalt+A', 'Alle Tabs'], ['Strg+Umschalt+K', 'KI-Seite'], ['Strg+Tab', 'Nächster Tab'], ['Strg+H', 'Verlauf'], ['Strg+J', 'Downloads'], ['Strg+,', 'Einstellungen'], ['F5', 'Neu laden'], ['F11', 'Vollbild'], ['F12', 'Entwicklerwerkzeuge']];
   const tasten = el('div', { klasse: 'tasten' });
   kuerzel.forEach((k) => tasten.append(el('span', { klasse: 'taste', text: k[0] }), el('span', { klasse: 'leise', text: k[1] })));
 
@@ -1281,6 +1291,7 @@ function zeichneEinstellungen() {
     karte('Passwörter',
       zeile('Passwörter speichern', z.pw && z.pw.moeglich ? 'Glimm fragt nach dem Anmelden, ob es das Passwort speichern soll, und füllt es beim nächsten Mal ein. ' + (MAC ? 'Verschlüsselt, der Schlüssel liegt im Mac-Schlüsselbund.' : 'Verschlüsselt mit deinem Windows-Konto.') : 'Auf diesem Gerät ist keine Verschlüsselung verfügbar, deshalb speichert Glimm keine Passwörter.', el('button', { klasse: 'tg' + (z.einst.passwoerter !== false ? ' an' : ''), 'aria-label': 'Passwörter speichern', 'aria-pressed': z.einst.passwoerter !== false ? 'true' : 'false', klick: () => sende('passwoerter') })),
       ...((z.pw && z.pw.liste) || []).map((p, i) => zeile(p.host, p.user || 'ohne Benutzername', el('button', { klasse: 'knopf2', klick: () => sende('pwWeg', { index: i }) }, symbol('muell'), 'Löschen')))),
+    karteKi(),
     karteClaude(schalter),
     karteSync(),
     karte('Erweiterungen', zeile('Chrome-Erweiterungen', 'Dark Reader, Bitwarden und Co. aus dem Chrome Web Store. Installieren, an- und ausschalten, entfernen.', el('button', { klasse: 'knopf2', klick: () => sende('seite', { name: 'erweiterungen' }) }, 'Verwalten', symbol('pfeil')))),
@@ -1333,6 +1344,88 @@ function karteSync() {
     zeile('Was abgeglichen wird', was, null));
 }
 
+/* ---------- KI-Seite ----------
+   Kopf mit den Logos der KIs (die gewählte zeigt ihren Namen), Knöpfe zum Zusammenfassen
+   und Seite-Geben, darunter liegt die Webseite der KI als eigene Ebene (main.js, ki.js). */
+function kiLogo(k, groesse) {
+  const s = el('span', { klasse: 'kilogo', text: k.name.charAt(0), stil: { '--kf': k.farbe } });
+  const bild = logoFuer(k.url);
+  if (bild) { s.textContent = ''; s.classList.add('echt'); s.append(el('img', { src: bild, alt: '', width: groesse, height: groesse, draggable: 'false' })); }
+  return s;
+}
+function kiGewaehlt() {
+  const k = z.ki;
+  return k.liste.find((x) => x.id === k.wahl) || k.liste[0];
+}
+function zeichneKi() {
+  const k = z.ki;
+  if (!k) return;
+  const an = !!k.an && !z.privat;
+  document.body.classList.toggle('ki-an', an);
+  document.documentElement.style.setProperty('--ki-b', k.breite + 'px');
+  const wahl = kiGewaehlt();
+  // Knopf in der Adresszeile: Logo und Name der gewählten KI
+  teile.kiKnopf.hidden = !!z.privat;
+  const kSig = [wahl.id, an, logoStand].join('|');
+  if (kSig !== teile.kiKnopfSig) {
+    teile.kiKnopfSig = kSig;
+    teile.kiKnopf.className = 'pille kiknopf' + (an ? ' an' : '');
+    teile.kiKnopf.setAttribute('aria-pressed', an ? 'true' : 'false');
+    teile.kiKnopf.title = tastenText((an ? 'KI-Seite schließen' : wahl.name + ' öffnen') + ' (Strg+Umschalt+K)');
+    teile.kiKnopf.replaceChildren(el('span', { klasse: 'kifunke' }, symbol('ki')), kiLogo(wahl, 16), el('span', { klasse: 'kiwort', text: wahl.name }));
+  }
+  if (!an) { teile.kiSig = ''; return; }
+  const tab = aktiverTab();
+  const webseite = !!(tab && !tab.intern && !tab.fehler && !tab.schlafend && !z.uebersicht);
+  const gezeigt = k.liste.filter((x) => k.einst.zeigen.includes(x.id));
+  if (!gezeigt.some((x) => x.id === wahl.id)) gezeigt.unshift(wahl);
+  const sig = JSON.stringify([wahl.id, k.einst.zeigen, k.laedt, k.fehler, k.meldung, webseite, logoStand]);
+  if (sig === teile.kiSig) return;
+  const ersteMal = !teile.kiSig;
+  teile.kiSig = sig;
+  teile.kiReihe.replaceChildren(...gezeigt.map((x, i) => el('button', {
+    klasse: 'ki-wahl' + (x.id === wahl.id ? ' an' : ''), role: 'tab', 'aria-selected': x.id === wahl.id ? 'true' : 'false',
+    title: x.name, stil: { '--i': i }, klick: () => sende('kiWahl', { id: x.id })
+  }, kiLogo(x, 18), el('span', { klasse: 'ki-name', text: x.name }))));
+  teile.kiReihe.classList.toggle('frisch', ersteMal);
+  teile.kiKnoepfe.replaceChildren(
+    el('button', { klasse: 'ib klein', 'aria-label': 'Seite zusammenfassen', title: webseite ? 'Seite von ' + wahl.name + ' zusammenfassen lassen' : 'Öffne eine Webseite, dann fasst ' + wahl.name + ' sie zusammen', aus: !webseite, klick: () => sende('kiAuftrag', { was: 'zusammenfassen' }) }, symbol('zettel')),
+    el('button', { klasse: 'ib klein', 'aria-label': 'Seite geben', title: webseite ? 'Seite an ' + wahl.name + ' geben und selbst fragen' : 'Öffne eine Webseite, dann kannst du ' + wahl.name + ' dazu fragen', aus: !webseite, klick: () => sende('kiAuftrag', { was: 'seite' }) }, symbol('einfuegen')),
+    el('button', { klasse: 'ib klein', 'aria-label': 'Mehr', title: 'Neuer Chat, Breite, Einstellungen', klick: (e) => { const r = e.currentTarget.getBoundingClientRect(); sende('kiMenue', { x: Math.round(r.right - 230), y: Math.round(r.bottom + 6) }); } }, symbol('mehr')),
+    el('button', { klasse: 'ib klein', 'aria-label': 'KI-Seite schließen', title: 'Schließen (Strg+Umschalt+K)', klick: () => sende('ki', { an: false }) }, symbol('x')));
+  teile.kiMeldung.hidden = !k.meldung;
+  if (k.meldung) teile.kiMeldung.replaceChildren(el('span', { klasse: 'kifunke' }, symbol('ki')), el('span', { text: k.meldung }));
+  if (k.fehler) {
+    teile.kiKoerper.replaceChildren(graueFlamme(48), el('b', { text: wahl.name + ' ist gerade nicht erreichbar' }), el('span', { klasse: 'leise', text: k.fehler }),
+      el('button', { klasse: 'knopf2', klick: () => sende('kiNeuLaden') }, symbol('neu'), 'Nochmal versuchen'));
+  } else {
+    teile.kiKoerper.replaceChildren(el('span', { klasse: 'ki-lader' }, kiLogo(wahl, 30), orbit()), el('span', { klasse: 'leise', text: wahl.name + ' wird geöffnet …' }));
+  }
+}
+
+// Einstellungen › KI
+function karteKi() {
+  const k = z.ki;
+  if (!k) return null;
+  const e = k.einst;
+  const standard = el('div', { klasse: 'filter kifilter' }, ...k.liste.filter((x) => e.zeigen.includes(x.id)).map((x) =>
+    el('button', { klasse: 'fch' + (e.standard === x.id ? ' an' : ''), klick: () => sende('kiEinst', { schluessel: 'standard', wert: x.id }) }, kiLogo(x, 16), x.name)));
+  const auswahl = el('div', { klasse: 'filter kifilter' }, ...k.liste.map((x) =>
+    el('button', { klasse: 'fch' + (e.zeigen.includes(x.id) ? ' an' : ''), title: x.text, klick: () => sende('kiEinst', { schluessel: 'zeigen', wert: x.id }) }, kiLogo(x, 16), x.name)));
+  const breite = el('div', { klasse: 'filter' }, ...[['schmal', 'Schmal'], ['mittel', 'Mittel'], ['breit', 'Breit']].map((b) =>
+    el('button', { klasse: 'fch' + (e.breite === b[0] ? ' an' : ''), text: b[1], klick: () => sende('kiEinst', { schluessel: 'breite', wert: b[0] }) })));
+  const name = (k.liste.find((x) => x.id === e.standard) || k.liste[0]).name;
+  return karte('KI',
+    zeile('KI-Seite', 'Deine KI sitzt rechts neben der Webseite. Du meldest dich dort mit deinem normalen Konto an, kein API-Schlüssel nötig.',
+      el('button', { klasse: 'knopf2' + (k.an ? '' : ' voll'), klick: () => sende('ki') }, symbol('ki'), k.an ? 'Schließen' : 'Öffnen', el('span', { klasse: 'taste', text: 'Strg+Umschalt+K' }))),
+    zeile('Standard', 'Diese KI ist da, wenn du die KI-Seite öffnest. Umschalten geht oben in der KI-Seite mit einem Klick.', standard),
+    zeile('Zur Auswahl', 'Welche KIs oben in der KI-Seite stehen.', auswahl),
+    zeile('Breite', 'Wie viel Platz die KI-Seite neben der Webseite bekommt.', breite),
+    zeile('Im Rechtsklick-Menü', 'Text markieren: „Frag ' + name + ' dazu“, Erklären, Übersetzen. Auf der Seite: Zusammenfassen oder dazu fragen.',
+      el('button', { klasse: 'tg' + (e.menue ? ' an' : ''), 'aria-label': 'KI im Rechtsklick-Menü', 'aria-pressed': e.menue ? 'true' : 'false', klick: () => sende('kiEinst', { schluessel: 'menue' }) })),
+    zeile('Was die KI sieht', 'Nur, was du ihr selbst gibst: per Knopf, Rechtsklick oder Tippen. Glimm liest nichts heimlich mit, und private Fenster haben keine KI-Seite.', null));
+}
+
 // Karte „Claude“ in den Einstellungen: Glimm-Konnektor
 function karteClaude(schalter) {
   const k = z.konnektor || {};
@@ -1350,7 +1443,7 @@ function karteClaude(schalter) {
       zeile('Neuer Schlüssel', 'Sperrt alle bisherigen Verbindungen aus. Danach Glimm in Claude neu eintragen.',
         el('button', { klasse: 'knopf2', klick: () => sende('konnektorNeu') }, symbol('neu'), 'Neu erzeugen')));
   }
-  return karte('Claude', ...zeilen);
+  return karte('Claude-Konnektor', ...zeilen);
 }
 
 function tagName(zeit) {
@@ -1952,7 +2045,7 @@ const APP_VORSCHLAEGE = [
   ['YouTube', 'https://www.youtube.com'], ['Spotify', 'https://open.spotify.com'], ['Netflix', 'https://www.netflix.com'],
   ['Notion', 'https://www.notion.so'], ['GitHub', 'https://github.com'], ['Claude', 'https://claude.ai'],
 ];
-const SCHRITTE = ['Stil', 'Farben', 'Aufbau', 'Apps', 'Fertig'];
+const SCHRITTE = ['Stil', 'Farben', 'Aufbau', 'Apps', 'KI', 'Fertig'];
 let wSchritt = 0;
 
 // Kleine Vorschau eines Aufbaus in bestimmten Farben
@@ -1975,7 +2068,7 @@ function zeichneWillkommen() {
   const l = layout();
   const b = z.bereiche[0];
   const apps = leistenApps();
-  const sig = JSON.stringify([wSchritt, l, z.einst.design, z.einst.eigeneFarbe, b.farbe, apps.map((x) => x.url)]);
+  const sig = JSON.stringify([wSchritt, l, z.einst.design, z.einst.eigeneFarbe, b.farbe, apps.map((x) => x.url), z.ki && z.ki.einst.standard, logoStand]);
   if (sig === teile.wSig) return;
   teile.wSig = sig;
   const gehe = (n) => { wSchritt = Math.max(0, Math.min(SCHRITTE.length - 1, n)); teile.wSig = ''; zeichneWillkommen(); document.getElementById('willkommen').scrollTop = 0; };
@@ -2033,6 +2126,15 @@ function zeichneWillkommen() {
       return el('button', { klasse: an ? 'an' : '', klick: () => (an ? sende('appWeg', { index: drin.get(url) }) : sende('appHinzu', { name: v[0], url: url })) },
         el('span', { klasse: 'haken' }, symbol('haken')), bild, v[0]);
     }))];
+  } else if (wSchritt === 4 && z.ki) {
+    titel = 'Deine KI.';
+    unter = 'Glimm hat eine KI eingebaut. Sie sitzt neben der Webseite (Strg+Umschalt+K), fasst Seiten zusammen und erklärt markierten Text. Wähl, wer standardmäßig drin sitzt. Die anderen sind einen Klick entfernt, angemeldet wird mit deinem normalen Konto.';
+    inhalt = [el('div', { klasse: 'appwahl kiwahl' }, ...z.ki.liste.map((x) => {
+      const an = z.ki.einst.standard === x.id;
+      return el('button', { klasse: an ? 'an' : '', 'aria-pressed': an ? 'true' : 'false', klick: () => sende('kiEinst', { schluessel: 'standard', wert: x.id }) },
+        el('span', { klasse: 'haken' }, symbol('haken')), el('span', { klasse: 'abild' }, kiLogo(x, 22)),
+        el('span', { klasse: 'kitext' }, el('b', { text: x.name }), el('small', { klasse: 'leise', text: x.text })));
+    }))];
   } else {
     titel = '';
     inhalt = [el('div', { klasse: 'wk-karte wk-ende' }, logo(72, false, true),
@@ -2072,6 +2174,10 @@ function spieleAufbau() {
   nummeriere('.tabs .tab');
   nummeriere('#zeile > *');
   nummeriere('#start .favk');
+  nummeriere('.ki-knoepfe > *');
+  // KI-Seite offen: ihre Ebene verstecken, bis die Karte hereingefahren ist
+  const mitKi = document.body.classList.contains('ki-an');
+  if (mitKi) sende('kiBau', { an: true });
   // Ziel der Flamme merken, solange die Leiste noch an ihrem Platz steht
   const heimFlamme = document.querySelector('#apps .heim .flamme');
   const heimZiel = heimFlamme ? heimFlamme.getBoundingClientRect() : null;
@@ -2092,7 +2198,7 @@ function spieleAufbau() {
   const spaeter = (ms, fn) => uhren.push(setTimeout(fn, ms));
   // Statuszeile zum Takt der Teile
   [[2500, 'Rahmen wird aufgestellt'], [3100, 'Leiste wird eingesetzt'], [3700, 'Apps ziehen ein'], [5100, 'Adresszeile wird verlegt'],
-    [6100, 'Tabs werden eingehängt'], [6500, 'Bühne wird aufgezogen'], [7600, 'Begrüßung wird geschrieben'], [8100, 'Suche wird verlegt'],
+    [5800, 'KI zieht ein'], [6250, 'Tabs werden eingehängt'], [6600, 'Bühne wird aufgezogen'], [7600, mitKi ? 'KI-Seite fährt herein' : 'Begrüßung wird geschrieben'], [8100, 'Suche wird verlegt'],
     [8500, 'Favoriten rücken ein'], [9600, 'Fertig ✦']].forEach(([ms, t]) => {
     spaeter(ms, () => status.children[1].replaceWith(el('span', { text: t })));
   });
@@ -2155,6 +2261,48 @@ function spieleAufbau() {
       });
     });
   }
+  // KI: die Logos aller KIs kreisen um den KI-Knopf und werden einer nach dem anderen hineingezogen
+  const kiKnopf = teile.kiKnopf;
+  if (kiKnopf && !kiKnopf.hidden && z && z.ki) {
+    const i = Number(kiKnopf.style.getPropertyValue('--i')) || 0;
+    spaeter(5600 + i * 110 + 380, () => {
+      const r = kiKnopf.getBoundingClientRect();
+      if (!r.width) return;
+      const cx = r.left + 22, cy = r.top + r.height / 2;
+      const liste = z.ki.liste.filter((x) => z.ki.einst.zeigen.includes(x.id));
+      const n = liste.length;
+      liste.forEach((x, j) => {
+        const stein = el('i', { klasse: 'kiorbit' }, kiLogo(x, 16));
+        Object.assign(stein.style, { left: cx + 'px', top: cy + 'px' });
+        document.body.append(stein);
+        const start = (Math.PI * 2 * j) / n - Math.PI / 2;
+        const bahn = [];
+        for (let t = 0; t <= 24; t++) {
+          const p = t / 24;
+          const w = start + p * Math.PI * 1.5;
+          // aufgehen, kreisen, einsaugen
+          const rad = p < 0.25 ? 62 * (1 - Math.pow(1 - p / 0.25, 3)) : (p > 0.7 ? 62 * (1 - Math.pow((p - 0.7) / 0.3, 2)) : 62);
+          const sk = p < 0.2 ? 0.4 + p * 3 : (p > 0.8 ? Math.max(0.2, 1 - (p - 0.8) * 4) : 1);
+          bahn.push({ transform: 'translate(' + (Math.cos(w) * rad * 1.35).toFixed(1) + 'px, ' + (Math.sin(w) * rad * 0.75).toFixed(1) + 'px) scale(' + sk.toFixed(2) + ')', opacity: p > 0.95 ? 0 : 1 });
+        }
+        stein.animate(bahn, { duration: 1500, delay: j * 55, easing: 'linear', fill: 'both' }).onfinish = () => stein.remove();
+      });
+      setTimeout(() => {
+        funken(cx, cy, 12, 38);
+        kiKnopf.classList.remove('kiglut'); void kiKnopf.offsetWidth; kiKnopf.classList.add('kiglut');
+      }, 1500 + n * 55 - 120);
+    });
+  }
+  // KI-Seite offen: sie fährt nach der Bühne herein, beim Aufsetzen sprühen Funken an der Kante
+  if (mitKi) {
+    spaeter(8050, () => {
+      const r = document.getElementById('ki').getBoundingClientRect();
+      if (!r.width) return;
+      const kante = document.body.classList.contains('l-rechts') ? r.right : r.left;
+      for (let k = 0; k < 5; k++) setTimeout(() => funken(kante, r.top + r.height * (0.15 + k * 0.17), 5, 26), k * 60);
+    });
+    spaeter(9000, () => sende('kiBau', { an: false }));
+  }
   // Startsuche wächst aus der Mitte, ihr Platzhalter tippt sich, an den Enden sprühen Funken
   const startSuche = document.querySelector('#start .such');
   if (startSuche) spaeter(8600, () => {
@@ -2195,7 +2343,8 @@ function spieleAufbau() {
     document.removeEventListener('keydown', ueberspringe, true);
     document.body.classList.remove('aufbau');
     vorhang.remove(); status.remove();
-    document.querySelectorAll('.funke, .baunaht, .flamme.flieger').forEach((x) => x.remove());
+    document.querySelectorAll('.funke, .baunaht, .flamme.flieger, .kiorbit').forEach((x) => x.remove());
+    if (mitKi) sende('kiBau', { an: false });
     if (ueberschrift) ueberschrift.textContent = ueberText;
     platzhalter.forEach(([x, satz]) => { x.placeholder = satz; });
   };

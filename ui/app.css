@@ -1265,3 +1265,75 @@ html.mac body.t-seitlich #zeile { padding-left: 84px; }
 html.mac body.mac-voll #leiste { padding-left: 12px; }
 html.mac body.mac-voll.t-seitlich #zeile { padding-left: 12px; }
 html.mac #leiste .zieh { min-width: 24px; }
+
+/* =================== KI-Seite (ki.js) ===================
+   Karte rechts neben der Webseite, gleiche Ecken und Linien wie #inhalt. Im Kopf stehen die
+   Logos der KIs als Pillen; die gewählte zieht sich auf und zeigt ihren Namen. Darunter liegt
+   die Webseite der KI als eigene Ebene (6 px Rand, Kopf 50 px – passt zu KOPF/INNEN in ki.js). */
+#ki { display: none; }
+body.ki-an #ki { display: flex; flex-direction: column; flex: none; width: var(--ki-b, 430px); margin: 0 10px 10px 0; border-radius: 14px; background: var(--flaeche); border: 1px solid var(--linie2); position: relative; overflow: hidden; animation: kiauf .5s var(--weich) both; }
+body.l-rechts #apps { order: 0; }
+body.l-rechts #ki { order: 1; }
+body.l-rechts #inhalt { order: 2; }
+body.l-rechts.ki-an #ki { margin: 0 0 10px 10px; animation-name: kiaufl; }
+body.einrichtung #ki, body.vollbild #ki { display: none !important; }
+@keyframes kiauf { from { opacity: 0; transform: translateX(36px); } to { opacity: 1; transform: none; } }
+@keyframes kiaufl { from { opacity: 0; transform: translateX(-36px); } to { opacity: 1; transform: none; } }
+.ki-kopf { height: 50px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 8px; }
+.ki-reihe { flex: 1; min-width: 0; display: flex; align-items: center; gap: 2px; overflow: hidden; }
+.ki-wahl { height: 32px; flex: none; padding: 0 7px; border-radius: 16px; display: flex; align-items: center; color: var(--text); transition: background .25s var(--weich), padding .35s var(--weich), box-shadow .25s var(--weich); }
+.ki-wahl:hover { background: var(--flaeche2); }
+.ki-wahl:active .kilogo { transform: scale(.9); }
+.ki-wahl .ki-name { max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; font-family: Outfit, 'Segoe UI', sans-serif; font-weight: 700; font-size: 13px; transition: max-width .4s var(--weich), opacity .3s var(--weich), margin .4s var(--weich); }
+.ki-wahl.an { padding: 0 12px 0 7px; background: color-mix(in srgb, var(--a) 16%, var(--flaeche2)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a) 40%, transparent); }
+.ki-wahl.an .ki-name { max-width: 120px; opacity: 1; margin-left: 8px; }
+.ki-reihe.frisch .ki-wahl { animation: kilogoein .5s calc(var(--i, 0) * 45ms) var(--feder) both; }
+@keyframes kilogoein { from { opacity: 0; transform: translateY(-8px) scale(.6); } to { opacity: 1; transform: none; } }
+.kilogo { width: 18px; height: 18px; flex: none; border-radius: 5px; background: var(--kf, var(--flaeche3)); color: #FFFFFF; font-size: 10.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; transition: transform .2s var(--weich); }
+.kilogo.echt { background: transparent; }
+.kilogo img { width: 100%; height: 100%; border-radius: 4px; display: block; }
+.ki-knoepfe { display: flex; align-items: center; gap: 1px; flex: none; }
+.ki-knoepfe .ib[disabled] .ic { color: var(--aus); }
+.ki-meldung { height: 32px; margin: 0 8px 8px; padding: 0 12px; flex: none; display: flex; align-items: center; gap: 8px; border-radius: 16px; font-size: 12px; font-weight: 600;
+  background: color-mix(in srgb, var(--a) 14%, var(--flaeche2)); overflow: hidden; animation: auf .3s var(--weich) both; }
+.ki-meldung[hidden] { display: none; }
+.ki-meldung > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kifunke { display: flex; flex: none; }
+.kifunke .ic { width: 15px; height: 15px; color: var(--at); }
+.ki-meldung .kifunke .ic { animation: dreh 4s linear infinite; }
+.ki-koerper { flex: 1; min-height: 0; margin: 0 6px 6px; border-radius: 10px; background: var(--grund); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center; font-size: 13px; }
+.ki-lader { position: relative; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; }
+.ki-lader .orbit { position: absolute; inset: 0; width: 64px; height: 64px; }
+.ki-lader .kilogo { width: 30px; height: 30px; border-radius: 9px; font-size: 15px; }
+/* Knopf in der Adresszeile */
+.kiknopf { gap: 7px; padding: 0 14px 0 11px; }
+.kiknopf .kilogo { width: 16px; height: 16px; border-radius: 4px; font-size: 9.5px; }
+.kiknopf .kifunke .ic { width: 14px; height: 14px; color: var(--at); transition: transform .5s var(--feder); }
+.kiknopf:hover .kifunke .ic { transform: rotate(90deg) scale(1.1); }
+.kiknopf.an .kifunke .ic { color: #151214; }
+.kiknopf.an .kilogo { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .7); }
+.kiknopf[hidden] { display: none; }
+.kiknopf.kiglut { animation: kiglut 1s var(--weich); }
+@keyframes kiglut { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--a) 70%, transparent); } 100% { box-shadow: 0 0 0 16px transparent; } }
+/* Einstellungen und Einrichtung */
+.kifilter .fch { gap: 7px; }
+.kifilter .fch .kilogo { width: 16px; height: 16px; font-size: 9.5px; border-radius: 4px; }
+.knopf2 .taste { margin-left: 2px; padding: 1px 6px; font-size: 11px; }
+.kiwahl { grid-template-columns: repeat(4, 1fr); }
+.kiwahl button { flex-direction: row; justify-content: flex-start; text-align: left; padding: 14px 14px; gap: 12px; }
+.kiwahl .abild .kilogo { width: 22px; height: 22px; border-radius: 6px; font-size: 12px; }
+.kiwahl .kitext { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.kiwahl .kitext b { font-family: Outfit, 'Segoe UI', sans-serif; font-size: 14px; }
+.kiwahl .kitext small { font-size: 11.5px; font-weight: 500; line-height: 1.35; }
+/* Bau-Animation: KI-Logos kreisen um den Knopf und werden hineingezogen, die KI-Seite fährt herein */
+.kiorbit { position: fixed; z-index: 216; pointer-events: none; width: 22px; height: 22px; margin: -11px 0 0 -11px; display: flex; align-items: center; justify-content: center; border-radius: 7px; background: var(--flaeche); box-shadow: 0 4px 14px var(--schatten); }
+.kiorbit .kilogo { width: 16px; height: 16px; font-size: 9.5px; border-radius: 4px; }
+body.aufbau.ki-an #ki { animation: bauki 1s 7.3s cubic-bezier(.22, 1.15, .36, 1) both; }
+body.aufbau.ki-an.l-rechts #ki { animation-name: baukil; }
+body.aufbau.ki-an .ki-wahl { animation: baufall .7s calc(8.1s + var(--i, 0) * 90ms) cubic-bezier(.34, 1.4, .64, 1) both; }
+body.aufbau.ki-an .ki-knoepfe > * { animation: baupopp .5s calc(8.5s + var(--i, 0) * 80ms) cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes bauki { from { opacity: 0; transform: translateX(120%) rotate(4deg); } to { opacity: 1; transform: none; } }
+@keyframes baukil { from { opacity: 0; transform: translateX(-120%) rotate(-4deg); } to { opacity: 1; transform: none; } }
+body.ruhig #ki, body.ruhig .ki-wahl, body.ruhig .ki-reihe.frisch .ki-wahl { animation: none !important; }
+.ezeile > .kifilter { flex: 0 1 auto; max-width: 58%; flex-wrap: wrap; justify-content: flex-end; }
+.ezeile:has(> .kifilter) .etext { min-width: 220px; }

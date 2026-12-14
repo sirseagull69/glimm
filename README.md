@@ -62,6 +62,24 @@ Unter **Einstellungen › Sync** auf jedem PC einmal „OneDrive nehmen“ (oder
 - Kommt ein PC neu dazu, übernimmt er Aussehen und Einstellungen der anderen; seine Lesezeichen werden dazugelegt.
 - Abgleich beim Start, kurz nach jeder Änderung, alle 30 Sekunden und beim Beenden.
 
+## KI-Seite
+
+Glimm hat eine KI eingebaut: **Strg+Umschalt+K** (Mac ⇧⌘K) oder der KI-Knopf rechts in der Adresszeile öffnet sie
+neben der Webseite. Standard ist Claude, mit einem Klick oben in der KI-Seite geht es zu ChatGPT, Gemini, Le Chat,
+Perplexity, Copilot, Grok oder DeepSeek (`ki.js`).
+
+- Die KIs laufen als ihre normalen Web-Apps mit deinen eigenen Logins (gleiche Sitzung wie die Tabs), kein API-Schlüssel nötig.
+  Jede KI bleibt pro Fenster offen, beim Umschalten geht kein Chat verloren.
+- **Zusammenfassen** und **Seite geben** im Kopf der KI-Seite: Glimm liest die aktuelle Seite (Titel, Adresse, Text) und
+  fügt sie ins Eingabefeld der KI ein. Zusammenfassen schickt gleich ab, „Seite geben“ lässt dich selbst fragen.
+- **Rechtsklick:** markierter Text → „Frag Claude dazu“, „Mit Claude erklären“, „Mit Claude übersetzen“; auf der Seite →
+  „Seite mit Claude zusammenfassen“, „Frag Claude zu dieser Seite“ (Name je nach gewählter KI, abschaltbar).
+- Einfügen läuft über die Zwischenablage (das verstehen alle Chat-Seiten); ihr Text wird danach wiederhergestellt.
+  Findet Glimm kein Eingabefeld (z. B. nicht angemeldet), bleibt der Text in der Zwischenablage.
+- Einstellungen › KI: Standard-KI, welche KIs zur Auswahl stehen, Breite, Rechtsklick-Einträge. Wird mit Sync abgeglichen.
+- Private Fenster haben keine KI-Seite. Glimm gibt nur weiter, was du selbst anklickst.
+- Test: `GLIMM_TEST_DATEI=./test/ki.js GLIMM_KI_URL=http://127.0.0.1:8765/ki.html` (lädt `test/ki-seite.html` statt der echten KIs).
+
 ## Claude-Konnektor
 
 Glimm hat einen eingebauten Konnektor (MCP-Server), über den Claude den Browser bedienen kann:
@@ -106,6 +124,7 @@ Glimm kann Chrome-Erweiterungen (Manifest V3) aus dem Chrome Web Store installie
 | Strg+D | ⌘D | Lesezeichen setzen oder entfernen |
 | Strg+Umschalt+O | ⇧⌘O | Lesezeichen |
 | Strg+Umschalt+A | ⇧⌘A | Tab-Übersicht |
+| Strg+Umschalt+K | ⇧⌘K | KI-Seite |
 | Strg+Tab | ⌃Tab, ⇧⌘] oder ⌥⌘→ | Nächster Tab |
 | – | ⌘1 … ⌘9 | Tab 1 … 8, letzter Tab |
 | Strg+H | ⌘Y | Verlauf |

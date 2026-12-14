@@ -10,6 +10,7 @@ const erstelleKonnektor = require('./konnektor.js');
 const erstelleSync = require('./sync.js');
 const erstelleErweiterungen = require('./erweiterungen.js');
 const erstelleLogos = require('./logos.js');
+const erstelleKi = require('./ki.js');
 const crypto = require('crypto');
 
 // Mac: Ampelknöpfe statt eigener Fensterknöpfe, Cmd statt Strg, richtiges App-Menü
@@ -74,14 +75,15 @@ const SUCHMASCHINEN = {
   startpage: { name: 'Startpage', url: 'https://www.startpage.com/do/search?q=' }
 };
 // Stand der Bau-Animation: erhöhen, wenn alle die Einrichtung mit neuem Aufbau noch einmal sehen sollen
-const BAU_STAND = 2;
+const BAU_STAND = 3;   // 3: KI-Seite kam dazu (neuer Schritt in der Einrichtung, KI-Knopf im Aufbau)
 const STANDARD_FAVORITEN = [
   { name: 'GitHub', url: 'https://github.com' },
   { name: 'YouTube', url: 'https://www.youtube.com' },
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false };
+const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false,
+  ki: { standard: 'claude', zeigen: ['claude', 'chatgpt', 'gemini', 'lechat', 'perplexity', 'copilot'], breite: 'mittel', menue: true, offen: false } };
 const DESIGN_FARBE = { hell: '#F4F0ED', sand: '#F1E8DA', nebel: '#EEF1F6', daemmerung: '#363034', dunkel: '#1E1A1D', schwarz: '#0E0E10', ozean: '#172234', wald: '#17241D', pflaume: '#24192C' };
 const FARBMUSTER = /^#[0-9a-f]{6}(,#[0-9a-f]{6})?$/i;
 Object.assign(DESIGN_FARBE, { rose: '#FBEFF2', graphit: '#242528', mokka: '#261D18', mitternacht: '#191936', eigen: '#2B3A4A' });
@@ -663,6 +665,7 @@ function oeffneMenue(x, y, punkte) {
   setTimeout(() => { try { s.view.webContents.focus(); } catch (e) { /* egal */ } }, 40);
 }
 
+function kiImMenue(tab) { return !!(einst.ki.menue && aktuellesF && aktuellesF.ki && !aktuellesF.privat && !tab.privat); }
 function zeigeMenue(tab, p) {
   const wc = tab.view.webContents;
   const v = verlauf(wc);
@@ -696,6 +699,16 @@ function zeigeMenue(tab, p) {
     punkte.push({ text: 'Kopieren', sym: 'kopie', kuerzel: 'Strg+C', tu: () => wc.copy() });
     punkte.push({ text: 'Nach „' + kurz(p.selectionText) + '“ suchen', sym: 'lupe', tu: () => neuerTab(suchAdresse(p.selectionText), { bereich: tab.bereich }) });
     punkte.push('-');
+    if (kiImMenue(tab)) {
+      const name = ki.kiVon(aktuellesF.ki.wahl).name;
+      const f = aktuellesF;
+      const auswahl = p.selectionText;
+      const tu = (was) => () => { nimm(f); kiAuftrag(was, auswahl, tab); };
+      punkte.push({ text: 'Frag ' + name + ' dazu', sym: 'ki', kuerzel: '', tu: tu('fragen') });
+      punkte.push({ text: 'Mit ' + name + ' erklären', sym: 'ki', tu: tu('erklaeren') });
+      punkte.push({ text: 'Mit ' + name + ' übersetzen', sym: 'ki', tu: tu('uebersetzen') });
+      punkte.push('-');
+    }
   }
   if (!p.linkURL && !(p.mediaType === 'image') && !p.isEditable && !(p.selectionText && p.selectionText.trim())) {
     punkte.push({ text: 'Zurück', sym: 'zurueck', aus: !v.zurueck, kuerzel: 'Alt+←', tu: () => wc.navigationHistory.goBack() });
@@ -705,6 +718,13 @@ function zeigeMenue(tab, p) {
     punkte.push({ text: 'Auf der Seite suchen', sym: 'lupe', kuerzel: 'Strg+F', tu: () => oeffneSuche() });
     punkte.push({ text: 'Drucken …', sym: 'drucker', kuerzel: 'Strg+P', tu: () => wc.print() });
     punkte.push('-');
+    if (kiImMenue(tab)) {
+      const name = ki.kiVon(aktuellesF.ki.wahl).name;
+      const f = aktuellesF;
+      punkte.push({ text: 'Seite mit ' + name + ' zusammenfassen', sym: 'ki', tu: () => { nimm(f); kiAuftrag('zusammenfassen', '', tab); } });
+      punkte.push({ text: 'Frag ' + name + ' zu dieser Seite', sym: 'ki', tu: () => { nimm(f); kiAuftrag('seite', '', tab); } });
+      punkte.push('-');
+    }
   }
   const vonErweiterungen = tab.privat ? [] : erw.menuePunkte(wc, p);
   if (vonErweiterungen.length) { vonErweiterungen.forEach((x) => punkte.push(Object.assign({ sym: 'puzzle' }, x))); punkte.push('-'); }
@@ -901,8 +921,114 @@ function rahmen() {
   const seitlich = l.tabs === 'seitlich';
   const leiste = seitlich ? 252 : (l.breite === 'breit' ? 196 : LINKS);
   const y = seitlich ? 52 : OBEN;
-  return { leiste: leiste, y: y, x: l.seite === 'rechts' ? RAND : leiste };
+  return { leiste: leiste, y: y, x: l.seite === 'rechts' ? RAND : leiste, ki: kiSichtbar() ? ki.breite() + RAND : 0 };
 }
+
+/* ---------- KI-Seite (ki.js) ----------
+   Liegt rechts neben der Webseite (bei Leiste rechts zwischen Webseite und Leiste).
+   Nicht in privaten Fenstern, nicht in der Einrichtung, nicht im Vollbild. */
+function kiSichtbar() {
+  const f = aktuellesF;
+  if (!f || !f.ki || f.privat || !f.ki.offen || vollbildTab !== null || !fenster) return false;
+  const t = tabs.get(aktiv);
+  return !(t && t.intern === 'willkommen' && !uebersicht);
+}
+function kiRahmen() {
+  const [breite, hoehe] = fenster.getContentSize();
+  const r = rahmen();
+  const seiteB = Math.max(100, breite - r.leiste - RAND - r.ki);
+  return { x: r.x + seiteB + RAND, y: r.y, width: ki.breite(), height: Math.max(100, hoehe - r.y - RAND) };
+}
+function ordneKi() {
+  const f = aktuellesF;
+  if (!f || !f.ki) return;
+  ki.ordne(f, kiSichtbar() && !ueberlagert ? kiRahmen() : null);
+}
+function kiSchalten(an) {
+  const f = aktuellesF;
+  if (!f || f.privat || !f.ki) return;
+  f.ki.offen = typeof an === 'boolean' ? an : !f.ki.offen;
+  einst.ki.offen = f.ki.offen;
+  ordneAn(); meldeZustand(); merke();
+}
+// Inhalt des aktiven Tabs lesen (nur normale Webseiten, nie private Fenster)
+const SEITE_JS = `(() => {
+  const auswahl = String(getSelection() || '').trim();
+  const wurzel = document.querySelector('article, main, [role="main"]') || document.body;
+  let text = (wurzel ? wurzel.innerText : '').replace(/\\n{3,}/g, '\\n\\n').trim();
+  if (text.length < 400 && document.body) text = document.body.innerText.replace(/\\n{3,}/g, '\\n\\n').trim();
+  return { titel: document.title, url: location.href, auswahl: auswahl.slice(0, 8000), text: text.slice(0, 30000) };
+})()`;
+async function seiteFuerKi(tab) {
+  if (!tab || tab.privat || tab.intern || tab.schlafend || tab.fehler) return null;
+  try { return await tab.view.webContents.executeJavaScript(SEITE_JS); } catch (e) { return null; }
+}
+// Auftrag an die KI: was = zusammenfassen | seite | erklaeren | fragen | uebersetzen
+async function kiAuftrag(was, auswahlText, tabArg) {
+  const f = aktuellesF;
+  if (!f || f.privat || !f.ki) return;
+  const tab = tabArg || tabs.get(aktiv);
+  const k = ki.kiVon(f.ki.wahl);
+  if (!f.ki.offen) kiSchalten(true);
+  let text = '';
+  let senden = true;
+  if (was === 'zusammenfassen' || was === 'seite') {
+    const s = await seiteFuerKi(tab);
+    if (!s || !s.text) { nimm(f); ki.melde(f, 'Diese Seite kann ' + k.name + ' nicht lesen. Öffne eine normale Webseite.', 6000); return; }
+    const kopf = 'Titel: ' + s.titel + '\nAdresse: ' + s.url + '\n\n---\n' + s.text + '\n---';
+    if (was === 'zusammenfassen') text = 'Fasse diese Webseite kurz auf Deutsch zusammen: erst ein Satz, worum es geht, dann die wichtigsten Punkte als Liste.\n\n' + kopf;
+    else { text = 'Das ist die Webseite, die ich gerade offen habe. Ich habe eine Frage dazu.\n\n' + kopf + '\n\n'; senden = false; }
+  } else {
+    const a = String(auswahlText || '').trim().slice(0, 8000);
+    if (!a) return;
+    const herkunft = tab && !tab.intern ? ' (von ' + (hostVon(tab.url) || 'einer Webseite') + ')' : '';
+    if (was === 'erklaeren') text = 'Erkläre mir diesen Text' + herkunft + ' einfach und kurz auf Deutsch:\n\n„' + a + '“';
+    else if (was === 'uebersetzen') text = 'Übersetze diesen Text ins Deutsche. Ist er schon Deutsch, dann ins Englische. Nur die Übersetzung:\n\n' + a;
+    else { text = 'Zu diesem Text' + herkunft + ':\n\n„' + a + '“\n\n'; senden = false; }
+  }
+  nimm(f);
+  await ki.gib(f, text, senden);
+}
+function kiMenue(x, y) {
+  const f = aktuellesF;
+  if (!f || !f.ki) return;
+  const k = ki.kiVon(f.ki.wahl);
+  oeffneMenue(x, y, [
+    { text: 'Neuer Chat', sym: 'plus', tu: () => { nimm(f); ki.zeigeStart(f, f.ki.wahl); ordneAn(); meldeZustand(); } },
+    { text: k.name + ' in neuem Tab öffnen', sym: 'tabneu', tu: () => { nimm(f); neuerTab(ki.adresse(k)); } },
+    { text: 'Neu laden', sym: 'neu', tu: () => { const v = f.ki.views[f.ki.wahl]; if (v) v.webContents.reload(); } },
+    '-',
+    ...Object.keys(ki.BREITEN).map((b) => ({ text: 'Breite: ' + { schmal: 'Schmal', mittel: 'Mittel', breit: 'Breit' }[b], sym: einst.ki.breite === b ? 'haken' : 'leiste', tu: () => { einst.ki.breite = b; alleFenster(() => ordneAn()); meldeZustand(); merke(); } })),
+    '-',
+    { text: 'KI-Einstellungen', sym: 'zahnrad', tu: () => { nimm(f); oeffneSeite('einstellungen'); } },
+    { text: 'KI-Seite schließen', sym: 'x', kuerzel: 'Strg+Umschalt+K', tu: () => { nimm(f); kiSchalten(false); } }
+  ]);
+}
+function popupOptionen(f) {
+  return {
+    parent: f.win, width: 520, height: 680, autoHideMenuBar: true,
+    backgroundColor: '#FFFFFF', title: 'Glimm',
+    icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
+  };
+}
+let kiOrdnenTimer = null;
+const ki = erstelleKi({
+  einst: () => einst.ki,
+  sitzung: () => sitzungFuer(bereich),
+  hintergrund: () => designHintergrund(),
+  nachOben: (f) => schwebeNachOben(f),
+  kennung: (wc, url) => { try { wc.setUserAgent(istGoogleAnmeldung(url) ? FIREFOX_UA : app.userAgentFallback); } catch (e) { /* egal */ } },
+  kuerzel: (f, eingabe) => { nimm(f); return kuerzel(eingabe); },
+  neuerTab: (f, url) => { if (!fensterListe.has(f.id)) return; nimm(f); if (erlaubteAdresse(url)) neuerTab(url); },
+  popup: (f) => popupOptionen(f),
+  menue: (f, x, y, punkte) => { nimm(f); oeffneMenue(x, y, punkte); },
+  taste: (t) => tastenText(t),
+  gemeldet: (neuOrdnen) => {
+    if (neuOrdnen && !kiOrdnenTimer) kiOrdnenTimer = setTimeout(() => { kiOrdnenTimer = null; alleFenster(() => ordneAn()); }, 0);
+    meldeZustand();
+  },
+  testUrl: process.env.GLIMM_TEST ? process.env.GLIMM_KI_URL || '' : ''
+});
 
 // Ein Tab, der gerade nicht zu sehen sein soll, wird erst ein paar Sekunden aus dem Bild
 // geschoben statt versteckt. So zeichnet Chromium ihn weiter und beim schnellen Hin- und
@@ -924,6 +1050,7 @@ function parke(tab) {
 function ordneAn() {
   if (!fenster) return;
   stelleAmpel(fenster);
+  ordneKi();
   const tab = tabs.get(aktiv);
   if (!tab) return;
   const [breite, hoehe] = fenster.getContentSize();
@@ -940,7 +1067,7 @@ function ordneAn() {
     tab.view.setBounds({
       x: r.x,
       y: r.y + extra,
-      width: Math.max(100, breite - r.leiste - RAND),
+      width: Math.max(100, breite - r.leiste - RAND - r.ki),
       height: Math.max(100, hoehe - r.y - extra - RAND)
     });
   }
@@ -996,8 +1123,9 @@ function zustand() {
     laden: (() => { const t = tabs.get(aktiv); return !!(t && t.laedt && !t.intern); })(),
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: einst.apps || [], eigeneFarbe: einst.eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: einst.apps || [], eigeneFarbe: einst.eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, ki: einst.ki },
     konnektor: konnektorStand(),
+    ki: ki.stand(aktuellesF, kiSichtbar()),
     sync: sync.stand(),
     erw: erwStand(),
     claudeAktiv: !!(einst.konnektor && aktuellesF && !aktuellesF.privat && Date.now() - (aktuellesF.claudeZeit || 0) < CLAUDE_ANZEIGE),
@@ -1026,7 +1154,7 @@ function meldeZustand() {
   sendeTimer = setTimeout(() => {
     sendeTimer = null;
     alleFenster((f) => { f.win.webContents.send('zustand', zustand()); meldeSchwebe(f); });
-    logos.brauche([...einst.favoriten, ...(einst.apps || []), ...einst.lesezeichen].map((x) => x.url));
+    logos.brauche([...einst.favoriten, ...(einst.apps || []), ...einst.lesezeichen].map((x) => x.url).concat(ki.KIS.map((k) => k.url)));
   }, 30);
 }
 
@@ -1082,6 +1210,14 @@ function appDazu(f) {
   if (f && Array.isArray(einst.apps) && einst.apps.length < 16 && !einst.apps.some((x) => gleicheUrl(x.url, f.url))) einst.apps.push({ name: f.name, url: f.url });
 }
 
+function kiEinstLesen(k, mitOffen) {
+  if (ki.kiVon(k.standard)) einst.ki.standard = k.standard;
+  if (Array.isArray(k.zeigen)) einst.ki.zeigen = ki.KIS.map((x) => x.id).filter((id) => k.zeigen.includes(id));
+  if (!einst.ki.zeigen.includes(einst.ki.standard)) einst.ki.zeigen.unshift(einst.ki.standard);
+  if (ki.BREITEN[k.breite]) einst.ki.breite = k.breite;
+  if (typeof k.menue === 'boolean') einst.ki.menue = k.menue;
+  if (mitOffen && typeof k.offen === 'boolean') einst.ki.offen = k.offen;
+}
 function ladeSitzung() {
   ladeVerlauf();
   let daten = null;
@@ -1098,6 +1234,7 @@ function ladeSitzung() {
     if (einst.eingerichtet && einst.bauStand < BAU_STAND) einst.eingerichtet = false;
     if (typeof daten.einst.passwoerter === 'boolean') einst.passwoerter = daten.einst.passwoerter;
     if (typeof daten.einst.konnektor === 'boolean') einst.konnektor = daten.einst.konnektor;
+    if (daten.einst.ki && typeof daten.einst.ki === 'object') kiEinstLesen(daten.einst.ki, true);
     if (daten.einst.vereint === true) einst.vereint = true;
     if (/^#[0-9a-f]{6}$/i.test(String(daten.einst.eigeneFarbe || ''))) einst.eigeneFarbe = daten.einst.eigeneFarbe;
     if (DESIGN_FARBE[daten.einst.design]) einst.design = daten.einst.design;
@@ -1279,6 +1416,7 @@ function kuerzel(e) {
   if (!strg) return false;
 
   if (e.shift && taste === 'a') { zeigeUebersicht(!uebersicht); return true; }
+  if (e.shift && taste === 'k') { kiSchalten(); return true; }
   if (e.shift && taste === 't') { oeffneGeschlossen(0); return true; }
   if (taste === 't') { neuerTab(START); fokusAdresse(); return true; }
   if (taste === 'n' && e.shift) { privatesFenster(); return true; }
@@ -1488,6 +1626,36 @@ function befehl(typ, d) {
       meldeZustand();
       break;
     case 'konnektorEintragen': konnektorMeldung = inClaudeDesktopEintragen(); meldeZustand(); break;
+    case 'ki': kiSchalten(d && typeof d.an === 'boolean' ? d.an : undefined); break;
+    case 'kiWahl':
+      if (d && ki.kiVon(d.id) && aktuellesF.ki) {
+        aktuellesF.ki.wahl = String(d.id);
+        aktuellesF.ki.meldung = '';
+        if (!aktuellesF.ki.offen) kiSchalten(true); else { ordneAn(); meldeZustand(); }
+      }
+      break;
+    case 'kiAuftrag': if (d && ['zusammenfassen', 'seite', 'erklaeren', 'fragen', 'uebersetzen'].includes(d.was)) kiAuftrag(d.was, d.text); break;
+    case 'kiMenue': if (d) kiMenue(Number(d.x) || 0, Number(d.y) || 0); break;
+    case 'kiNeuLaden': if (aktuellesF.ki) { ki.zeigeStart(aktuellesF, aktuellesF.ki.wahl); meldeZustand(); } break;
+    case 'kiBau': if (aktuellesF.ki) { aktuellesF.ki.bau = !!(d && d.an); ordneAn(); } break;
+    case 'kiEinst': {
+      if (!d) break;
+      const neu = Object.assign({}, einst.ki);
+      if (d.schluessel === 'standard' && ki.kiVon(d.wert)) neu.standard = d.wert;
+      if (d.schluessel === 'breite' && ki.BREITEN[d.wert]) neu.breite = d.wert;
+      if (d.schluessel === 'menue') neu.menue = !einst.ki.menue;
+      if (d.schluessel === 'zeigen' && ki.kiVon(d.wert)) {
+        neu.zeigen = einst.ki.zeigen.includes(d.wert) ? einst.ki.zeigen.filter((x) => x !== d.wert) : einst.ki.zeigen.concat(d.wert);
+        if (!neu.zeigen.length) break;
+        if (!neu.zeigen.includes(neu.standard)) neu.standard = ki.KIS.map((x) => x.id).find((id) => neu.zeigen.includes(id));
+      }
+      kiEinstLesen(neu, false);
+      // Neue Standard-KI: in allen Fenstern gleich umschalten
+      if (d.schluessel === 'standard' || d.schluessel === 'zeigen') alleFenster((f) => { if (f.ki && !einst.ki.zeigen.includes(f.ki.wahl)) f.ki.wahl = einst.ki.standard; if (d.schluessel === 'standard' && f.ki) f.ki.wahl = einst.ki.standard; });
+      alleFenster(() => ordneAn());
+      meldeZustand(); merke();
+      break;
+    }
     case 'neuesFenster': neuesFenster(d && d.url && erlaubteAdresse(String(d.url)) ? String(d.url) : null); break;
     case 'favAendern': {
       const f = d && Number.isInteger(d.index) && einst.favoriten[d.index] && favorit(d.name, d.url || einst.favoriten[d.index].url);
@@ -1734,6 +1902,7 @@ function erstelleFenster(opt) {
   });
   const f = { id: naechstesFenster++, fokusZeit: Date.now(), claudeZeit: 0, win: win, privat: !!o.privat, reihenfolge: [], aktiv: null, uebersicht: false, ueberlagert: false, ueberlagertWunsch: false, vollbildTab: null, menue: null, dlPop: false };
   if (f.privat) win.setTitle('Glimm – Privat');
+  ki.neu(f);
   fensterListe.set(f.id, f);
   nimm(f);
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
@@ -1766,6 +1935,7 @@ function erstelleFenster(opt) {
     try { fs.writeFileSync(verlaufDatei(), JSON.stringify(verlaufListe)); } catch (e) { /* egal */ }
   });
   win.on('closed', () => {
+    ki.schliesse(f);
     for (const tab of [...tabs.values()]) {
       if (tab.fenster !== f.id) continue;
       tabs.delete(tab.id);
@@ -1824,7 +1994,7 @@ function schwebeNachOben(f) {
 function seitenRahmen() {
   const [breite, hoehe] = fenster.getContentSize();
   const r = rahmen();
-  return { x: r.x, y: r.y, b: Math.max(100, breite - r.leiste - RAND), h: Math.max(100, hoehe - r.y - RAND), fb: breite, fh: hoehe };
+  return { x: r.x, y: r.y, b: Math.max(100, breite - r.leiste - RAND - r.ki), h: Math.max(100, hoehe - r.y - RAND), fb: breite, fh: hoehe };
 }
 // Was die Schwebe im aktuellen Fenster zeigen soll
 function schwebeStand() {
@@ -2037,7 +2207,8 @@ function syncLies() {
     bloecke: {
       aussehen: { design: einst.design, eigeneFarbe: einst.eigeneFarbe, farbe: farben.privat, animationen: einst.animationen, layout: einst.layout },
       start: { favoriten: einst.favoriten, apps: einst.apps || [] },
-      einstellungen: { suche: einst.suche, blockerAn: blockerAn }
+      einstellungen: { suche: einst.suche, blockerAn: blockerAn },
+      ki: { standard: einst.ki.standard, zeigen: einst.ki.zeigen, breite: einst.ki.breite, menue: einst.ki.menue }
     },
     lesezeichen: einst.lesezeichen,
     ordner: einst.ordner
@@ -2062,6 +2233,7 @@ function syncUebernimm(r) {
     if (SUCHMASCHINEN[e.suche]) einst.suche = e.suche;
     if (typeof e.blockerAn === 'boolean') blockerAn = e.blockerAn;
   }
+  if (r.bloecke.ki && typeof r.bloecke.ki === 'object') kiEinstLesen(r.bloecke.ki, false);
   if (r.ordner) einst.ordner = pruefeOrdner(r.ordner);
   if (r.lesezeichen || r.ordner) einst.lesezeichen = pruefeLesezeichen(r.lesezeichen || einst.lesezeichen);
   alleFenster((f) => { f.win.setBackgroundColor(designHintergrund()); ordneAn(); });
@@ -2266,6 +2438,7 @@ function stelleMenue() {
     { label: 'Darstellung', submenu: [
       p('Neu laden', 'Cmd+R', () => { const t = tabs.get(aktiv); if (t && !t.intern) t.view.webContents.reload(); }),
       p('Alle Tabs', 'Shift+Cmd+A', () => zeigeUebersicht(!uebersicht)),
+      p('KI-Seite', 'Shift+Cmd+K', () => kiSchalten()),
       { type: 'separator' },
       p('Vergrößern', 'Cmd+Plus', () => { const t = tabs.get(aktiv); if (t && !t.intern) t.view.webContents.setZoomLevel(Math.min(t.view.webContents.getZoomLevel() + 0.5, 4)); }),
       p('Verkleinern', 'Cmd+-', () => { const t = tabs.get(aktiv); if (t && !t.intern) t.view.webContents.setZoomLevel(Math.max(t.view.webContents.getZoomLevel() - 0.5, -3)); }),
