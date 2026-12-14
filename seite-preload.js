@@ -1,0 +1,68 @@
+// Läuft in jeder Webseite, aber abgeschottet (die Seite selbst kommt nicht heran).
+// Einzige Aufgabe: Passwörter. Beim Absenden eines Anmeldeformulars meldet es Name und
+// Passwort an Glimm (Glimm fragt dann "Passwort speichern?"), und beim Laden einer
+// Anmeldeseite füllt es gespeicherte Daten ein. Glimm prüft selbst, auf welcher Adresse
+// die Seite wirklich ist, und gibt nur die passenden Daten heraus.
+const { ipcRenderer } = require('electron');
+
+if (window.top === window) {
+  let zuletzt = '';
+
+  const sichtbar = (el) => !!(el && (el.offsetWidth || el.offsetHeight || el.getClientRects().length));
+  const nameFeld = (bereich, pw) => {
+    const felder = [...bereich.querySelectorAll('input')].filter((i) => /^(text|email|tel|)$/i.test(i.type) && sichtbar(i));
+    // das letzte Text-/Mail-Feld vor dem Passwortfeld
+    const davor = felder.filter((i) => i.compareDocumentPosition(pw) & Node.DOCUMENT_POSITION_FOLLOWING);
+    return davor.pop() || felder[0] || null;
+  };
+
+  const sammle = (bereich) => {
+    const wurzel = bereich && bereich.querySelectorAll ? bereich : document;
+    const pw = [...wurzel.querySelectorAll('input[type=password]')].find((i) => i.value && sichtbar(i));
+    if (!pw) return;
+    const nf = nameFeld(pw.form || wurzel, pw);
+    const user = nf ? nf.value.trim() : '';
+    const schluessel = user + '\u0000' + pw.value;
+    if (schluessel === zuletzt) return;
+    zuletzt = schluessel;
+    setTimeout(() => { zuletzt = ''; }, 4000);
+    ipcRenderer.send('pw-gesehen', { user: user, pass: pw.value });
+  };
+
+  document.addEventListener('submit', (e) => sammle(e.target), true);
+  document.addEventListener('click', (e) => {
+    const k = e.target && e.target.closest && e.target.closest('button, input[type=submit], [role=button]');
+    if (k) sammle(k.closest('form') || document);
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target && e.target.type === 'password') sammle(e.target.form || document);
+  }, true);
+
+  // Gespeicherte Daten einfüllen (einmal pro Seite, auch wenn das Formular später erscheint)
+  let gefuellt = false;
+  const setze = (el, wert) => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    setter.call(el, wert);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const fuelle = () => {
+    if (gefuellt) return;
+    const pw = [...document.querySelectorAll('input[type=password]')].find(sichtbar);
+    if (!pw || pw.value) return;
+    gefuellt = true;
+    ipcRenderer.invoke('pw-hole').then((d) => {
+      if (!d || pw.value) return;
+      const nf = nameFeld(pw.form || document, pw);
+      if (nf && !nf.value && d.user) setze(nf, d.user);
+      setze(pw, d.pass);
+    }).catch(() => {});
+  };
+  window.addEventListener('DOMContentLoaded', () => {
+    fuelle();
+    if (gefuellt) return;
+    const beob = new MutationObserver(() => { fuelle(); if (gefuellt) beob.disconnect(); });
+    beob.observe(document.documentElement, { childList: true, subtree: true });
+    setTimeout(() => beob.disconnect(), 15000);
+  });
+}

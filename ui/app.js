@@ -5,6 +5,20 @@
 const FLAMME = 'M32 4C36 14 50 22 50 38C50 50 42 60 32 60C22 60 14 50 14 38C14 30 18 25 22 20C23 26 26 28 28 28C27 18 28 10 32 4Z';
 const KERN = 'M32 36C36 41 38.5 44 38.5 48.5C38.5 52.5 35.6 55 32 55C28.4 55 25.5 52.5 25.5 48.5C25.5 44 29 41.5 32 36Z';
 const SYMBOLE = {
+  lupe: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4 4',
+  bild: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9.5h.01',
+  kette: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1',
+  drucker: 'M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z',
+  code: 'M9 8l-4 4 4 4M15 8l4 4-4 4',
+  schere: 'M6 7a2 2 0 1 0 0 .01M6 17a2 2 0 1 0 0 .01M7.7 8.2L19 18M7.7 15.8L19 6',
+  einfuegen: 'M9 4h6v3H9zM7 5.5H5v15h14v-15h-2',
+  markieren: 'M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M9 9h6v6H9z',
+  maske: 'M3 10c2-2 5-2 9-2s7 0 9 2c0 4-2 6-5 6-2 0-3-2-4-2s-2 2-4 2c-3 0-5-2-5-6zM8 11.5h.01M16 11.5h.01',
+  kamera: 'M4 7h11v10H4zM15 10l5-3v10l-5-3',
+  standort: 'M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5',
+  glocke: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0',
+  schluessel: 'M14.5 9.5a4 4 0 1 0-1.4 3L20 19.5M17 16.5l2-2M15 14.5l1.5-1.5',
+  frage: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01',
   zurueck: 'M15 6l-6 6 6 6',
   vor: 'M9 6l6 6-6 6',
   neu: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4',
@@ -123,6 +137,18 @@ function symbol(name, klasse) {
   p.setAttribute('d', SYMBOLE[name]);
   s.append(p);
   return s;
+}
+
+// Graue Flamme ohne Kern: für Fehlerseiten und leere Listen
+function leerZustand(satz) {
+  return el('div', { klasse: 'leerzustand' }, graueFlamme(56), el('span', { text: satz }));
+}
+function graueFlamme(groesse) {
+  const f = logo(groesse, true);
+  f.classList.add('grau');
+  const kern = f.querySelector('.fl-g');
+  if (kern) kern.remove();
+  return f;
 }
 
 let logoNr = 0;
@@ -304,7 +330,9 @@ function baue() {
     teile.max2,
     el('button', { klasse: 'fk rot', 'aria-label': 'Schließen', klick: () => sende('fenster', { was: 'zu' }) }, symbol('x')));
   teile.update = el('button', { klasse: 'pille an update', hidden: true, title: 'Neue Glimm-Version ist geladen. Klicken zum Neustarten, deine Tabs bleiben.', klick: () => sende('updateStarten') });
-  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.update, teile.alle, teile.fensterZeile);
+  teile.ladebalken = el('div', { klasse: 'ladebalken', 'aria-hidden': 'true' }, el('i'));
+  teile.privatHinweis = el('span', { klasse: 'pille privatpille', title: 'Privates Fenster: kein Verlauf, keine Cookies nach dem Schließen' }, symbol('maske'), 'Privat');
+  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.privatHinweis, teile.update, teile.alle, teile.fensterZeile, teile.ladebalken);
 
   // App-Leiste
   const apps = document.getElementById('apps');
@@ -364,10 +392,10 @@ function baue() {
   teile.fehlerTitel = el('h1');
   teile.fehlerText = el('p');
   document.getElementById('fehler').append(
-    el('span', { klasse: 'fz' }, symbol('netz')),
+    graueFlamme(64),
     teile.fehlerTitel,
     teile.fehlerText,
-    el('button', { klasse: 'knopf', klick: () => sende('neuLaden') }, symbol('neu'), 'Nochmal versuchen')
+    el('button', { klasse: 'knopf', klick: () => sende('neuLaden') }, symbol('neu'), 'Neu anzünden')
   );
 
   // Verlauf: Suchfeld bleibt stehen, nur die Liste wird neu gezeichnet
@@ -613,7 +641,7 @@ window.addEventListener('focus', () => document.body.classList.remove('pause'));
 function zeichne() {
   if (!gebaut) baue();
   const b = z.bereiche.find((x) => x.id === z.bereich);
-  const [fa, fb] = teileFarbe(b.farbe);
+  const [fa, fb] = z.privat ? ['#8EA3BC', '#B4C3D4'] : teileFarbe(b.farbe);
   document.documentElement.style.setProperty('--a', fa);
   document.documentElement.style.setProperty('--a2', fb);
   const design = z.einst.design || 'daemmerung';
@@ -627,6 +655,13 @@ function zeichne() {
   const anim = z.einst.animationen || 'immer';
   document.body.classList.toggle('ruhig', anim === 'aus' || (anim === 'system' && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
   document.body.classList.toggle('vollbild', z.vollbild);
+  // Privates Fenster: kühles Grau-Blau statt Koralle, Hinweis neben der Adresszeile
+  document.body.classList.toggle('privat', !!z.privat);
+  teile.privatHinweis.hidden = !z.privat;
+  // Ladebalken: läuft beim Laden durch, springt am Ende auf voll und blendet aus
+  const lb = teile.ladebalken;
+  if (z.laden && !lb.classList.contains('laeuft')) { lb.classList.remove('fertig'); void lb.offsetWidth; lb.classList.add('laeuft'); }
+  else if (!z.laden && lb.classList.contains('laeuft')) { lb.classList.remove('laeuft'); lb.classList.add('fertig'); }
   // Einrichtung: nur der Baukasten, der Browser drumherum entsteht erst danach
   const aktTab = z.tabs.find((t) => t.id === z.aktiv);
   const einrichtung = !!(aktTab && aktTab.intern === 'willkommen') && !z.uebersicht;
@@ -836,7 +871,7 @@ function zeichneZeile() {
 function zeichneHinweis() {
   const tab = aktiverTab();
   const leiste = document.getElementById('hinweis');
-  const zeigen = !!(tab && tab.frage && !z.uebersicht && !z.vollbild);
+  const zeigen = false;   // Abfragen zeigt jetzt die Schwebe über der Seite
   leiste.hidden = !zeigen;
   leiste.replaceChildren();
   if (!zeigen) return;
@@ -853,7 +888,7 @@ let findFokus = false;
 function zeichneFind() {
   const tab = aktiverTab();
   const leiste = document.getElementById('findleiste');
-  const zeigen = !!(tab && tab.suche && !z.uebersicht && !z.vollbild);
+  const zeigen = false;   // die Suche zeigt jetzt die Schwebe über der Seite
   leiste.hidden = !zeigen;
   if (!zeigen) return;
   const s = tab.suche;
@@ -983,8 +1018,16 @@ function zeichneInhalt() {
   if (zeigeUeb) zeichneUebersicht();
   if (zeigeFehler) {
     const h = host(tab.fehler.url || tab.url) || 'Die Seite';
-    teile.fehlerTitel.textContent = 'Keine Verbindung';
-    teile.fehlerText.textContent = h + ' ist gerade nicht erreichbar. Meistens liegt es am WLAN oder am Kabel. (' + tab.fehler.text + ')';
+    const code = tab.fehler.code;
+    let titel = 'Keine Verbindung';
+    let satz = h + ' ist gerade nicht erreichbar. Meistens liegt es am WLAN oder am Kabel.';
+    if (code === -105 || code === -137) { titel = 'Seite nicht gefunden'; satz = 'Die Adresse ' + h + ' gibt es nicht. Vielleicht ein Tippfehler?'; }
+    else if (code <= -200 && code > -300) { titel = 'Verbindung nicht sicher'; satz = 'Das Zertifikat von ' + h + ' stimmt nicht. Jemand könnte mitlesen, deshalb hat Glimm die Seite nicht geöffnet.'; }
+    else if (code === -106) { titel = 'Kein Internet'; satz = 'Dein Gerät ist gerade offline. Sobald es wieder verbunden ist, lädt die Seite.'; }
+    else if (code === -7 || code === -118) { titel = 'Seite antwortet nicht'; satz = h + ' hat zu lange gebraucht. Versuch es gleich noch einmal.'; }
+    teile.fehlerTitel.textContent = titel;
+    teile.fehlerText.textContent = satz;
+    teile.fehlerText.title = tab.fehler.text;
   }
 }
 
@@ -1159,7 +1202,7 @@ function zeichneEinstellungen() {
   };
   const schalter = (an, typ, name) => el('button', { klasse: 'tg' + (an ? ' an' : ''), 'aria-label': name, 'aria-pressed': an ? 'true' : 'false', klick: () => sende(typ) });
   const loesch = (was, text) => el('button', { klasse: 'knopf2' + (bestaetigung === was ? ' warn' : ''), text: loeschKnopfText(was, text), klick: () => bestaetige(was) });
-  const kuerzel = [['Strg+T', 'Neuer Tab'], ['Strg+W', 'Tab schließen'], ['Strg+N', 'Neues Fenster'], ['Tab rausziehen', 'Eigenes Fenster'], ['Strg+Umschalt+T', 'Tab wieder öffnen'], ['Strg+L', 'Adresszeile'], ['Strg+F', 'Auf der Seite suchen'], ['Strg+D', 'Lesezeichen setzen'], ['Strg+Umschalt+O', 'Lesezeichen'], ['Strg+Umschalt+A', 'Alle Tabs'], ['Strg+Tab', 'Nächster Tab'], ['Strg+H', 'Verlauf'], ['Strg+J', 'Downloads'], ['Strg+,', 'Einstellungen'], ['F5', 'Neu laden'], ['F11', 'Vollbild'], ['F12', 'Entwicklerwerkzeuge']];
+  const kuerzel = [['Strg+T', 'Neuer Tab'], ['Strg+W', 'Tab schließen'], ['Strg+N', 'Neues Fenster'], ['Strg+Umschalt+N', 'Privates Fenster'], ['Tab rausziehen', 'Eigenes Fenster'], ['Strg+Umschalt+T', 'Tab wieder öffnen'], ['Strg+L', 'Adresszeile'], ['Strg+F', 'Auf der Seite suchen'], ['Strg+D', 'Lesezeichen setzen'], ['Strg+Umschalt+O', 'Lesezeichen'], ['Strg+Umschalt+A', 'Alle Tabs'], ['Strg+Tab', 'Nächster Tab'], ['Strg+H', 'Verlauf'], ['Strg+J', 'Downloads'], ['Strg+,', 'Einstellungen'], ['F5', 'Neu laden'], ['F11', 'Vollbild'], ['F12', 'Entwicklerwerkzeuge']];
   const tasten = el('div', { klasse: 'tasten' });
   kuerzel.forEach((k) => tasten.append(el('span', { klasse: 'taste', text: k[0] }), el('span', { klasse: 'leise', text: k[1] })));
 
@@ -1169,6 +1212,9 @@ function zeichneEinstellungen() {
       zeile('Design', 'Fertige Designs oder „Eigenes“: Grundfarbe wählen, Glimm baut daraus das ganze Design.', designs),
       zeile('Akzentfarbe', 'Färbt Knöpfe, Markierungen und die Flamme. Zweifarbige Akzente laufen als Verlauf.', farben),
       zeile('Animationen', '„Wie Windows“ schaltet sie ab, wenn Windows-Animationen aus sind, wie oft auf Firmenrechnern.', animationen)),
+    karte('Passwörter',
+      zeile('Passwörter speichern', z.pw && z.pw.moeglich ? 'Glimm fragt nach dem Anmelden, ob es das Passwort speichern soll, und füllt es beim nächsten Mal ein. Verschlüsselt mit deinem Windows-Konto.' : 'Auf diesem Gerät ist keine Verschlüsselung verfügbar, deshalb speichert Glimm keine Passwörter.', el('button', { klasse: 'tg' + (z.einst.passwoerter !== false ? ' an' : ''), 'aria-label': 'Passwörter speichern', 'aria-pressed': z.einst.passwoerter !== false ? 'true' : 'false', klick: () => sende('passwoerter') })),
+      ...((z.pw && z.pw.liste) || []).map((p, i) => zeile(p.host, p.user || 'ohne Benutzername', el('button', { klasse: 'knopf2', klick: () => sende('pwWeg', { index: i }) }, symbol('muell'), 'Löschen')))),
     karte('Aufbau', zeile('Glimm zusammenbauen', 'Tabs oben oder seitlich, Leiste links oder rechts, eigene Apps, Knöpfe ein- und ausblenden.', el('button', { klasse: 'knopf2', klick: () => sende('seite', { name: 'anpassen' }) }, 'Anpassen', symbol('pfeil')))),
     karte('Suche', zeile('Suchmaschine', 'Wird benutzt, wenn du in die Adresszeile etwas anderes als eine Adresse tippst.', suche)),
     karte('Start', zeile('Letzte Tabs wieder öffnen', 'Beim Start sind deine Tabs wieder da. Sie laden erst, wenn du sie anklickst.', schalter(z.einst.wiederherstellen, 'wiederherstellen', 'Letzte Tabs wieder öffnen'))),
@@ -1208,7 +1254,7 @@ function zeichneVerlauf() {
   teile.vZahl.textContent = liste.length ? (treffer.length + (treffer.length === 1 ? ' Eintrag' : ' Einträge')) : '';
   teile.vListe.replaceChildren();
   if (!treffer.length) {
-    teile.vListe.append(el('div', { klasse: 'leer', text: liste.length ? 'Nichts gefunden.' : 'Noch nichts im Verlauf. Die Seiten, die du besuchst, tauchen hier auf.' }));
+    teile.vListe.append(liste.length ? el('div', { klasse: 'leer', text: 'Nichts gefunden.' }) : leerZustand('Noch nichts besucht'));
     return;
   }
   let tag = '';
@@ -1245,7 +1291,7 @@ function zeichneLesezeichen() {
   teile.lZahl.textContent = liste.length ? treffer.length + ' Lesezeichen' : '';
   teile.lListe.replaceChildren();
   if (!treffer.length) {
-    teile.lListe.append(el('div', { klasse: 'leer', text: liste.length ? 'Nichts gefunden.' : 'Noch keine Lesezeichen. Klick auf den Stern in der Adresszeile oder drück Strg+D.' }));
+    teile.lListe.append(liste.length ? el('div', { klasse: 'leer', text: 'Nichts gefunden.' }) : leerZustand('Noch keine Lesezeichen'));
     return;
   }
   const gruppe = el('div', { klasse: 'vgruppe' });
@@ -1278,7 +1324,7 @@ function zeichneDownloads() {
   const liste = z.downloads;
   const rows = el('div', { klasse: 'ekarte dliste' });
   if (!liste.length) {
-    rows.append(el('div', { klasse: 'leer mitte' }, el('span', { klasse: 'fz klein' }, symbol('runter')), el('span', { text: 'Noch keine Downloads. Was du herunterlädst, landet hier und in deinem Download-Ordner.' })));
+    rows.append(leerZustand('Noch nichts heruntergeladen'));
   }
   liste.forEach((d) => {
     const laeuft = d.zustand === 'laeuft' || d.zustand === 'pause' || d.zustand === 'haengt';
@@ -1634,15 +1680,32 @@ function oeffneSchwebend(e, knoten) {
   window.addEventListener('blur', m.zu);
   menue = m;
 }
+let menueRueckrufe = [];
+window.glimm.bei('menue-wahl', (d) => { const f = d && menueRueckrufe[d.id]; menueRueckrufe = []; if (f) f(); });
 function zeigeMenue(e, eintraege) {
   const liste = eintraege.filter(Boolean).filter((x, i, a) => x !== '-' || (i > 0 && a[i - 1] !== '-' && i < a.length - 1));
+  // Liegt gerade eine Webseite im Fenster, zeichnet die Schwebe das Menü (sonst läge die Seite darüber)
+  const t = z.tabs.find((x) => x.id === z.aktiv);
+  if (t && !t.intern && !t.fehler && !t.schlafend && !z.uebersicht) {
+    e.preventDefault();
+    e.stopPropagation();
+    schliesseMenue();
+    menueRueckrufe = [];
+    const punkte = liste.map((x) => {
+      if (x === '-') return '-';
+      menueRueckrufe.push(x[2]);
+      return { id: menueRueckrufe.length - 1, text: x[0], sym: x[1], gefahr: !!x[3] };
+    });
+    sende('menue', { x: e.clientX, y: e.clientY, punkte: punkte });
+    return;
+  }
   const knoten = el('div', { klasse: 'kmenue', role: 'menu' }, ...liste.map((x) => {
     if (x === '-') return el('div', { klasse: 'ktrenner' });
     return el('button', { klasse: 'keintrag' + (x[3] ? ' gefahr' : ''), role: 'menuitem', klick: () => { schliesseMenue(); x[2](); } }, symbol(x[1]), el('span', { text: x[0] }));
   }));
   oeffneSchwebend(e, knoten);
-  const erster = knoten.querySelector('button');
-  if (erster) erster.focus({ preventScroll: true });
+  knoten.tabIndex = -1;
+  knoten.focus({ preventScroll: true });
   knoten.addEventListener('keydown', (ev) => {
     if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
     ev.preventDefault();

@@ -963,3 +963,53 @@ body.d-hell .orbit .o-ring, body.d-sand .orbit .o-ring, body.d-nebel .orbit .o-r
 .uebermarke { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; }
 .uebermarke .marke { font-size: 30px; font-weight: 700; display: block; animation: none; }
 .uebermarke .marke i { animation: none; display: inline; }
+
+
+/* =================== Kleinteile (alles aus vorhandenen Bauteilen abgeleitet) =================== */
+
+/* Rechtsklick-Menü: Hintergrund und Radius wie die Kacheln, Hover wie die Leisten-Pillen */
+.keintrag:hover, .keintrag:focus-visible { background: var(--flaeche3); }
+
+/* Graue Flamme ohne Kern */
+.flamme.grau .fl-a { stroke: var(--leise) !important; opacity: .55; }
+.flamme.grau .st1, .flamme.grau .st2 { stop-color: var(--leise); }
+
+/* Fehlerseite im Aufbau der Startseite */
+#fehler { justify-content: flex-start; padding: 8vh 40px 40px; gap: 22px; }
+#fehler h1 { font-size: 52px; }
+#fehler p { font-size: 15px; }
+
+/* Leere Listen */
+.leerzustand { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 60px 20px; color: var(--leise); font-size: 14px; text-align: center; }
+
+/* Ladebalken: 2 px direkt unter der Adresszeile im Flammen-Verlauf */
+.ladebalken { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none; opacity: 0; transition: opacity .35s .25s; }
+.ladebalken i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #FFB347, #E8603C); border-radius: 0 2px 2px 0; box-shadow: 0 0 8px color-mix(in srgb, #E8603C 60%, transparent); }
+.ladebalken.laeuft { opacity: 1; transition: opacity .1s; }
+.ladebalken.laeuft i { animation: laden 9s cubic-bezier(.1, .6, .3, 1) forwards; }
+.ladebalken.fertig i { width: 100%; transition: width .25s ease-out; }
+@keyframes laden { 0% { width: 0; } 15% { width: 35%; } 50% { width: 70%; } 100% { width: 90%; } }
+body.privat .ladebalken i { background: linear-gradient(90deg, #B4C3D4, #8EA3BC); box-shadow: none; }
+
+/* Privates Fenster: gleicher Aufbau, Akzent und Flamme in kühlem Grau-Blau */
+.privatpille { cursor: default; gap: 6px; color: var(--text); background: color-mix(in srgb, #8EA3BC 22%, var(--flaeche2)); }
+.privatpille .ic { width: 15px; height: 15px; color: #8EA3BC; }
+body.privat .flamme { --fl-oben: #B4C3D4; --fl-unten: #7F95AD; --fl-kern: #C9D6E3; }
+body.privat .marke i { background: linear-gradient(180deg, #B4C3D4, #7F95AD); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+body.privat .orbit .o-bogen, body.privat .orbit .o-flamme { stroke: #8EA3BC; }
+body.privat .orbit .o-flamme { fill: #8EA3BC; stroke: none; }
+
+/* Tastatur-Fokus überall sichtbar, Rahmen in Koralle (privat: Grau-Blau) */
+:root { --fokus: #E8603C; }
+body.privat { --fokus: #8EA3BC; }
+button:focus-visible, a:focus-visible, input:focus-visible, [role=button]:focus-visible, [tabindex]:focus-visible, .tab:focus-visible, .karte:focus-visible {
+  outline: 2px solid var(--fokus); outline-offset: 2px; }
+.adr input:focus-visible, .kbearb input:focus-visible, .aform input:focus-visible { outline: none; }
+.keintrag:focus-visible { outline-offset: -2px; }
+/* Hover, wo er noch fehlte */
+.fch:hover:not(.an) { background: var(--flaeche3); }
+.tg:hover { filter: brightness(1.1); }
+.fk:hover { background: var(--flaeche2); }
+.fk.rot:hover { background: #E5484D; color: #FFFFFF; }
+
+.kmenue:focus, .kmenue:focus-visible { outline: none; }

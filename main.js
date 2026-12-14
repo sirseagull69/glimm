@@ -1,7 +1,7 @@
 // Glimm – Hauptprozess
 // Verwaltet das Fenster, die Tabs (je ein WebContentsView), die Bereiche
 // (getrennte Logins), den einfachen Werbeblocker und die Sitzung.
-const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard, shell, screen } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard, shell, screen, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const BLOCKLISTE = require('./blockliste.js');
@@ -59,7 +59,7 @@ const STANDARD_FAVORITEN = [
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false };
+const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true };
 const DESIGN_FARBE = { hell: '#F4F0ED', sand: '#F1E8DA', nebel: '#EEF1F6', daemmerung: '#363034', dunkel: '#1E1A1D', schwarz: '#0E0E10', ozean: '#172234', wald: '#17241D', pflaume: '#24192C' };
 const FARBMUSTER = /^#[0-9a-f]{6}(,#[0-9a-f]{6})?$/i;
 Object.assign(DESIGN_FARBE, { rose: '#FBEFF2', graphit: '#242528', mokka: '#261D18', mitternacht: '#191936', eigen: '#2B3A4A' });
@@ -112,7 +112,10 @@ function nimm(f) {
 function fensterVon(tab) { return tab ? fensterListe.get(tab.fenster) || null : null; }
 function imFensterVon(tab) { return nimm(fensterVon(tab)); }
 function fensterZu(wc) {
-  for (const f of fensterListe.values()) if (f.win && !f.win.isDestroyed() && f.win.webContents === wc) return f;
+  for (const f of fensterListe.values()) {
+    if (!f.win || f.win.isDestroyed()) continue;
+    if (f.win.webContents === wc || (f.schwebe && f.schwebe.view.webContents === wc)) return f;
+  }
   return null;
 }
 function ersteF() { return fensterListe.values().next().value || null; }
@@ -232,8 +235,10 @@ function verlauf(wc) {
 /* ---------- Bereiche: eigene Sitzung je Bereich ---------- */
 
 const eingerichtet = new Set();
+// Sitzung (Cookies, Cache ...) für einen Bereich. Private Fenster bekommen eine eigene
+// Sitzung "inkognito-<Fenster>", die nur im Arbeitsspeicher liegt und beim Schließen weg ist.
 function sitzungFuer(bereichId) {
-  const ses = session.fromPartition('persist:' + bereichId);
+  const ses = session.fromPartition(String(bereichId).startsWith('inkognito-') ? bereichId : 'persist:' + bereichId);
   if (eingerichtet.has(bereichId)) return ses;
   eingerichtet.add(bereichId);
 
@@ -265,18 +270,24 @@ function sitzungFuer(bereichId) {
     if (!namen[erlaubnis] || !tab || !imFensterVon(tab)) return antwort(false);
     if (tab.frage) tab.frage.antwort(false);
     const host = hostVon((details && details.requestingUrl) || wc.getURL()) || 'Diese Seite';
-    tab.frage = { text: host + ' möchte ' + namen[erlaubnis] + '.', antwort: antwort };
+    const art = { media: 'kamera', geolocation: 'standort', notifications: 'glocke', 'clipboard-read': 'kopie' }[erlaubnis] || 'frage';
+    tab.frage = { art: art, text: host + ' möchte ' + namen[erlaubnis] + '.', antwort: antwort };
     ordneAn();
     meldeZustand();
   });
 
-  ses.on('will-download', (_e, item) => {
+  ses.on('will-download', (_e, item, quellWc) => {
     const name = item.getFilename() || 'download';
     const pfad = freierPfad(name);
     item.setSavePath(pfad);
     const dl = { id: naechsteDl++, name: path.basename(pfad), pfad: pfad, url: item.getURL(), empfangen: 0, gesamt: item.getTotalBytes(), zustand: 'laeuft', zeit: Date.now() };
+    dl.popup = true;
     downloads.unshift(dl);
     if (downloads.length > 60) downloads.splice(60).forEach((alt) => dlItems.delete(alt.id));
+    // Feld im Fenster zeigen, aus dem der Download kam
+    const quelle = tabVonInhalt(quellWc ? quellWc.id : -1);
+    const f = (quelle && fensterVon(quelle)) || aktuellesF;
+    if (f) { f.dlPop = true; clearTimeout(f.dlTimer); }
     dlItems.set(dl.id, item);
     item.on('updated', (_ev, stand) => {
       dl.empfangen = item.getReceivedBytes();
@@ -288,6 +299,12 @@ function sitzungFuer(bereichId) {
       dl.empfangen = item.getReceivedBytes();
       dl.zustand = stand === 'completed' ? 'fertig' : (stand === 'cancelled' ? 'abgebrochen' : 'fehler');
       dlItems.delete(dl.id);
+      // Nach dem Fertigwerden noch 8 Sekunden stehen lassen, dann ausblenden
+      setTimeout(() => {
+        dl.popup = false;
+        if (!downloads.some((x) => x.popup)) fensterListe.forEach((f) => { f.dlPop = false; });
+        meldeZustand();
+      }, 8000);
       meldeZustand();
     });
     meldeZustand();
@@ -314,7 +331,7 @@ function freierPfad(name) {
 /* ---------- Verlauf ---------- */
 
 function merkeVerlauf(tab, url) {
-  if (!/^https?:/i.test(url)) return;
+  if (!/^https?:/i.test(url) || tab.privat) return;
   const jetzt = Date.now();
   const letzter = verlaufListe[0];
   if (letzter && letzter.url === url && jetzt - letzter.zeit < 60000) { letzter.zeit = jetzt; return; }
@@ -357,9 +374,11 @@ function neuerTab(adresse, opt) {
   const o = Object.assign({ bereich: bereich, aktivieren: true, schlafend: false, titel: '' }, opt || {});
   const ziel = adresse || START;
   const seite = seiteVon(ziel);
+  const privat = !!(aktuellesF && aktuellesF.privat);
   const view = new WebContentsView({
     webPreferences: {
-      session: sitzungFuer(o.bereich),
+      session: sitzungFuer(privat ? 'inkognito-' + aktuellesF.id : o.bereich),
+      preload: path.join(__dirname, 'seite-preload.js'),
       sandbox: true,
       contextIsolation: true,
       nodeIntegration: false
@@ -369,6 +388,7 @@ function neuerTab(adresse, opt) {
   if (typeof view.setBorderRadius === 'function') view.setBorderRadius(ECKE);
   view.setVisible(false);
   fenster.contentView.addChildView(view);
+  schwebeNachOben(aktuellesF);
 
   const tab = {
     id: naechsteId++,
@@ -381,6 +401,7 @@ function neuerTab(adresse, opt) {
     ton: false,
     geblockt: 0,
     fenster: aktuellesF ? aktuellesF.id : 0,
+    privat: privat,
     intern: seite || false,      // eigene Seite (start, einstellungen ...), von der Oberfläche gezeichnet
     frage: null,                 // offene Erlaubnis-Frage dieser Seite
     suche: null,                 // Suche auf der Seite (Strg+F)
@@ -530,42 +551,139 @@ function beantworte(tab, ja) {
   const frage = tab.frage;
   tab.frage = null;
   try { frage.antwort(!!ja); } catch (e) { /* Seite ist schon weg */ }
+  // Wartet noch eine Passwort-Frage? Dann jetzt die zeigen
+  if (tab.pwWartet) { const p = tab.pwWartet; tab.pwWartet = null; fragePasswort(tab, p); }
   ordneAn();
   meldeZustand();
+}
+
+// Menü im aktuellen Fenster öffnen. punkte: [{ text, sym, aus, gefahr, tu }] oder '-'
+function oeffneMenue(x, y, punkte) {
+  const aktionen = new Map();
+  let n = 0;
+  const liste = [];
+  punkte.forEach((p) => {
+    if (p === '-') { if (liste.length && liste[liste.length - 1] !== '-') liste.push('-'); return; }
+    if (!p) return;
+    const id = ++n;
+    aktionen.set(id, p.tu);
+    liste.push({ id: id, text: p.text, sym: p.sym || '', aus: !!p.aus, gefahr: !!p.gefahr, kuerzel: p.kuerzel || '' });
+  });
+  while (liste.length && liste[liste.length - 1] === '-') liste.pop();
+  aktuellesF.menue = { x: Math.round(x), y: Math.round(y), punkte: liste, aktionen: aktionen };
+  meldeZustand();
+  const s = schwebeVon(aktuellesF);
+  setTimeout(() => { try { s.view.webContents.focus(); } catch (e) { /* egal */ } }, 40);
 }
 
 function zeigeMenue(tab, p) {
   const wc = tab.view.webContents;
   const v = verlauf(wc);
+  const r = seitenRahmen();
   const punkte = [];
-  if (p.linkURL) {
-    punkte.push({ label: 'Link in neuem Tab öffnen', click: () => neuerTab(p.linkURL, { bereich: tab.bereich, aktivieren: false }) });
-    punkte.push({ label: 'Link-Adresse kopieren', click: () => clipboard.writeText(p.linkURL) });
-    punkte.push({ type: 'separator' });
+  const kurz = (t) => { const s = String(t || '').trim().replace(/\s+/g, ' '); return s.length > 28 ? s.slice(0, 27) + '…' : s; };
+  if (p.linkURL && /^https?:/i.test(p.linkURL)) {
+    punkte.push({ text: 'Link in neuem Tab öffnen', sym: 'tabneu', tu: () => neuerTab(p.linkURL, { bereich: tab.bereich, aktivieren: false }) });
+    punkte.push({ text: 'Link in neuem Fenster öffnen', sym: 'fenster2', tu: () => (aktuellesF.privat ? privatesFenster(p.linkURL) : neuesFenster(p.linkURL)) });
+    if (!aktuellesF.privat) punkte.push({ text: 'Link im privaten Fenster öffnen', sym: 'maske', tu: () => privatesFenster(p.linkURL) });
+    punkte.push({ text: 'Link-Adresse kopieren', sym: 'kopie', tu: () => clipboard.writeText(p.linkURL) });
+    punkte.push('-');
   }
   if (p.mediaType === 'image' && p.srcURL) {
-    punkte.push({ label: 'Bild in neuem Tab öffnen', click: () => neuerTab(p.srcURL, { bereich: tab.bereich }) });
-    punkte.push({ label: 'Bild speichern', click: () => wc.downloadURL(p.srcURL) });
-    punkte.push({ type: 'separator' });
+    punkte.push({ text: 'Bild in neuem Tab öffnen', sym: 'bild', tu: () => neuerTab(p.srcURL, { bereich: tab.bereich }) });
+    punkte.push({ text: 'Bild speichern', sym: 'runter', tu: () => wc.downloadURL(p.srcURL) });
+    punkte.push({ text: 'Bild kopieren', sym: 'kopie', tu: () => wc.copyImageAt(p.x, p.y) });
+    punkte.push({ text: 'Bildadresse kopieren', sym: 'kette', tu: () => clipboard.writeText(p.srcURL) });
+    punkte.push('-');
   }
   if (p.isEditable) {
-    punkte.push({ label: 'Ausschneiden', role: 'cut', enabled: p.editFlags.canCut });
-    punkte.push({ label: 'Kopieren', role: 'copy', enabled: p.editFlags.canCopy });
-    punkte.push({ label: 'Einfügen', role: 'paste', enabled: p.editFlags.canPaste });
-    punkte.push({ type: 'separator' });
-  } else if (p.selectionText) {
-    punkte.push({ label: 'Kopieren', role: 'copy' });
-    const kurz = p.selectionText.trim().slice(0, 30);
-    punkte.push({ label: 'Nach „' + kurz + '“ suchen', click: () => neuerTab(suchAdresse(p.selectionText), { bereich: tab.bereich }) });
-    punkte.push({ type: 'separator' });
+    const e = p.editFlags || {};
+    punkte.push({ text: 'Rückgängig', sym: 'zurueck', aus: !e.canUndo, kuerzel: 'Strg+Z', tu: () => wc.undo() });
+    punkte.push('-');
+    punkte.push({ text: 'Ausschneiden', sym: 'schere', aus: !e.canCut, kuerzel: 'Strg+X', tu: () => wc.cut() });
+    punkte.push({ text: 'Kopieren', sym: 'kopie', aus: !e.canCopy, kuerzel: 'Strg+C', tu: () => wc.copy() });
+    punkte.push({ text: 'Einfügen', sym: 'einfuegen', aus: !e.canPaste, kuerzel: 'Strg+V', tu: () => wc.paste() });
+    punkte.push({ text: 'Alles markieren', sym: 'markieren', kuerzel: 'Strg+A', tu: () => wc.selectAll() });
+    punkte.push('-');
+  } else if (p.selectionText && p.selectionText.trim()) {
+    punkte.push({ text: 'Kopieren', sym: 'kopie', kuerzel: 'Strg+C', tu: () => wc.copy() });
+    punkte.push({ text: 'Nach „' + kurz(p.selectionText) + '“ suchen', sym: 'lupe', tu: () => neuerTab(suchAdresse(p.selectionText), { bereich: tab.bereich }) });
+    punkte.push('-');
   }
-  punkte.push({ label: 'Zurück', enabled: v.zurueck, click: () => wc.navigationHistory.goBack() });
-  punkte.push({ label: 'Vorwärts', enabled: v.vor, click: () => wc.navigationHistory.goForward() });
-  punkte.push({ label: 'Neu laden', click: () => wc.reload() });
-  punkte.push({ type: 'separator' });
-  punkte.push({ label: 'Untersuchen', click: () => wc.inspectElement(p.x, p.y) });
-  Menu.buildFromTemplate(punkte).popup({ window: fenster });
+  if (!p.linkURL && !(p.mediaType === 'image') && !p.isEditable && !(p.selectionText && p.selectionText.trim())) {
+    punkte.push({ text: 'Zurück', sym: 'zurueck', aus: !v.zurueck, kuerzel: 'Alt+←', tu: () => wc.navigationHistory.goBack() });
+    punkte.push({ text: 'Vorwärts', sym: 'vor', aus: !v.vor, kuerzel: 'Alt+→', tu: () => wc.navigationHistory.goForward() });
+    punkte.push({ text: 'Neu laden', sym: 'neu', kuerzel: 'F5', tu: () => wc.reload() });
+    punkte.push('-');
+    punkte.push({ text: 'Auf der Seite suchen', sym: 'lupe', kuerzel: 'Strg+F', tu: () => oeffneSuche() });
+    punkte.push({ text: 'Drucken …', sym: 'drucker', kuerzel: 'Strg+P', tu: () => wc.print() });
+    punkte.push('-');
+  }
+  punkte.push({ text: 'Untersuchen', sym: 'code', kuerzel: 'F12', tu: () => wc.inspectElement(p.x, p.y) });
+  oeffneMenue(r.x + p.x, r.y + p.y, punkte);
 }
+
+/* ---------- Passwörter ----------
+   Gespeichert in passwoerter.json im Glimm-Ordner, jedes Passwort mit safeStorage
+   verschlüsselt (unter Windows an dein Windows-Konto gebunden). Ohne Verschlüsselung
+   bietet Glimm das Speichern gar nicht erst an. Private Fenster speichern und füllen nie. */
+let pwListe = null;
+function pwDatei() { return path.join(app.getPath('userData'), 'passwoerter.json'); }
+function pwLaden() {
+  if (pwListe) return pwListe;
+  try { pwListe = JSON.parse(fs.readFileSync(pwDatei(), 'utf8')); } catch (e) { pwListe = []; }
+  if (!Array.isArray(pwListe)) pwListe = [];
+  return pwListe;
+}
+function pwSichern() { try { fs.writeFileSync(pwDatei(), JSON.stringify(pwListe)); } catch (e) { /* egal */ } }
+function pwMoeglich() { try { return safeStorage.isEncryptionAvailable(); } catch (e) { return false; } }
+function pwKlar(eintrag) { try { return safeStorage.decryptString(Buffer.from(eintrag.geheim, 'base64')); } catch (e) { return null; } }
+function herkunft(url) { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.origin : ''; } catch (e) { return ''; } }
+
+function fragePasswort(tab, p) {
+  if (tab.frage) { if (tab.frage.art !== 'schluessel') tab.pwWartet = p; return; }
+  const h = hostVon(p.origin) || p.origin;
+  tab.frage = {
+    art: 'schluessel',
+    text: p.update ? 'Neues Passwort für ' + (p.user || h) + ' auf ' + h + ' übernehmen?' : 'Passwort für ' + (p.user || h) + ' auf ' + h + ' speichern?',
+    ja: p.update ? 'Übernehmen' : 'Speichern',
+    nein: 'Nicht jetzt',
+    antwort: (ja) => {
+      if (!ja || !pwMoeglich()) return;
+      const liste = pwLaden();
+      const geheim = safeStorage.encryptString(p.pass).toString('base64');
+      const alt = liste.find((x) => x.origin === p.origin && x.user === p.user);
+      if (alt) { alt.geheim = geheim; alt.zeit = Date.now(); } else liste.push({ origin: p.origin, user: p.user, geheim: geheim, zeit: Date.now() });
+      pwSichern();
+      meldeZustand();
+    }
+  };
+  ordneAn();
+  meldeZustand();
+}
+
+ipcMain.on('pw-gesehen', (ereignis, d) => {
+  const tab = tabVonInhalt(ereignis.sender.id);
+  if (!tab || tab.privat || !einst.passwoerter || !pwMoeglich() || !d || !ereignis.senderFrame || ereignis.senderFrame.parent) return;
+  const origin = herkunft(ereignis.senderFrame.url);
+  const user = String(d.user || '').slice(0, 200);
+  const pass = String(d.pass || '');
+  if (!origin || !pass || pass.length > 500) return;
+  const alt = pwLaden().find((x) => x.origin === origin && x.user === user);
+  if (alt && pwKlar(alt) === pass) return;
+  if (!imFensterVon(tab)) return;
+  fragePasswort(tab, { origin: origin, user: user, pass: pass, update: !!alt });
+});
+ipcMain.handle('pw-hole', (ereignis) => {
+  const tab = tabVonInhalt(ereignis.sender.id);
+  if (!tab || tab.privat || !einst.passwoerter || !ereignis.senderFrame || ereignis.senderFrame.parent) return null;
+  // Nur für die Adresse, auf der die Seite wirklich ist (nicht, was sie behauptet)
+  const origin = herkunft(ereignis.senderFrame.url);
+  const e = origin && pwLaden().find((x) => x.origin === origin);
+  if (!e) return null;
+  const pass = pwKlar(e);
+  return pass === null ? null : { user: e.user, pass: pass };
+});
 
 function waehle(id) {
   const tab = tabs.get(id);
@@ -587,7 +705,7 @@ function waehle(id) {
 function schliesse(id) {
   const tab = tabs.get(id);
   if (!tab) return;
-  if (!tab.intern) {
+  if (!tab.intern && !tab.privat) {
     geschlossen.unshift({ titel: tab.titel, url: tab.url, bereich: tab.bereich });
     geschlossen = geschlossen.slice(0, 12);
   }
@@ -684,7 +802,7 @@ function ordneAn() {
     tab.view.setBounds({ x: 0, y: 0, width: breite, height: hoehe });
   } else {
     if (typeof tab.view.setBorderRadius === 'function') tab.view.setBorderRadius(ECKE);
-    const extra = (tab.frage ? HINWEIS : 0) + (tab.suche ? HINWEIS : 0);
+    const extra = 0;   // Abfragen und Suche liegen jetzt schwebend über der Seite
     const r = rahmen();
     tab.view.setBounds({
       x: r.x,
@@ -739,9 +857,12 @@ function zustand() {
     ueberlagert: ueberlagert,
     vollbild: vollbildTab !== null,
     maximiert: fenster ? fenster.isMaximized() : false,
+    privat: !!(aktuellesF && aktuellesF.privat),
+    laden: (() => { const t = tabs.get(aktiv); return !!(t && t.laedt && !t.intern); })(),
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: einst.apps || [], eigeneFarbe: einst.eigeneFarbe, eingerichtet: einst.eingerichtet },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: einst.apps || [], eigeneFarbe: einst.eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter },
+    pw: { moeglich: pwMoeglich(), liste: pwLaden().map((x) => ({ host: hostVon(x.origin), user: x.user })) },
     update: update.stand(),
     suchmaschinen: Object.keys(SUCHMASCHINEN).map((k) => ({ id: k, name: SUCHMASCHINEN[k].name })),
     downloads: downloads.slice(0, 60),
@@ -765,7 +886,7 @@ function meldeZustand() {
   if (sendeTimer) return;
   sendeTimer = setTimeout(() => {
     sendeTimer = null;
-    alleFenster((f) => f.win.webContents.send('zustand', zustand()));
+    alleFenster((f) => { f.win.webContents.send('zustand', zustand()); meldeSchwebe(f); });
   }, 30);
 }
 
@@ -785,7 +906,7 @@ function speichere() {
     blockerAn: blockerAn,
     einst: einst,
     geschlossen: geschlossen,
-    fenster: [...fensterListe.values()].filter((f) => f.win && !f.win.isDestroyed()).map((f) => ({
+    fenster: [...fensterListe.values()].filter((f) => f.win && !f.win.isDestroyed() && !f.privat).map((f) => ({
       bounds: f.win.getNormalBounds(),
       max: f.win.isMaximized(),
       aktiv: f.reihenfolge.indexOf(f.aktiv),
@@ -817,6 +938,7 @@ function ladeSitzung() {
     if (typeof daten.einst.wiederherstellen === 'boolean') einst.wiederherstellen = daten.einst.wiederherstellen;
     if (typeof daten.einst.autoUpdate === 'boolean') einst.autoUpdate = daten.einst.autoUpdate;
     if (typeof daten.einst.eingerichtet === 'boolean') einst.eingerichtet = daten.einst.eingerichtet;
+    if (typeof daten.einst.passwoerter === 'boolean') einst.passwoerter = daten.einst.passwoerter;
     if (/^#[0-9a-f]{6}$/i.test(String(daten.einst.eigeneFarbe || ''))) einst.eigeneFarbe = daten.einst.eigeneFarbe;
     if (DESIGN_FARBE[daten.einst.design]) einst.design = daten.einst.design;
     if (['immer', 'system', 'aus'].includes(daten.einst.animationen)) einst.animationen = daten.einst.animationen;
@@ -893,11 +1015,12 @@ function oeffneSeite(name) {
 function oeffneSuche() {
   const tab = tabs.get(aktiv);
   if (!tab || tab.intern || tab.fehler || uebersicht) return;
-  if (!tab.suche) tab.suche = { text: '', treffer: 0, aktiv: 0 };
+  if (!tab.suche) tab.suche = { text: '', treffer: 0, aktiv: 0, nr: 0 };
+  tab.suche.nr = (tab.suche.nr || 0) + 1;   // neue Nummer: Feld bekommt den Fokus
   ordneAn();
   meldeZustand();
-  fenster.webContents.focus();
-  fenster.webContents.send('suche-fokus', null);
+  const s = schwebeVon(aktuellesF);
+  setTimeout(() => { try { s.view.webContents.focus(); } catch (e) { /* egal */ } }, 60);
 }
 
 function schliesseSuche(tab) {
@@ -973,6 +1096,7 @@ function kuerzel(e) {
   if (e.shift && taste === 'a') { zeigeUebersicht(!uebersicht); return true; }
   if (e.shift && taste === 't') { oeffneGeschlossen(0); return true; }
   if (taste === 't') { neuerTab(START); fokusAdresse(); return true; }
+  if (taste === 'n' && e.shift) { privatesFenster(); return true; }
   if (taste === 'n') { neuesFenster(); return true; }
   if (taste === 'h') { oeffneSeite('verlauf'); return true; }
   if (taste === 'j') { oeffneSeite('downloads'); return true; }
@@ -1135,6 +1259,33 @@ function befehl(typ, d) {
       merke();
       break;
     }
+    case 'privatesFenster': privatesFenster(d && d.url && erlaubteAdresse(String(d.url)) ? String(d.url) : null); break;
+    case 'menue': {
+      // Menü der Oberfläche (Tab, App ...) über der Webseite zeigen; Auswahl geht zurück
+      if (!d || !Array.isArray(d.punkte)) break;
+      const ui = fenster.webContents;
+      oeffneMenue(Number(d.x) || 0, Number(d.y) || 0, d.punkte.map((p) => (p === '-' ? '-' : p && {
+        text: String(p.text || ''), sym: String(p.sym || ''), gefahr: !!p.gefahr, aus: !!p.aus,
+        tu: () => ui.send('menue-wahl', { id: p.id })
+      })));
+      break;
+    }
+    case 'menueWahl': {
+      const m = aktuellesF.menue;
+      aktuellesF.menue = null;
+      meldeZustand();
+      const tu = m && d && m.aktionen.get(d.id);
+      if (tu) { try { tu(); } catch (e) { /* egal */ } }
+      break;
+    }
+    case 'menueZu': aktuellesF.menue = null; meldeZustand(); break;
+    case 'schwebeRahmen': setzeSchwebe(aktuellesF, d); break;
+    case 'dlPopZu': aktuellesF.dlPop = false; downloads.forEach((x) => { x.popup = false; }); meldeZustand(); break;
+    case 'frage': if (tab && tab.frage) beantworte(tab, !!(d && d.ja)); break;
+    case 'pwWeg':
+      if (d && Number.isInteger(d.index) && pwLaden()[d.index]) { pwListe.splice(d.index, 1); pwSichern(); meldeZustand(); }
+      break;
+    case 'passwoerter': einst.passwoerter = !einst.passwoerter; meldeZustand(); merke(); break;
     case 'neuesFenster': neuesFenster(d && d.url && erlaubteAdresse(String(d.url)) ? String(d.url) : null); break;
     case 'favAendern': {
       const f = d && Number.isInteger(d.index) && einst.favoriten[d.index] && favorit(d.name, d.url || einst.favoriten[d.index].url);
@@ -1162,7 +1313,7 @@ function befehl(typ, d) {
       const t = d && tabs.get(d.id);
       if (!t || reihenfolge.length < 2) break;
       const g = fenster.isMaximized() ? fenster.getNormalBounds() : fenster.getBounds();
-      verschiebeTab(t.id, erstelleFenster({ bounds: { x: g.x + 40, y: g.y + 40, width: g.width, height: g.height } }), null);
+      verschiebeTab(t.id, erstelleFenster({ bounds: { x: g.x + 40, y: g.y + 40, width: g.width, height: g.height }, privat: aktuellesF.privat }), null);
       break;
     }
     case 'andereSchliessen':
@@ -1283,7 +1434,7 @@ function erstelleFenster(opt) {
     frame: false,
     show: false,
     backgroundColor: designHintergrund(),
-    title: 'Glimm',
+    title: o.privat ? 'Glimm – Privat' : 'Glimm',
     icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -1292,7 +1443,8 @@ function erstelleFenster(opt) {
       sandbox: true
     }
   });
-  const f = { id: naechstesFenster++, win: win, reihenfolge: [], aktiv: null, uebersicht: false, ueberlagert: false, ueberlagertWunsch: false, vollbildTab: null };
+  const f = { id: naechstesFenster++, win: win, privat: !!o.privat, reihenfolge: [], aktiv: null, uebersicht: false, ueberlagert: false, ueberlagertWunsch: false, vollbildTab: null, menue: null, dlPop: false };
+  if (f.privat) win.setTitle('Glimm – Privat');
   fensterListe.set(f.id, f);
   nimm(f);
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
@@ -1316,7 +1468,7 @@ function erstelleFenster(opt) {
   win.on('move', () => merke());
   win.on('close', () => {
     // Letztes Fenster: jetzt alles speichern, danach nicht mehr
-    if (fensterListe.size > 1) return;
+    if ([...fensterListe.values()].filter((x) => !x.privat).length > 1 || f.privat) return;
     clearTimeout(speicherTimer);
     speichere();
     beendet = true;
@@ -1330,10 +1482,95 @@ function erstelleFenster(opt) {
       try { tab.view.webContents.close(); } catch (e) { /* schon weg */ }
     }
     fensterListe.delete(f.id);
+    if (f.privat) { try { session.fromPartition('inkognito-' + f.id).clearStorageData(); } catch (e) { /* egal */ } }
     if (aktuellesF === f) { aktuellesF = null; fenster = null; reihenfolge = []; aktiv = null; uebersicht = false; ueberlagert = false; vollbildTab = null; }
     if (fensterListe.size) merke();
   });
   return f;
+}
+
+function privatesFenster(adresse) {
+  const f = erstelleFenster({ privat: true });
+  neuerTab(adresse || START, { bereich: bereich });
+  return f;
+}
+
+/* ---------- Schwebe: durchsichtige Ebene über der Webseite ----------
+   Rechtsklick-Menü, Download-Feld, Erlaubnis-Abfragen und die Suche in der Seite liegen
+   über der Webseite. Eine Webseite ist eine eigene Ebene über der Oberfläche, deshalb
+   bekommt jedes Fenster eine zweite, durchsichtige Ebene ganz oben. Sie ist nur so groß
+   wie das, was sie gerade zeigt (sonst würde sie Klicks auf die Seite abfangen); nur ein
+   offenes Menü bekommt das ganze Fenster, damit ein Klick daneben es schließt. */
+function schwebeVon(f) {
+  if (f.schwebe) return f.schwebe;
+  const view = new WebContentsView({
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  view.setBackgroundColor('#00000000');
+  view.setVisible(false);
+  view.webContents.loadFile(path.join(__dirname, 'ui', 'schwebe.html'));
+  view.webContents.on('will-navigate', (e) => e.preventDefault());
+  view.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  view.webContents.on('before-input-event', (ereignis, eingabe) => { nimm(f); if (kuerzel(eingabe)) ereignis.preventDefault(); });
+  f.schwebe = { view: view, sig: '', sichtbar: false };
+  f.win.contentView.addChildView(view);
+  view.webContents.once('did-finish-load', () => { f.schwebe.sig = ''; meldeZustand(); });
+  return f.schwebe;
+}
+function schwebeNachOben(f) {
+  if (f && f.schwebe && f.win && !f.win.isDestroyed()) f.win.contentView.addChildView(f.schwebe.view);
+}
+// Bereich der Webseite im Fenster (wie in ordneAn)
+function seitenRahmen() {
+  const [breite, hoehe] = fenster.getContentSize();
+  const r = rahmen();
+  return { x: r.x, y: r.y, b: Math.max(100, breite - r.leiste - RAND), h: Math.max(100, hoehe - r.y - RAND), fb: breite, fh: hoehe };
+}
+// Was die Schwebe im aktuellen Fenster zeigen soll
+function schwebeStand() {
+  const tab = tabs.get(aktiv);
+  const s = seitenRahmen();
+  const webseite = !!(tab && !tab.intern && !tab.fehler && !tab.schlafend && !uebersicht && !ueberlagert && vollbildTab === null);
+  const frage = webseite && tab.frage ? { art: tab.frage.art || 'frage', text: tab.frage.text, ja: tab.frage.ja || 'Erlauben', nein: tab.frage.nein || 'Ablehnen' } : null;
+  const dl = aktuellesF.dlPop ? downloads.filter((x) => x.popup).slice(0, 3).map((x) => ({ id: x.id, name: x.name, empfangen: x.empfangen, gesamt: x.gesamt, zustand: x.zustand })) : [];
+  return {
+    thema: { design: einst.design, farbe: farben[bereich], eigeneFarbe: einst.eigeneFarbe, privat: !!aktuellesF.privat, animationen: einst.animationen },
+    seite: s,
+    menue: aktuellesF.menue ? { x: aktuellesF.menue.x, y: aktuellesF.menue.y, punkte: aktuellesF.menue.punkte } : null,
+    frage: frage,
+    suche: webseite && tab.suche ? { text: tab.suche.text, treffer: tab.suche.treffer, aktiv: tab.suche.aktiv, nr: tab.suche.nr || 0 } : null,
+    downloads: dl
+  };
+}
+function meldeSchwebe(f) {
+  const s = schwebeVon(f);
+  const stand = schwebeStand();
+  const sig = JSON.stringify(stand);
+  if (sig === s.sig) return;
+  s.sig = sig;
+  if (!stand.menue && !stand.frage && !stand.suche && !stand.downloads.length) { s.view.setVisible(false); s.sichtbar = false; }
+  s.view.webContents.send('schwebe', stand);
+}
+// Die Schwebe meldet, wo ihre Teile liegen (Fensterkoordinaten): Ebene genau darüber legen
+function setzeSchwebe(f, d) {
+  const s = f.schwebe;
+  if (!s || !d) return;
+  const [breite, hoehe] = f.win.getContentSize();
+  const rects = Array.isArray(d.rects) ? d.rects.filter((r) => r && r.w > 0 && r.h > 0) : [];
+  if (!rects.length) { s.view.setVisible(false); s.sichtbar = false; return; }
+  let b;
+  if (d.modal) b = { x: 0, y: 0, width: breite, height: hoehe };
+  else {
+    const rand = 28;   // Platz für den Schatten
+    const x1 = Math.max(0, Math.min(...rects.map((r) => r.x)) - rand);
+    const y1 = Math.max(0, Math.min(...rects.map((r) => r.y)) - 6);
+    const x2 = Math.min(breite, Math.max(...rects.map((r) => r.x + r.w)) + rand);
+    const y2 = Math.min(hoehe, Math.max(...rects.map((r) => r.y + r.h)) + rand + 12);
+    b = { x: Math.round(x1), y: Math.round(y1), width: Math.max(1, Math.round(x2 - x1)), height: Math.max(1, Math.round(y2 - y1)) };
+  }
+  s.view.setBounds(b);
+  s.view.webContents.send('schwebe-versatz', { x: b.x, y: b.y });
+  if (!s.sichtbar) { schwebeNachOben(f); s.view.setVisible(true); s.sichtbar = true; }
 }
 
 function neuesFenster(adresse, bounds) {
@@ -1347,7 +1584,7 @@ function neuesFenster(adresse, bounds) {
 function verschiebeTab(id, ziel, vor) {
   const tab = tabs.get(id);
   const quelle = fensterVon(tab);
-  if (!tab || !quelle || !ziel || quelle === ziel) return;
+  if (!tab || !quelle || !ziel || quelle === ziel || !!quelle.privat !== !!ziel.privat) return;
   nimm(quelle);
   try { fenster.contentView.removeChildView(tab.view); } catch (e) { /* egal */ }
   tab.view.setVisible(false);
@@ -1361,6 +1598,7 @@ function verschiebeTab(id, ziel, vor) {
   const leer = reihenfolge.length === 0;
   nimm(ziel);
   fenster.contentView.addChildView(tab.view);
+  schwebeNachOben(ziel);
   tab.fenster = ziel.id;
   const s = vor && reihenfolge.includes(vor) ? reihenfolge.indexOf(vor) : reihenfolge.length;
   reihenfolge.splice(s, 0, id);
@@ -1391,7 +1629,7 @@ function loeseTab(id) {
     return;
   }
   const g = quelle.win.isMaximized() ? quelle.win.getNormalBounds() : quelle.win.getBounds();
-  const neu = erstelleFenster({ bounds: { x: punkt.x - 160, y: punkt.y - 20, width: g.width, height: g.height } });
+  const neu = erstelleFenster({ bounds: { x: punkt.x - 160, y: punkt.y - 20, width: g.width, height: g.height }, privat: quelle.privat });
   verschiebeTab(id, neu, null);
 }
 
@@ -1404,14 +1642,15 @@ function starteGlimm() {
 
   // Nur für die Entwicklung, siehe test/rauchtest.js
   if (process.env.GLIMM_TEST) {
-    require('./test/rauchtest.js')({
+    require(process.env.GLIMM_TEST_DATEI || './test/rauchtest.js')({
       fenster: () => (ersteF() ? ersteF().win : null),
       befehl: (t, d) => { nimm(ersteF()); befehl(t, d); },
       befehlIn: (f, t, d) => { nimm(f); befehl(t, d); },
       fensterListe: () => [...fensterListe.values()],
       zustand: () => { sichere(); return zustand(); },
       verschiebeTab: verschiebeTab,
-      lade: (u) => tabs.get(aktiv).view.webContents.downloadURL(u)
+      lade: (u) => tabs.get(aktiv).view.webContents.downloadURL(u),
+      tabWc: (f) => { if (f) nimm(f); sichere(); const t = tabs.get(aktiv); return t ? t.view.webContents : null; }
     });
   }
 }
