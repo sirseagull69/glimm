@@ -569,6 +569,10 @@ function zeichne() {
   const anim = z.einst.animationen || 'immer';
   document.body.classList.toggle('ruhig', anim === 'aus' || (anim === 'system' && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
   document.body.classList.toggle('vollbild', z.vollbild);
+  // Einrichtung: nur der Baukasten, der Browser drumherum entsteht erst danach
+  const aktTab = z.tabs.find((t) => t.id === z.aktiv);
+  const einrichtung = !!(aktTab && aktTab.intern === 'willkommen') && !z.uebersicht;
+  document.body.classList.toggle('einrichtung', einrichtung);
   zeichneLeiste();
   zeichneZeile();
   zeichneHinweis();
@@ -578,6 +582,8 @@ function zeichne() {
   zeichneAppLeiste();
   zeichneApps();
   zeichneInhalt();
+  if (warEinrichtung && !einrichtung && bauGewuenscht) { bauGewuenscht = false; spieleAufbau(); }
+  warEinrichtung = einrichtung;
 }
 
 const tabKnoten = new Map();   // Tab-ID -> { el, sig }
@@ -1468,12 +1474,38 @@ function zeichneWillkommen() {
 
   const letzter = wSchritt === SCHRITTE.length - 1;
   const fuss = el('div', { klasse: 'wk-fuss' },
-    wSchritt === 0 ? el('button', { klasse: 'knopf2', klick: () => sende('eingerichtet') }, 'Überspringen')
+    wSchritt === 0 ? el('button', { klasse: 'knopf2', klick: () => { bauGewuenscht = true; sende('eingerichtet'); } }, 'Überspringen')
       : el('button', { klasse: 'knopf2', klick: () => gehe(wSchritt - 1) }, symbol('zurueck'), 'Zurück'),
-    letzter ? el('button', { klasse: 'knopf', klick: () => { wSchritt = 0; sende('eingerichtet'); } }, 'Los geht’s', symbol('pfeil'))
+    letzter ? el('button', { klasse: 'knopf', klick: () => { wSchritt = 0; bauGewuenscht = true; sende('eingerichtet'); } }, 'Los geht’s', symbol('pfeil'))
       : el('button', { klasse: 'knopf', klick: () => gehe(wSchritt + 1) }, 'Weiter', symbol('pfeil')));
 
   teile.wInhalt.replaceChildren(kopf,
     el('div', { klasse: 'wk-inhalt' }, titel ? el('div', {}, el('h1', { text: titel }), el('div', { klasse: 'leise unter', text: unter })) : null, ...inhalt.filter(Boolean)),
     fuss);
+}
+
+
+/* ---------- Bau-Animation nach der Einrichtung ----------
+   Erst zeichnet sich die Flamme groß in die Mitte, dann setzt sich der Browser Teil für
+   Teil zusammen: Leiste fährt herein, Apps ploppen nacheinander auf, Adresszeile zieht
+   sich auf, die Startseite setzt sich ein und ein Lichtschein läuft einmal darüber. */
+let warEinrichtung = false;
+let bauGewuenscht = false;
+function spieleAufbau() {
+  if (document.body.classList.contains('ruhig')) return;
+  const nummeriere = (auswahl) => [...document.querySelectorAll(auswahl)].forEach((e, i) => e.style.setProperty('--i', i));
+  nummeriere('#apps .heim, #apps .neutab, #apps .appleiste .app, #apps .unten .app');
+  nummeriere('.tabs .tab');
+  nummeriere('#zeile > *');
+  const vorhang = el('div', { id: 'bau' },
+    logo(110, false, true),
+    el('h2', { text: 'Dein Glimm wird gebaut' }),
+    el('div', { klasse: 'baubalken' }, el('i')));
+  document.body.append(vorhang);
+  document.body.classList.add('aufbau');
+  // Startseite: Flamme und Schriftzug erst zeichnen, wenn die Seite sichtbar wird
+  setTimeout(() => {
+    document.querySelectorAll('#start .marke, #start .marke *').forEach((x) => x.getAnimations().forEach((a) => { a.cancel(); a.play(); }));
+  }, 1750);
+  setTimeout(() => { document.body.classList.remove('aufbau'); vorhang.remove(); }, 3400);
 }
