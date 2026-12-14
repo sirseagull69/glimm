@@ -1719,7 +1719,14 @@ function meldeSchwebe(f) {
   const sig = JSON.stringify(stand);
   if (sig === s.sig) return;
   s.sig = sig;
-  if (!stand.menue && !stand.frage && !stand.suche && !stand.downloads.length) { s.view.setVisible(false); s.sichtbar = false; }
+  const leer = !stand.menue && !stand.frage && !stand.suche && !stand.downloads.length;
+  // Ging gerade ein Menü zu, blendet die Schwebe es selbst aus und meldet danach leere Rahmen.
+  // Zur Sicherheit wird sie trotzdem kurz danach versteckt.
+  clearTimeout(s.weg);
+  if (leer && s.hatteMenue && einst.animationen !== 'aus') s.weg = setTimeout(() => { if (s.leer && !s.view.webContents.isDestroyed()) { s.view.setVisible(false); s.sichtbar = false; } }, 400);
+  else if (leer) { s.view.setVisible(false); s.sichtbar = false; }
+  s.hatteMenue = !!stand.menue;
+  s.leer = leer;
   s.view.webContents.send('schwebe', stand);
 }
 // Die Schwebe meldet, wo ihre Teile liegen (Fensterkoordinaten): Ebene genau darüber legen

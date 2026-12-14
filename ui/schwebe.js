@@ -189,6 +189,8 @@ function zeichne() {
   const s = stand.seite;
   const fokusAlt = document.activeElement && document.activeElement.tagName === 'INPUT' ? document.activeElement : null;
   const alterText = fokusAlt ? fokusAlt.value : null;
+  // Menü geht zu: ein Abbild blendet weich aus, erst danach meldet die Ebene ihre Rahmen
+  const altesMenue = !stand.menue && !document.body.classList.contains('ruhig') ? buehne.querySelector('.kmenue:not(.geht)') : null;
   buehne.replaceChildren();
   buehne.classList.toggle('modal', !!stand.menue);
   let feld = null;
@@ -214,8 +216,18 @@ function zeichne() {
       setTimeout(() => { feld.__eingabe.focus(); if (alterText === null) feld.__eingabe.select(); }, 0);
     }
   }
+  if (altesMenue) {
+    altesMenue.classList.remove('s-teil');
+    altesMenue.classList.add('geht');
+    altesMenue.inert = true;
+    buehne.append(altesMenue);
+    clearTimeout(gehTimer);
+    gehTimer = setTimeout(() => { altesMenue.remove(); meldeRahmen(); }, 130);
+    return;
+  }
   meldeRahmen();
 }
+let gehTimer = null;
 
 function meldeRahmen() {
   const rects = [...buehne.querySelectorAll('.s-teil')].map((t) => {

@@ -43,3 +43,5 @@ kbd { margin-left: auto; padding-left: 18px; font-family: inherit; font-size: 11
 
 /* Schatten so weich, dass er innerhalb der Ebene ausläuft */
 body.schwebe .sfeld, body.schwebe .kmenue, body.schwebe .sfind { box-shadow: 0 12px 32px rgba(0, 0, 0, .28), 0 1px 4px rgba(0, 0, 0, .16); }
+/* Menü über der Webseite: blendet beim Schließen weich aus (Abbild, nimmt keine Klicks an) */
+body.schwebe .kmenue.geht { animation: menueweg .12s ease-in both; pointer-events: none; }
