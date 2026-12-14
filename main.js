@@ -9,6 +9,7 @@ const update = require('./aktualisierung.js');
 const erstelleKonnektor = require('./konnektor.js');
 const erstelleSync = require('./sync.js');
 const erstelleErweiterungen = require('./erweiterungen.js');
+const erstelleLogos = require('./logos.js');
 const crypto = require('crypto');
 
 // Maße der Oberfläche in Pixeln. Müssen zu ui/app.css passen.
@@ -177,6 +178,17 @@ function hostVon(url) {
 // Favicons lädt Glimm mit den Cookies des Tabs (manche Seiten wie claude.ai liefern
 // sie sonst nicht aus) und gibt sie als Daten-URL an die Oberfläche weiter.
 const symbolCache = new Map();
+// Echte Logos je Seite (logos.js), an alle Fenster als eigene Nachricht, nicht mit jedem Zustand
+const logos = erstelleLogos({
+  datei: () => path.join(app.getPath('userData'), 'logos.json'),
+  sitzung: () => sitzungFuer(BEREICHE[0].id),
+  gemeldet: () => { clearTimeout(logoTimer); logoTimer = setTimeout(sendeLogos, 150); }
+});
+let logoTimer = null;
+function sendeLogos() {
+  const alle = logos.alle();
+  alleFenster((f) => f.win.webContents.send('logos', alle));
+}
 async function holeSymbol(ses, kandidaten, seite) {
   for (const url of kandidaten) {
     if (url.startsWith('data:')) return url.length < 300000 ? url : '';
@@ -487,6 +499,8 @@ function verdrahte(tab) {
       if (!tabs.has(tab.id)) return;
       imFensterVon(tab);
       tab.symbol = daten;
+      // Echtes Logo der Seite für Leiste, Startseite, Lesezeichen und Verlauf merken (nie aus privaten Fenstern)
+      if (!String(tab.bereich).startsWith('inkognito-')) logos.lerne(tab.url, daten);
       meldeZustand();
     });
   });
@@ -920,6 +934,7 @@ function meldeZustand() {
   sendeTimer = setTimeout(() => {
     sendeTimer = null;
     alleFenster((f) => { f.win.webContents.send('zustand', zustand()); meldeSchwebe(f); });
+    logos.brauche([...einst.favoriten, ...(einst.apps || []), ...einst.lesezeichen].map((x) => x.url));
   }, 30);
 }
 
@@ -959,6 +974,20 @@ function speichere() {
 function appsVorbereiten() {
   // beim ersten Start: die ersten acht Favoriten
   if (!Array.isArray(einst.apps)) einst.apps = einst.favoriten.slice(0, 8).map((f) => ({ name: f.name, url: f.url }));
+  // Einmalig: Apps aus der Leiste fehlten auf der Startseite. Leiste und Startseite zeigen
+  // jetzt dieselben Seiten, also fehlende Apps als Favoriten ergänzen.
+  if (!einst.vereint) {
+    einst.apps.forEach((a) => favoritDazu(a));
+    einst.vereint = true;
+  }
+}
+// Hinzufügen gilt für beide Orte: neue App kommt auch auf die Startseite und umgekehrt
+function gleicheUrl(a, b) { return String(a).replace(/\/+$/, '').toLowerCase() === String(b).replace(/\/+$/, '').toLowerCase(); }
+function favoritDazu(f) {
+  if (f && einst.favoriten.length < 24 && !einst.favoriten.some((x) => gleicheUrl(x.url, f.url))) einst.favoriten.push({ name: f.name, url: f.url });
+}
+function appDazu(f) {
+  if (f && Array.isArray(einst.apps) && einst.apps.length < 16 && !einst.apps.some((x) => gleicheUrl(x.url, f.url))) einst.apps.push({ name: f.name, url: f.url });
 }
 
 function ladeSitzung() {
@@ -974,6 +1003,7 @@ function ladeSitzung() {
     if (typeof daten.einst.eingerichtet === 'boolean') einst.eingerichtet = daten.einst.eingerichtet;
     if (typeof daten.einst.passwoerter === 'boolean') einst.passwoerter = daten.einst.passwoerter;
     if (typeof daten.einst.konnektor === 'boolean') einst.konnektor = daten.einst.konnektor;
+    if (daten.einst.vereint === true) einst.vereint = true;
     if (/^#[0-9a-f]{6}$/i.test(String(daten.einst.eigeneFarbe || ''))) einst.eigeneFarbe = daten.einst.eigeneFarbe;
     if (DESIGN_FARBE[daten.einst.design]) einst.design = daten.einst.design;
     if (['immer', 'system', 'aus'].includes(daten.einst.animationen)) einst.animationen = daten.einst.animationen;
@@ -1096,6 +1126,7 @@ function loescheDaten(was) {
     clearTimeout(verlaufTimer);
     try { fs.writeFileSync(verlaufDatei(), '[]'); } catch (e) { /* egal */ }
     geschlossen = [];
+    logos.vergiss();
   }
   const aufgaben = [];
   BEREICHE.forEach((b) => {
@@ -1170,7 +1201,7 @@ function befehl(typ, d) {
   const tab = tabs.get(aktiv);
   const wc = tab ? tab.view.webContents : null;
   switch (typ) {
-    case 'bereit': meldeZustand(); break;
+    case 'bereit': meldeZustand(); sendeLogos(); break;
     case 'neuerTab': neuerTab(d && d.url ? zuAdresse(d.url) : START); break;
     case 'schliesse': if (d && tabs.has(d.id)) schliesse(d.id); break;
     case 'waehle': if (d && tabs.has(d.id)) waehle(d.id); break;
@@ -1234,7 +1265,7 @@ function befehl(typ, d) {
       break;
     case 'appHinzu': {
       const f = d && favorit(d.name, d.url);
-      if (f && einst.apps.length < 16 && !einst.apps.some((a) => a.url === f.url)) { einst.apps.push(f); meldeZustand(); merke(); }
+      if (f) { appDazu(f); favoritDazu(f); meldeZustand(); merke(); }
       break;
     }
     case 'appWeg':
@@ -1402,7 +1433,7 @@ function befehl(typ, d) {
     }
     case 'favHinzu': {
       const f = d && favorit(d.name, d.url);
-      if (f && einst.favoriten.length < 24) { einst.favoriten.push(f); meldeZustand(); merke(); }
+      if (f) { favoritDazu(f); appDazu(f); meldeZustand(); merke(); }
       break;
     }
     case 'favWeg':

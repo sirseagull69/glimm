@@ -238,7 +238,11 @@ function fav(tab) {
   const app = appFuer(h);
   const buchstabe = (app ? app.b : (h || tab.titel || 'N').charAt(0)).toUpperCase();
   const kachel = el('span', { klasse: 'fav', text: buchstabe, stil: { background: app ? app.farbe : farbeFuer(h || 'neu') } });
-  if (tab.symbol && tab.symbol.startsWith('data:')) {
+  const symbolDaten = tab.symbol || logoFuer(tab.url);
+  if (!tab.symbol && symbolDaten) {
+    kachel.textContent = ''; kachel.style.background = 'transparent';
+    kachel.append(el('img', { src: symbolDaten, alt: '', draggable: 'false' }));
+  } else if (tab.symbol && tab.symbol.startsWith('data:')) {
     kachel.textContent = ''; kachel.style.background = 'transparent';
     kachel.append(el('img', { src: tab.symbol, alt: '', draggable: 'false' }));
   } else if (tab.symbol) {
@@ -251,15 +255,29 @@ function fav(tab) {
 // Echtes Symbol einer festen App nachladen. Solange es nicht da ist (oder der
 // Dienst nur ein winziges Standardbild liefert), bleibt der Buchstabe stehen.
 function ladeAppSymbol(app, ziel, groesse, beiErfolg) {
-  const bild = el('img', { alt: '', width: groesse, height: groesse, draggable: 'false' });
-  bild.addEventListener('load', () => {
-    if (bild.naturalWidth < 32) return;
-    ziel.textContent = '';
-    ziel.append(bild);
-    if (beiErfolg) beiErfolg();
-  });
-  bild.src = 'https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(host(app.url));
+  const logo = logoFuer(app.url);
+  if (!logo) return;
+  ziel.textContent = '';
+  ziel.append(el('img', { src: logo, alt: '', width: groesse, height: groesse, draggable: 'false' }));
+  if (beiErfolg) beiErfolg();
 }
+// Echte Logos je Seite, gesammelt vom Hauptprozess (logos.js): host -> Daten-URL
+let logoKarte = {};
+let logoStand = 0;
+function logoFuer(url) {
+  let h = '';
+  try { h = new URL(url).hostname.toLowerCase(); } catch (e) { return ''; }
+  if (!h) return '';
+  const ohne = h.replace(/^www\./, '');
+  return logoKarte[h] || logoKarte[ohne] || logoKarte['www.' + ohne] || '';
+}
+window.glimm.bei('logos', (d) => {
+  logoKarte = d && typeof d === 'object' ? d : {};
+  logoStand += 1;
+  // Alles, was Symbole zwischenspeichert, neu zeichnen lassen
+  teile.appSig = ''; teile.favSig = ''; teile.lSig = ''; teile.vSig = '';
+  if (z) zeichne();
+});
 
 function sende(typ, daten) { window.glimm.sende(typ, daten); }
 function aktiverTab() { return z ? z.tabs.find((t) => t.id === z.aktiv) : null; }
@@ -490,7 +508,7 @@ function zeichneAppLeiste() {
   teile.appSig = sig;
   teile.appLeiste.replaceChildren();
   teile.apps = liste.map((a) => {
-    const bild = el('span', { klasse: 'abild', text: a.b, stil: { color: a.farbe } });
+    const bild = el('span', { klasse: 'abild', text: a.b, stil: { '--fc': a.farbe } });
     const k = el('button', { klasse: 'app', 'aria-label': a.name, title: a.name, klick: () => sende('app', { url: a.url }) }, bild, el('span', { klasse: 'aname', text: a.name }));
     k.addEventListener('contextmenu', (e) => {
       const fi = favoriten().findIndex((x) => x.url === a.url);
@@ -820,7 +838,7 @@ function zeichneLeiste() {
       if (!ersteLeiste) neue.push(k.el);
     }
     const an = t.id === z.aktiv && !z.uebersicht;
-    const sig = [an, t.laedt, t.titel, t.symbol, t.url, t.ton, t.intern, z.bereiche[0] && z.bereiche[0].farbe].join('|');
+    const sig = [an, t.laedt, t.titel, t.symbol, t.url, t.ton, t.intern, z.bereiche[0] && z.bereiche[0].farbe, t.symbol ? '' : logoStand].join('|');
     if (k.sig !== sig) {
       k.lud = k.warLaden && !t.laedt;
       k.warLaden = !!t.laedt;
@@ -1734,7 +1752,7 @@ function zeichneAnpassen() {
   // Apps-Liste: sortieren per Ziehen, entfernen, hinzufügen
   const liste = el('div', { klasse: 'aliste' });
   apps.forEach((x) => {
-    const bild = el('span', { klasse: 'abild', text: x.b, stil: { color: x.farbe } });
+    const bild = el('span', { klasse: 'abild', text: x.b, stil: { '--fc': x.farbe } });
     ladeAppSymbol(x, bild, 20);
     const reihe = el('div', { klasse: 'areihe', draggable: 'true' },
       el('span', { klasse: 'agriff' }, symbol('griff')), bild,
@@ -1977,7 +1995,7 @@ function zeichneWillkommen() {
       const url = v[1];
       const an = drin.has(url);
       const app = { name: v[0], url: url, b: v[0].charAt(0), farbe: farbeFuer(host(url)) };
-      const bild = el('span', { klasse: 'abild', text: app.b, stil: { color: app.farbe } });
+      const bild = el('span', { klasse: 'abild', text: app.b, stil: { '--fc': app.farbe } });
       ladeAppSymbol(app, bild, 22);
       return el('button', { klasse: an ? 'an' : '', klick: () => (an ? sende('appWeg', { index: drin.get(url) }) : sende('appHinzu', { name: v[0], url: url })) },
         el('span', { klasse: 'haken' }, symbol('haken')), bild, v[0]);
@@ -2043,7 +2061,14 @@ function schliesseMenue() {
   if (!menue) return;
   const m = menue;
   menue = null;
-  m.knoten.remove();
+  // Weich ausblenden: das Menü nimmt keine Klicks mehr an und ist nach der Animation weg
+  const k = m.knoten;
+  if (animiert() && k.isConnected && k.classList.contains('kmenue')) {
+    k.classList.add('geht');
+    k.inert = true;
+    k.addEventListener('animationend', () => k.remove(), { once: true });
+    setTimeout(() => k.remove(), 250);
+  } else k.remove();
   document.removeEventListener('mousedown', m.weg, true);
   document.removeEventListener('keydown', m.taste, true);
   window.removeEventListener('blur', m.zu);
