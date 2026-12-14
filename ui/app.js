@@ -119,7 +119,7 @@ function farbeFuer(text) {
 
 // Seitensymbol: echtes Favicon, sonst Buchstabe auf Farbkachel.
 function fav(tab) {
-  if (tab.intern && tab.intern !== 'start') return el('span', { klasse: 'fav' }, logo(16, true));
+  if (tab.intern) return el('span', { klasse: 'fav' }, logo(16, true));
   const h = host(tab.url);
   const app = appFuer(h);
   const buchstabe = (app ? app.b : (h || tab.titel || 'N').charAt(0)).toUpperCase();
