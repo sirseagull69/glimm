@@ -2253,6 +2253,7 @@ function starteGlimm() {
       erw: erw,
       lade: (u) => tabs.get(aktiv).view.webContents.downloadURL(u),
       sync: sync,
+      update: update,
       tabWc: (f) => { if (f) nimm(f); sichere(); const t = tabs.get(aktiv); return t ? t.view.webContents : null; }
     });
   }

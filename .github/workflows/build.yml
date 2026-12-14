@@ -79,6 +79,23 @@ jobs:
             echo "BILD-ANFANG $(basename "${f%.png}")"; base64 -i "${f%.png}.jpg" | fold -w 4000; echo "BILD-ENDE"
           done
           test "$(cat bilder/ergebnis.txt)" = "0"
+      - name: Update-Probelauf (nur probe/…)
+        if: startsWith(github.ref, 'refs/heads/probe/')
+        run: |
+          # „Alte“ Intel-App soll sich über einen lokalen Server auf die Apple-Silicon-App aktualisieren
+          mkdir -p upd/quelle upd/ziel
+          ditto dist/mac/Glimm.app upd/ziel/Glimm.app
+          cp dist/Glimm-Mac-AppleSilicon.zip upd/quelle/
+          SHA=$(shasum -a 256 upd/quelle/Glimm-Mac-AppleSilicon.zip | cut -d' ' -f1)
+          printf '{"version":"9.9.9","mac":{"arm64":{"datei":"Glimm-Mac-AppleSilicon.zip","sha256":"%s"},"x64":{"datei":"Glimm-Mac-AppleSilicon.zip","sha256":"%s"}}}' "$SHA" "$SHA" > upd/quelle/version.json
+          (cd upd/quelle && python3 -m http.server 8799 >/dev/null 2>&1 &)
+          sleep 2
+          GLIMM_TEST=1 GLIMM_TEST_DATEI=./test/mac-update.js GLIMM_UPDATE_QUELLE=http://127.0.0.1:8799/ GLIMM_TEST_APP="$PWD/upd/ziel/Glimm.app" npx electron . 2>&1 | grep -E '^UPD' || true
+          sleep 20
+          ls upd/ziel
+          echo "Prozessor der App jetzt: $(lipo -archs upd/ziel/Glimm.app/Contents/MacOS/Glimm)"
+          test "$(lipo -archs upd/ziel/Glimm.app/Contents/MacOS/Glimm)" = "arm64"
+          if pgrep -f "upd/ziel/Glimm.app" >/dev/null; then echo "Neue App laeuft"; pkill -f "upd/ziel/Glimm.app"; else echo "Neue App laeuft nicht"; exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: mac

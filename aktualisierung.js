@@ -23,7 +23,9 @@ const crypto = require('crypto');
 const { spawn, execFile } = require('child_process');
 const MAC = process.platform === 'darwin';
 
-const QUELLE = 'https://github.com/sirseagull69/glimm/releases/download/aktuell/';
+// Nur für den Update-Probelauf (test/mac-update.js) lässt sich die Quelle umbiegen
+const TEST = !!process.env.GLIMM_TEST;
+const QUELLE = (TEST && process.env.GLIMM_UPDATE_QUELLE) || 'https://github.com/sirseagull69/glimm/releases/download/aktuell/';
 const ALLE_ZWEI_STUNDEN = 2 * 60 * 60 * 1000;
 
 let melde = () => {};
@@ -34,10 +36,10 @@ const stand = { zustand: 'ruhe', neu: '', prozent: 0, fehler: '', geprueft: 0, p
 let setupDatei = '';
 let neueApp = '';   // Mac: ausgepackte neue Glimm.app
 
-function aktiv() { return app.isPackaged && (process.platform === 'win32' || MAC); }
+function aktiv() { return (app.isPackaged || (TEST && !!process.env.GLIMM_UPDATE_QUELLE)) && (process.platform === 'win32' || MAC); }
 
 // Mac: Ort von Glimm.app (…/Glimm.app/Contents/MacOS/Glimm → …/Glimm.app)
-function appOrdner() { return path.resolve(process.execPath, '..', '..', '..'); }
+function appOrdner() { return (TEST && process.env.GLIMM_TEST_APP) || path.resolve(process.execPath, '..', '..', '..'); }
 // Warum ein Mac-Update hier nicht geht ('' = geht)
 function macHindernis() {
   const ort = appOrdner();
