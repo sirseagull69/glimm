@@ -1,7 +1,7 @@
 // Glimm – Hauptprozess
 // Verwaltet das Fenster, die Tabs (je ein WebContentsView), die Bereiche
 // (getrennte Logins), den einfachen Werbeblocker und die Sitzung.
-const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard, shell } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard, shell, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const BLOCKLISTE = require('./blockliste.js');
@@ -76,6 +76,41 @@ const farben = {};
 const zuletztAktiv = {};     // Bereich -> Tab-ID
 let speicherTimer = null;
 let sendeTimer = null;
+let beendet = false;          // letztes Fenster wird gerade geschlossen: nichts mehr speichern
+
+/* ---------- Mehrere Fenster ----------
+   Jedes Fenster hat seine eigene Tab-Reihenfolge, seinen aktiven Tab, seine Übersicht usw.
+   Die Funktionen in dieser Datei arbeiten mit den Namen fenster, reihenfolge, aktiv ...;
+   nimm(f) legt vorher die Werte von Fenster f in diese Namen (und sichert die alten).
+   Jeder Einstieg von außen (Befehl der Oberfläche, Ereignis einer Seite, Fensterereignis)
+   ruft deshalb zuerst nimm() für das passende Fenster auf. */
+const fensterListe = new Map();   // Fenster-ID -> { id, win, reihenfolge, aktiv, ... }
+let naechstesFenster = 1;
+let aktuellesF = null;
+function sichere() {
+  if (!aktuellesF) return;
+  Object.assign(aktuellesF, { win: fenster, reihenfolge: reihenfolge, aktiv: aktiv, uebersicht: uebersicht, ueberlagert: ueberlagert, ueberlagertWunsch: ueberlagertWunsch, vollbildTab: vollbildTab });
+}
+function nimm(f) {
+  if (!f || f === aktuellesF) return f;
+  sichere();
+  aktuellesF = f;
+  fenster = f.win; reihenfolge = f.reihenfolge; aktiv = f.aktiv; uebersicht = f.uebersicht;
+  ueberlagert = f.ueberlagert; ueberlagertWunsch = f.ueberlagertWunsch; vollbildTab = f.vollbildTab;
+  return f;
+}
+function fensterVon(tab) { return tab ? fensterListe.get(tab.fenster) || null : null; }
+function imFensterVon(tab) { return nimm(fensterVon(tab)); }
+function fensterZu(wc) {
+  for (const f of fensterListe.values()) if (f.win && !f.win.isDestroyed() && f.win.webContents === wc) return f;
+  return null;
+}
+function ersteF() { return fensterListe.values().next().value || null; }
+function alleFenster(fn) {
+  const vorher = aktuellesF;
+  for (const f of [...fensterListe.values()]) { if (f.win && !f.win.isDestroyed()) { nimm(f); fn(f); } }
+  if (vorher && fensterListe.has(vorher.id)) nimm(vorher);
+}
 
 BEREICHE.forEach((b) => { farben[b.id] = b.farbe; });
 
@@ -217,7 +252,7 @@ function sitzungFuer(bereichId) {
       'clipboard-read': 'die Zwischenablage lesen'
     };
     const tab = tabVonInhalt(wc.id);
-    if (!namen[erlaubnis] || !fenster || !tab) return antwort(false);
+    if (!namen[erlaubnis] || !tab || !imFensterVon(tab)) return antwort(false);
     if (tab.frage) tab.frage.antwort(false);
     const host = hostVon((details && details.requestingUrl) || wc.getURL()) || 'Diese Seite';
     tab.frage = { text: host + ' möchte ' + namen[erlaubnis] + '.', antwort: antwort };
@@ -335,6 +370,7 @@ function neuerTab(adresse, opt) {
     laedt: false,
     ton: false,
     geblockt: 0,
+    fenster: aktuellesF ? aktuellesF.id : 0,
     intern: seite || false,      // eigene Seite (start, einstellungen ...), von der Oberfläche gezeichnet
     frage: null,                 // offene Erlaubnis-Frage dieser Seite
     suche: null,                 // Suche auf der Seite (Strg+F)
@@ -384,23 +420,26 @@ function lade(tab, adresse) {
 
 function verdrahte(tab) {
   const wc = tab.view.webContents;
+  // Wie wc.on, aber vorher ins Fenster dieses Tabs wechseln
+  const an = (name, fn) => wc.on(name, (...a) => { if (!imFensterVon(tab)) return undefined; return fn(...a); });
 
-  wc.on('page-title-updated', (_e, titel) => { tab.titel = titel; verlaufTitel(tab.url, titel); meldeZustand(); merke(); });
-  wc.on('page-favicon-updated', (_e, symbole) => {
+  an('page-title-updated', (_e, titel) => { tab.titel = titel; verlaufTitel(tab.url, titel); meldeZustand(); merke(); });
+  an('page-favicon-updated', (_e, symbole) => {
     const kandidaten = (symbole || []).filter((s) => /^(https?|data):/i.test(s));
     holeSymbol(wc.session, kandidaten, tab.url).then((daten) => {
       if (!tabs.has(tab.id)) return;
+      imFensterVon(tab);
       tab.symbol = daten;
       meldeZustand();
     });
   });
-  wc.on('did-start-loading', () => { tab.laedt = true; meldeZustand(); });
-  wc.on('did-stop-loading', () => {
+  an('did-start-loading', () => { tab.laedt = true; meldeZustand(); });
+  an('did-stop-loading', () => {
     tab.laedt = false;
     meldeZustand();
     if (tab.id === aktiv) setTimeout(() => vorschau(tab), 400);
   });
-  wc.on('did-start-navigation', (details) => {
+  an('did-start-navigation', (details) => {
     if (details && details.isMainFrame && !details.isSameDocument) { tab.geblockt = 0; tab.fehler = null; beantworte(tab, false); }
   });
   const neueAdresse = (_e, url) => {
@@ -409,22 +448,22 @@ function verdrahte(tab) {
     meldeZustand();
     merke();
   };
-  wc.on('did-navigate', (e, url) => { neueAdresse(e, url); if (!tab.intern) merkeVerlauf(tab, url); });
-  wc.on('did-navigate-in-page', (e, url, hauptrahmen) => { if (hauptrahmen) neueAdresse(e, url); });
-  wc.on('did-fail-load', (_e, code, text, url, hauptrahmen) => {
+  an('did-navigate', (e, url) => { neueAdresse(e, url); if (!tab.intern) merkeVerlauf(tab, url); });
+  an('did-navigate-in-page', (e, url, hauptrahmen) => { if (hauptrahmen) neueAdresse(e, url); });
+  an('did-fail-load', (_e, code, text, url, hauptrahmen) => {
     if (!hauptrahmen || code === -3) return;   // -3 = abgebrochen, kein echter Fehler
     tab.fehler = { text: text || 'Unbekannter Fehler', code: code, url: url };
     tab.laedt = false;
     ordneAn();
     meldeZustand();
   });
-  wc.on('found-in-page', (_e, r) => {
+  an('found-in-page', (_e, r) => {
     if (!tab.suche || !r) return;
     tab.suche.treffer = r.matches || 0;
     tab.suche.aktiv = r.activeMatchOrdinal || 0;
     meldeZustand();
   });
-  wc.on('did-start-navigation', (details) => {
+  an('did-start-navigation', (details) => {
     if (!details || !details.isMainFrame || details.isSameDocument) return;
     // Kennung auch für JavaScript auf der Seite umstellen (navigator.userAgent)
     const google = istGoogleAnmeldung(details.url);
@@ -433,12 +472,13 @@ function verdrahte(tab) {
       wc.setUserAgent(google ? FIREFOX_UA : app.userAgentFallback);
     }
   });
-  wc.on('did-start-navigation', (details) => {
+  an('did-start-navigation', (details) => {
     if (tab.suche && details && details.isMainFrame && !details.isSameDocument) { tab.suche.treffer = 0; tab.suche.aktiv = 0; }
   });
-  wc.on('audio-state-changed', (e) => { tab.ton = !!(e && e.audible); meldeZustand(); });
+  an('audio-state-changed', (e) => { tab.ton = !!(e && e.audible); meldeZustand(); });
 
   wc.setWindowOpenHandler(({ url, disposition }) => {
+    if (!imFensterVon(tab)) return { action: 'deny' };
     // Echte Popups (z. B. „Mit Google anmelden“) brauchen ein eigenes Fenster,
     // weil sie über window.opener mit der Seite reden. Alles andere wird ein Tab.
     if (disposition === 'new-window' && erlaubteAdresse(url)) {
@@ -454,24 +494,24 @@ function verdrahte(tab) {
     if (erlaubteAdresse(url)) neuerTab(url, { bereich: tab.bereich });
     return { action: 'deny' };
   });
-  wc.on('did-create-window', (popup) => {
+  an('did-create-window', (popup) => {
     const pw = popup.webContents;
     const kennung = (url) => pw.setUserAgent(istGoogleAnmeldung(url) ? FIREFOX_UA : app.userAgentFallback);
     pw.on('did-start-navigation', (d) => { if (d && d.isMainFrame && !d.isSameDocument) kennung(d.url); });
     pw.setWindowOpenHandler(({ url }) => {
-      if (erlaubteAdresse(url)) neuerTab(url, { bereich: tab.bereich });
+      if (imFensterVon(tab) && erlaubteAdresse(url)) neuerTab(url, { bereich: tab.bereich });
       return { action: 'deny' };
     });
   });
 
-  wc.on('before-input-event', (ereignis, eingabe) => {
+  an('before-input-event', (ereignis, eingabe) => {
     if (kuerzel(eingabe)) ereignis.preventDefault();
   });
 
-  wc.on('enter-html-full-screen', () => { vollbildTab = tab.id; fenster.setFullScreen(true); ordneAn(); });
-  wc.on('leave-html-full-screen', () => { vollbildTab = null; fenster.setFullScreen(false); ordneAn(); });
+  an('enter-html-full-screen', () => { vollbildTab = tab.id; fenster.setFullScreen(true); ordneAn(); });
+  an('leave-html-full-screen', () => { vollbildTab = null; fenster.setFullScreen(false); ordneAn(); });
 
-  wc.on('context-menu', (_e, p) => zeigeMenue(tab, p));
+  an('context-menu', (_e, p) => zeigeMenue(tab, p));
 }
 
 function beantworte(tab, ja) {
@@ -558,6 +598,8 @@ function schliesse(id) {
       const offen = uebersicht;
       waehle(rest[Math.min(stelle, rest.length - 1)]);
       if (offen) { uebersicht = true; ordneAn(); }
+    } else if (fensterListe.size > 1 && fenster) {
+      fenster.close();
     } else {
       neuerTab(START, { bereich: tab.bereich });
     }
@@ -628,18 +670,25 @@ function ordneAn() {
 /* ---------- Vorschaubilder für die Tab-Übersicht ---------- */
 
 async function vorschau(tab) {
+  const f = fensterVon(tab);
+  if (!f) return;
+  nimm(f);
   if (!fenster || !tab || tab.id !== aktiv || uebersicht || tab.intern || tab.fehler) return;
+  const win = fenster;
   try {
     const bild = await tab.view.webContents.capturePage();
     if (bild.isEmpty()) return;
     const klein = bild.resize({ width: 440, quality: 'good' });
     const daten = 'data:image/jpeg;base64,' + klein.toJPEG(72).toString('base64');
-    if (fenster && !fenster.isDestroyed()) fenster.webContents.send('vorschau', { id: tab.id, bild: daten });
+    if (win && !win.isDestroyed()) win.webContents.send('vorschau', { id: tab.id, bild: daten });
   } catch (e) { /* Vorschau ist nicht wichtig genug für eine Fehlermeldung */ }
 }
 
 async function zeigeUebersicht(an) {
+  const f = aktuellesF;
   if (an && !uebersicht) await vorschau(tabs.get(aktiv));
+  if (!f || !fensterListe.has(f.id)) return;
+  nimm(f);
   uebersicht = !!an;
   ordneAn();
   meldeZustand();
@@ -683,40 +732,48 @@ function meldeZustand() {
   if (sendeTimer) return;
   sendeTimer = setTimeout(() => {
     sendeTimer = null;
-    if (fenster && !fenster.isDestroyed()) fenster.webContents.send('zustand', zustand());
+    alleFenster((f) => f.win.webContents.send('zustand', zustand()));
   }, 30);
 }
 
 /* ---------- Sitzung speichern und wiederherstellen ---------- */
 
 function merke() {
+  if (beendet) return;
   clearTimeout(speicherTimer);
   speicherTimer = setTimeout(speichere, 800);
 }
 
 function speichere() {
+  sichere();
   const daten = {
     bereich: bereich,
     farben: farben,
     blockerAn: blockerAn,
     einst: einst,
     geschlossen: geschlossen,
-    aktiv: reihenfolge.indexOf(aktiv),
-    tabs: reihenfolge.map((id) => {
-      const t = tabs.get(id);
-      return { url: t.url, titel: t.titel, bereich: t.bereich };
-    })
+    fenster: [...fensterListe.values()].filter((f) => f.win && !f.win.isDestroyed()).map((f) => ({
+      bounds: f.win.getNormalBounds(),
+      max: f.win.isMaximized(),
+      aktiv: f.reihenfolge.indexOf(f.aktiv),
+      tabs: f.reihenfolge.filter((id) => tabs.has(id)).map((id) => {
+        const t = tabs.get(id);
+        return { url: t.url, titel: t.titel, bereich: t.bereich };
+      })
+    }))
   };
+  if (!daten.fenster.length) return;
   try {
     fs.writeFileSync(sitzungsDatei(), JSON.stringify(daten));
   } catch (e) { /* beim nächsten Mal wieder versuchen */ }
 }
 
 function appsVorbereiten() {
+  // beim ersten Start: die ersten acht Favoriten
   if (!Array.isArray(einst.apps)) einst.apps = einst.favoriten.slice(0, 8).map((f) => ({ name: f.name, url: f.url }));
 }
 
-function stelleWiederHer() {
+function ladeSitzung() {
   ladeVerlauf();
   let daten = null;
   try { daten = JSON.parse(fs.readFileSync(sitzungsDatei(), 'utf8')); } catch (e) { daten = null; }
@@ -729,7 +786,6 @@ function stelleWiederHer() {
     if (/^#[0-9a-f]{6}$/i.test(String(daten.einst.eigeneFarbe || ''))) einst.eigeneFarbe = daten.einst.eigeneFarbe;
     if (DESIGN_FARBE[daten.einst.design]) einst.design = daten.einst.design;
     if (['immer', 'system', 'aus'].includes(daten.einst.animationen)) einst.animationen = daten.einst.animationen;
-    if (fenster) fenster.setBackgroundColor(designHintergrund());
     if (Array.isArray(daten.einst.lesezeichen)) {
       einst.lesezeichen = daten.einst.lesezeichen
         .filter((l) => l && typeof l.url === 'string' && /^https?:/i.test(l.url))
@@ -747,21 +803,43 @@ function stelleWiederHer() {
     }
   }
   if (daten && Array.isArray(daten.geschlossen)) geschlossen = daten.geschlossen.filter((g) => g && typeof g.url === 'string').slice(0, 12);
-  if (!daten || !einst.wiederherstellen || !Array.isArray(daten.tabs) || !daten.tabs.length) {
-    neuerTab(START, { bereich: 'privat' });
-    return;
-  }
-  const ids = [];
-  daten.tabs.forEach((t) => {
-    if (!t || typeof t.url !== 'string') return;
-    const b = BEREICHE.some((x) => x.id === t.bereich) ? t.bereich : 'privat';
-    const ok = seiteVon(t.url) || erlaubteAdresse(t.url);
-    const tab = neuerTab(ok ? t.url : START, { bereich: b, aktivieren: false, schlafend: true, titel: String(t.titel || '') });
-    ids.push(tab.id);
+  return daten;
+}
+
+// Liegt ein gespeicherter Fensterrahmen noch auf einem angeschlossenen Bildschirm?
+function rahmenSichtbar(b) {
+  if (!b || ![b.x, b.y, b.width, b.height].every(Number.isFinite)) return false;
+  return screen.getAllDisplays().some((d) => {
+    const a = d.workArea;
+    return b.x + 100 < a.x + a.width && b.x + b.width - 100 > a.x && b.y >= a.y - 20 && b.y + 40 < a.y + a.height;
   });
-  const ziel = ids[daten.aktiv] || ids[0];
-  if (ziel) waehle(ziel);
-  else neuerTab(START, { bereich: 'privat' });
+}
+
+function stelleWiederHer(daten) {
+  let gespeichert = [];
+  if (daten && einst.wiederherstellen) {
+    if (Array.isArray(daten.fenster)) gespeichert = daten.fenster;
+    else if (Array.isArray(daten.tabs)) gespeichert = [{ tabs: daten.tabs, aktiv: daten.aktiv }];
+  }
+  let irgendwas = false;
+  gespeichert.forEach((g) => {
+    if (!g || !Array.isArray(g.tabs) || !g.tabs.length) return;
+    erstelleFenster({ bounds: rahmenSichtbar(g.bounds) ? g.bounds : null, max: !!g.max });
+    const ids = [];
+    g.tabs.forEach((t) => {
+      if (!t || typeof t.url !== 'string') return;
+      const b = BEREICHE.some((x) => x.id === t.bereich) ? t.bereich : 'privat';
+      const ok = seiteVon(t.url) || erlaubteAdresse(t.url);
+      ids.push(neuerTab(ok ? t.url : START, { bereich: b, aktivieren: false, schlafend: true, titel: String(t.titel || '') }).id);
+    });
+    if (!ids.length) neuerTab(START, { bereich: 'privat' });
+    else waehle(ids[g.aktiv] || ids[0]);
+    irgendwas = true;
+  });
+  if (!irgendwas) {
+    erstelleFenster();
+    neuerTab(START, { bereich: 'privat' });
+  }
 }
 
 // Eigene Seite öffnen: vorhandenen Tab nehmen, sonst neuen aufmachen.
@@ -859,6 +937,7 @@ function kuerzel(e) {
   if (e.shift && taste === 'a') { zeigeUebersicht(!uebersicht); return true; }
   if (e.shift && taste === 't') { oeffneGeschlossen(0); return true; }
   if (taste === 't') { neuerTab(START); fokusAdresse(); return true; }
+  if (taste === 'n') { neuesFenster(); return true; }
   if (taste === 'h') { oeffneSeite('verlauf'); return true; }
   if (taste === 'j') { oeffneSeite('downloads'); return true; }
   if (taste === ',') { oeffneSeite('einstellungen'); return true; }
@@ -942,19 +1021,19 @@ function befehl(typ, d) {
     case 'link': if (d && /^https?:/i.test(String(d.url))) neuerTab(String(d.url)); break;
     case 'suche': if (d && SUCHMASCHINEN[d.id]) { einst.suche = d.id; meldeZustand(); merke(); } break;
     case 'design':
-      if (d && DESIGN_FARBE[d.wert]) { einst.design = d.wert; fenster.setBackgroundColor(designHintergrund()); meldeZustand(); merke(); }
+      if (d && DESIGN_FARBE[d.wert]) { einst.design = d.wert; alleFenster((f) => f.win.setBackgroundColor(designHintergrund())); meldeZustand(); merke(); }
       break;
     case 'eigeneFarbe':
-      if (d && /^#[0-9a-f]{6}$/i.test(String(d.farbe))) { einst.eigeneFarbe = d.farbe; einst.design = 'eigen'; fenster.setBackgroundColor(designHintergrund()); meldeZustand(); merke(); }
+      if (d && /^#[0-9a-f]{6}$/i.test(String(d.farbe))) { einst.eigeneFarbe = d.farbe; einst.design = 'eigen'; alleFenster((f) => f.win.setBackgroundColor(designHintergrund())); meldeZustand(); merke(); }
       break;
     case 'animationen':
       if (d && ['immer', 'system', 'aus'].includes(d.wert)) { einst.animationen = d.wert; meldeZustand(); merke(); }
       break;
     case 'layout':
-      if (d && layoutGueltig(d.schluessel, d.wert)) { einst.layout[d.schluessel] = d.wert; ordneAn(); meldeZustand(); merke(); }
+      if (d && layoutGueltig(d.schluessel, d.wert)) { einst.layout[d.schluessel] = d.wert; alleFenster(() => ordneAn()); meldeZustand(); merke(); }
       break;
     case 'layoutZurueck':
-      einst.layout = { ...LAYOUT_STANDARD }; ordneAn(); meldeZustand(); merke();
+      einst.layout = { ...LAYOUT_STANDARD }; alleFenster(() => ordneAn()); meldeZustand(); merke();
       break;
     case 'appHinzu': {
       const f = d && favorit(d.name, d.url);
@@ -994,7 +1073,8 @@ function befehl(typ, d) {
       ueberlagertWunsch = an;
       if (an && !ueberlagert) {
         // Erst ein Bild der Seite holen, damit die Oberfläche es verschwommen dahinter zeigen kann
-        vorschau(tab).then(() => { ueberlagert = ueberlagertWunsch; ordneAn(); meldeZustand(); });
+        const f = aktuellesF;
+        vorschau(tab).then(() => { if (!fensterListe.has(f.id)) return; nimm(f); ueberlagert = ueberlagertWunsch; ordneAn(); meldeZustand(); });
       } else if (!an && ueberlagert) {
         ueberlagert = false;
         ordneAn();
@@ -1019,8 +1099,12 @@ function befehl(typ, d) {
       merke();
       break;
     }
+    case 'neuesFenster': neuesFenster(); break;
+    case 'tabLoesen': if (d && tabs.has(d.id)) loeseTab(d.id); break;
     case 'tabSchieben': {
       if (!d || !tabs.has(d.id) || d.id === d.vor) break;
+      // Tab kommt aus einem anderen Fenster: herüberholen
+      if (tabs.get(d.id).fenster !== aktuellesF.id) { verschiebeTab(d.id, aktuellesF, d.vor); break; }
       reihenfolge = reihenfolge.filter((x) => x !== d.id);
       const stelle = tabs.has(d.vor) ? reihenfolge.indexOf(d.vor) : reihenfolge.length;
       reihenfolge.splice(stelle, 0, d.id);
@@ -1103,15 +1187,19 @@ function befehl(typ, d) {
 
 /* ---------- Fenster ---------- */
 
-function erstelleFenster() {
-  fenster = new BrowserWindow({
-    width: 1440,
-    height: 900,
+function erstelleFenster(opt) {
+  const o = opt || {};
+  const b = o.bounds || {};
+  const win = new BrowserWindow({
+    width: b.width || 1440,
+    height: b.height || 900,
+    x: Number.isFinite(b.x) ? b.x : undefined,
+    y: Number.isFinite(b.y) ? b.y : undefined,
     minWidth: 940,
     minHeight: 620,
     frame: false,
     show: false,
-    backgroundColor: DESIGN_FARBE.daemmerung,
+    backgroundColor: designHintergrund(),
     title: 'Glimm',
     icon: path.join(__dirname, 'build', 'icon.png'),
     webPreferences: {
@@ -1121,42 +1209,136 @@ function erstelleFenster() {
       sandbox: true
     }
   });
-  Menu.setApplicationMenu(null);
-  fenster.loadFile(path.join(__dirname, 'ui', 'index.html'));
+  const f = { id: naechstesFenster++, win: win, reihenfolge: [], aktiv: null, uebersicht: false, ueberlagert: false, ueberlagertWunsch: false, vollbildTab: null };
+  fensterListe.set(f.id, f);
+  nimm(f);
+  win.loadFile(path.join(__dirname, 'ui', 'index.html'));
 
   // Die Oberfläche selbst soll nirgendwohin navigieren und keine Fenster öffnen.
-  fenster.webContents.on('will-navigate', (e) => e.preventDefault());
-  fenster.webContents.setWindowOpenHandler(({ url }) => {
+  win.webContents.on('will-navigate', (e) => e.preventDefault());
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    nimm(f);
     if (/^https?:/i.test(url)) neuerTab(url);
     return { action: 'deny' };
   });
-  fenster.webContents.on('before-input-event', (ereignis, eingabe) => {
+  win.webContents.on('before-input-event', (ereignis, eingabe) => {
+    nimm(f);
     if (kuerzel(eingabe)) ereignis.preventDefault();
   });
 
-  fenster.once('ready-to-show', () => fenster.show());
+  win.once('ready-to-show', () => { if (o.max) win.maximize(); win.show(); });
   ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'].forEach((name) => {
-    fenster.on(name, () => { ordneAn(); meldeZustand(); });
+    win.on(name, () => { nimm(f); ordneAn(); meldeZustand(); });
   });
-  fenster.on('close', () => {
+  win.on('move', () => merke());
+  win.on('close', () => {
+    // Letztes Fenster: jetzt alles speichern, danach nicht mehr
+    if (fensterListe.size > 1) return;
     clearTimeout(speicherTimer);
     speichere();
+    beendet = true;
     clearTimeout(verlaufTimer);
     try { fs.writeFileSync(verlaufDatei(), JSON.stringify(verlaufListe)); } catch (e) { /* egal */ }
   });
-  fenster.on('closed', () => { fenster = null; });
+  win.on('closed', () => {
+    for (const tab of [...tabs.values()]) {
+      if (tab.fenster !== f.id) continue;
+      tabs.delete(tab.id);
+      try { tab.view.webContents.close(); } catch (e) { /* schon weg */ }
+    }
+    fensterListe.delete(f.id);
+    if (aktuellesF === f) { aktuellesF = null; fenster = null; reihenfolge = []; aktiv = null; uebersicht = false; ueberlagert = false; vollbildTab = null; }
+    if (fensterListe.size) merke();
+  });
+  return f;
+}
 
-  stelleWiederHer();
+function neuesFenster(adresse, bounds) {
+  const f = erstelleFenster({ bounds: bounds });
+  neuerTab(adresse || START, { bereich: bereich });
+  if (!adresse) setTimeout(() => { if (fensterListe.has(f.id)) { nimm(f); fokusAdresse(); } }, 600);
+  return f;
+}
+
+// Tab in ein anderes Fenster umziehen. vor: Tab-ID, vor der er landen soll (sonst ans Ende)
+function verschiebeTab(id, ziel, vor) {
+  const tab = tabs.get(id);
+  const quelle = fensterVon(tab);
+  if (!tab || !quelle || !ziel || quelle === ziel) return;
+  nimm(quelle);
+  try { fenster.contentView.removeChildView(tab.view); } catch (e) { /* egal */ }
+  tab.view.setVisible(false);
+  const stelle = reihenfolge.indexOf(id);
+  reihenfolge = reihenfolge.filter((x) => x !== id);
+  if (vollbildTab === id) vollbildTab = null;
+  if (aktiv === id) {
+    aktiv = null;
+    if (reihenfolge.length) waehle(reihenfolge[Math.min(stelle, reihenfolge.length - 1)]);
+  }
+  const leer = reihenfolge.length === 0;
+  nimm(ziel);
+  fenster.contentView.addChildView(tab.view);
+  tab.fenster = ziel.id;
+  const s = vor && reihenfolge.includes(vor) ? reihenfolge.indexOf(vor) : reihenfolge.length;
+  reihenfolge.splice(s, 0, id);
+  waehle(id);
+  ziel.win.focus();
+  if (leer && quelle.win && !quelle.win.isDestroyed()) quelle.win.close();
+  meldeZustand();
+  merke();
+}
+
+// Tab wurde aus der Leiste gezogen und irgendwo losgelassen
+function loeseTab(id) {
+  const tab = tabs.get(id);
+  const quelle = fensterVon(tab);
+  if (!tab || !quelle) return;
+  const punkt = screen.getCursorScreenPoint();
+  const drin = (b) => punkt.x >= b.x && punkt.x < b.x + b.width && punkt.y >= b.y && punkt.y < b.y + b.height;
+  // Über einem anderen Glimm-Fenster losgelassen: dorthin
+  for (const f of fensterListe.values()) {
+    if (f !== quelle && f.win && !f.win.isDestroyed() && f.win.isVisible() && drin(f.win.getBounds())) { verschiebeTab(id, f, null); return; }
+  }
+  // Im eigenen Fenster losgelassen: nichts tun
+  if (drin(quelle.win.getBounds())) return;
+  // Einziger Tab: einfach das Fenster dorthin schieben
+  if (quelle.reihenfolge.length <= 1) {
+    const g = quelle.win.getBounds();
+    quelle.win.setBounds({ x: punkt.x - 160, y: punkt.y - 20, width: g.width, height: g.height });
+    return;
+  }
+  const g = quelle.win.isMaximized() ? quelle.win.getNormalBounds() : quelle.win.getBounds();
+  const neu = erstelleFenster({ bounds: { x: punkt.x - 160, y: punkt.y - 20, width: g.width, height: g.height } });
+  verschiebeTab(id, neu, null);
+}
+
+function starteGlimm() {
+  Menu.setApplicationMenu(null);
+  const daten = ladeSitzung();
   appsVorbereiten();
+  stelleWiederHer(daten);
   update.starte(meldeZustand, einst.autoUpdate);
 
   // Nur für die Entwicklung, siehe test/rauchtest.js
-  if (process.env.GLIMM_TEST) require('./test/rauchtest.js')({ fenster: () => fenster, befehl: befehl, zustand: zustand, lade: (u) => tabs.get(aktiv).view.webContents.downloadURL(u) });
+  if (process.env.GLIMM_TEST) {
+    require('./test/rauchtest.js')({
+      fenster: () => (ersteF() ? ersteF().win : null),
+      befehl: (t, d) => { nimm(ersteF()); befehl(t, d); },
+      befehlIn: (f, t, d) => { nimm(f); befehl(t, d); },
+      fensterListe: () => [...fensterListe.values()],
+      zustand: () => { sichere(); return zustand(); },
+      verschiebeTab: verschiebeTab,
+      lade: (u) => tabs.get(aktiv).view.webContents.downloadURL(u)
+    });
+  }
 }
 
+
 ipcMain.on('befehl', (ereignis, typ, daten) => {
-  // Nur die eigene Oberfläche darf Befehle schicken, keine Webseite.
-  if (!fenster || ereignis.sender !== fenster.webContents) return;
+  // Nur die eigene Oberfläche eines Glimm-Fensters darf Befehle schicken, keine Webseite.
+  const f = fensterZu(ereignis.sender);
+  if (!f) return;
+  nimm(f);
   try { befehl(typ, daten); } catch (e) { console.error('Befehl fehlgeschlagen:', typ, e); }
 });
 
@@ -1165,10 +1347,11 @@ if (!einzige) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (!fenster) return;
-    if (fenster.isMinimized()) fenster.restore();
-    fenster.focus();
+    const win = BrowserWindow.getFocusedWindow() || (ersteF() && ersteF().win);
+    if (!win) return;
+    if (win.isMinimized()) win.restore();
+    win.focus();
   });
-  app.whenReady().then(erstelleFenster);
+  app.whenReady().then(starteGlimm);
   app.on('window-all-closed', () => app.quit());
 }

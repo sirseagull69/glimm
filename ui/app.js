@@ -617,7 +617,11 @@ function baueTab(id) {
     e.dataTransfer.effectAllowed = 'move';
     tab.classList.add('zieht');
   });
-  tab.addEventListener('dragend', () => tab.classList.remove('zieht'));
+  tab.addEventListener('dragend', (e) => {
+    tab.classList.remove('zieht');
+    // Nirgends angenommen: vielleicht außerhalb des Fensters losgelassen -> eigenes Fenster
+    if (e.dataTransfer.dropEffect === 'none') sende('tabLoesen', { id: id });
+  });
   tab.addEventListener('dragover', (e) => {
     if (!e.dataTransfer.types.includes('text/glimm-tab')) return;
     e.preventDefault();
