@@ -6,6 +6,8 @@ const path = require('path');
 const fs = require('fs');
 const BLOCKLISTE = require('./blockliste.js');
 const update = require('./aktualisierung.js');
+const erstelleKonnektor = require('./konnektor.js');
+const crypto = require('crypto');
 
 // Maße der Oberfläche in Pixeln. Müssen zu ui/app.css passen.
 const OBEN = 98;   // Tableiste (46) + Adresszeile (52)
@@ -59,7 +61,7 @@ const STANDARD_FAVORITEN = [
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true };
+const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false };
 const DESIGN_FARBE = { hell: '#F4F0ED', sand: '#F1E8DA', nebel: '#EEF1F6', daemmerung: '#363034', dunkel: '#1E1A1D', schwarz: '#0E0E10', ozean: '#172234', wald: '#17241D', pflaume: '#24192C' };
 const FARBMUSTER = /^#[0-9a-f]{6}(,#[0-9a-f]{6})?$/i;
 Object.assign(DESIGN_FARBE, { rose: '#FBEFF2', graphit: '#242528', mokka: '#261D18', mitternacht: '#191936', eigen: '#2B3A4A' });
@@ -861,7 +863,9 @@ function zustand() {
     laden: (() => { const t = tabs.get(aktiv); return !!(t && t.laedt && !t.intern); })(),
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: einst.apps || [], eigeneFarbe: einst.eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: einst.apps || [], eigeneFarbe: einst.eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor },
+    konnektor: konnektorStand(),
+    claudeAktiv: !!(einst.konnektor && aktuellesF && !aktuellesF.privat && Date.now() - (aktuellesF.claudeZeit || 0) < CLAUDE_ANZEIGE),
     pw: { moeglich: pwMoeglich(), liste: pwLaden().map((x) => ({ host: hostVon(x.origin), user: x.user })) },
     update: update.stand(),
     suchmaschinen: Object.keys(SUCHMASCHINEN).map((k) => ({ id: k, name: SUCHMASCHINEN[k].name })),
@@ -939,6 +943,7 @@ function ladeSitzung() {
     if (typeof daten.einst.autoUpdate === 'boolean') einst.autoUpdate = daten.einst.autoUpdate;
     if (typeof daten.einst.eingerichtet === 'boolean') einst.eingerichtet = daten.einst.eingerichtet;
     if (typeof daten.einst.passwoerter === 'boolean') einst.passwoerter = daten.einst.passwoerter;
+    if (typeof daten.einst.konnektor === 'boolean') einst.konnektor = daten.einst.konnektor;
     if (/^#[0-9a-f]{6}$/i.test(String(daten.einst.eigeneFarbe || ''))) einst.eigeneFarbe = daten.einst.eigeneFarbe;
     if (DESIGN_FARBE[daten.einst.design]) einst.design = daten.einst.design;
     if (['immer', 'system', 'aus'].includes(daten.einst.animationen)) einst.animationen = daten.einst.animationen;
@@ -1286,6 +1291,14 @@ function befehl(typ, d) {
       if (d && Number.isInteger(d.index) && pwLaden()[d.index]) { pwListe.splice(d.index, 1); pwSichern(); meldeZustand(); }
       break;
     case 'passwoerter': einst.passwoerter = !einst.passwoerter; meldeZustand(); merke(); break;
+    case 'konnektor': konnektorSchalten(!einst.konnektor); meldeZustand(); merke(); break;
+    case 'konnektorNeu': konnektorDaten(true); konnektorSchreiben(); konnektor.setzeSchluessel(konnektorDaten().schluessel); konnektorMeldung = 'Neuer Schlüssel. Trag Glimm in Claude neu ein.'; meldeZustand(); break;
+    case 'konnektorKopieren':
+      if (d && d.was === 'code') { clipboard.writeText(claudeCodeBefehl()); konnektorMeldung = 'Befehl für Claude Code kopiert.'; }
+      else { clipboard.writeText(JSON.stringify({ mcpServers: { glimm: claudeDesktopEintrag() } }, null, 2)); konnektorMeldung = 'Eintrag für Claude Desktop kopiert.'; }
+      meldeZustand();
+      break;
+    case 'konnektorEintragen': konnektorMeldung = inClaudeDesktopEintragen(); meldeZustand(); break;
     case 'neuesFenster': neuesFenster(d && d.url && erlaubteAdresse(String(d.url)) ? String(d.url) : null); break;
     case 'favAendern': {
       const f = d && Number.isInteger(d.index) && einst.favoriten[d.index] && favorit(d.name, d.url || einst.favoriten[d.index].url);
@@ -1443,7 +1456,7 @@ function erstelleFenster(opt) {
       sandbox: true
     }
   });
-  const f = { id: naechstesFenster++, win: win, privat: !!o.privat, reihenfolge: [], aktiv: null, uebersicht: false, ueberlagert: false, ueberlagertWunsch: false, vollbildTab: null, menue: null, dlPop: false };
+  const f = { id: naechstesFenster++, fokusZeit: Date.now(), claudeZeit: 0, win: win, privat: !!o.privat, reihenfolge: [], aktiv: null, uebersicht: false, ueberlagert: false, ueberlagertWunsch: false, vollbildTab: null, menue: null, dlPop: false };
   if (f.privat) win.setTitle('Glimm – Privat');
   fensterListe.set(f.id, f);
   nimm(f);
@@ -1466,6 +1479,7 @@ function erstelleFenster(opt) {
     win.on(name, () => { nimm(f); ordneAn(); meldeZustand(); });
   });
   win.on('move', () => merke());
+  win.on('focus', () => { f.fokusZeit = Date.now(); });
   win.on('close', () => {
     // Letztes Fenster: jetzt alles speichern, danach nicht mehr
     if ([...fensterListe.values()].filter((x) => !x.privat).length > 1 || f.privat) return;
@@ -1633,12 +1647,156 @@ function loeseTab(id) {
   verschiebeTab(id, neu, null);
 }
 
+/* ---------- Glimm-Konnektor für Claude ----------
+   Lokaler MCP-Server (siehe konnektor.js), über den Claude Desktop oder Claude Code
+   Glimm bedienen kann. Aus, bis man ihn in den Einstellungen einschaltet. Private Fenster
+   sieht Claude nie. Port und Schlüssel liegen in konnektor.json im Glimm-Ordner, daneben
+   die Brücke für Claude Desktop (konnektor-bruecke.js). */
+const KONNEKTOR_PORT = 47917;
+const CLAUDE_ANZEIGE = 12000;   // so lange zeigt die Adresszeile „Claude“ nach einer Aktion
+let konnektorMeldung = '';
+let claudeTimer = null;
+
+function konnektorDatei() { return path.join(app.getPath('userData'), 'konnektor.json'); }
+function brueckenDatei() { return path.join(app.getPath('userData'), 'konnektor-bruecke.js'); }
+let konnektorCache = null;
+function konnektorDaten(neu) {
+  if (!konnektorCache) {
+    try { konnektorCache = JSON.parse(fs.readFileSync(konnektorDatei(), 'utf8')); } catch (e) { konnektorCache = {}; }
+  }
+  if (neu || !/^[a-f0-9]{64}$/.test(String(konnektorCache.schluessel || ''))) konnektorCache.schluessel = crypto.randomBytes(32).toString('hex');
+  return konnektorCache;
+}
+function konnektorSchreiben() {
+  const d = konnektorDaten();
+  try {
+    fs.writeFileSync(konnektorDatei(), JSON.stringify({ an: !!einst.konnektor, port: einst.konnektor ? KONNEKTOR_PORT : 0, schluessel: d.schluessel }), { mode: 0o600 });
+    fs.writeFileSync(brueckenDatei(), fs.readFileSync(path.join(__dirname, 'konnektor-bruecke.js')));
+  } catch (e) { konnektorMeldung = 'Konnte den Glimm-Ordner nicht beschreiben.'; }
+}
+
+// Das Programm, das Claude Desktop für die Brücke startet: die installierte Glimm.exe
+function glimmProgramm() {
+  if (!process.env.PORTABLE_EXECUTABLE_FILE) return process.execPath;
+  const installiert = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Glimm', 'Glimm.exe');
+  return fs.existsSync(installiert) ? installiert : '';
+}
+function claudeDesktopEintrag() {
+  return { command: glimmProgramm() || process.execPath, args: [brueckenDatei()], env: { ELECTRON_RUN_AS_NODE: '1' } };
+}
+function claudeCodeBefehl() {
+  return 'claude mcp add --transport http --scope user glimm http://127.0.0.1:' + KONNEKTOR_PORT + '/mcp --header "Authorization: Bearer ' + konnektorDaten().schluessel + '"';
+}
+// Orte, an denen Claude Desktop seine Einstellungen sucht (normal und Store-Version)
+function claudeDesktopDateien() {
+  const orte = [path.join(app.getPath('appData'), 'Claude')];
+  const pakete = path.join(process.env.LOCALAPPDATA || '', 'Packages');
+  try {
+    fs.readdirSync(pakete).filter((n) => /^Claude_/i.test(n)).forEach((n) => orte.push(path.join(pakete, n, 'LocalCache', 'Roaming', 'Claude')));
+  } catch (e) { /* keine Store-Version */ }
+  return orte.filter((o) => fs.existsSync(o)).map((o) => path.join(o, 'claude_desktop_config.json'));
+}
+function inClaudeDesktopEintragen() {
+  const dateien = claudeDesktopDateien();
+  if (!dateien.length) return 'Claude Desktop ist hier nicht installiert. Kopier den Eintrag und füg ihn von Hand ein.';
+  if (!glimmProgramm()) return 'Bitte zuerst Glimm installieren (Glimm-Setup.exe), die portable Version taugt dafür nicht.';
+  let ok = 0;
+  for (const datei of dateien) {
+    let cfg = {};
+    if (fs.existsSync(datei)) {
+      const roh = fs.readFileSync(datei, 'utf8');
+      try { cfg = roh.trim() ? JSON.parse(roh) : {}; } catch (e) { return 'Die Einstellungsdatei von Claude Desktop ist kaputt, Glimm fasst sie lieber nicht an. Kopier den Eintrag und füg ihn von Hand ein.'; }
+      try { fs.writeFileSync(datei + '.vor-glimm', roh); } catch (e) { /* Sicherung ist nett, aber kein Muss */ }
+    }
+    if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) cfg = {};
+    if (!cfg.mcpServers || typeof cfg.mcpServers !== 'object') cfg.mcpServers = {};
+    cfg.mcpServers.glimm = claudeDesktopEintrag();
+    try { fs.writeFileSync(datei, JSON.stringify(cfg, null, 2)); ok += 1; } catch (e) { /* nächste Datei */ }
+  }
+  return ok ? 'In Claude Desktop eingetragen. Claude Desktop jetzt einmal ganz beenden und neu starten.' : 'Konnte die Einstellungen von Claude Desktop nicht schreiben.';
+}
+
+function konnektorSchalten(an) {
+  einst.konnektor = !!an;
+  konnektorMeldung = '';
+  konnektorSchreiben();
+  if (an) konnektor.starte(KONNEKTOR_PORT, konnektorDaten().schluessel);
+  else konnektor.stoppe();
+}
+function konnektorStand() {
+  const s = konnektor.stand();
+  return {
+    an: !!einst.konnektor, laeuft: s.laeuft, fehler: s.fehler, zuletzt: s.zuletzt, meldung: konnektorMeldung,
+    adresse: 'http://127.0.0.1:' + KONNEKTOR_PORT + '/mcp', portabel: !glimmProgramm(),
+    desktopDa: (() => { try { return claudeDesktopDateien().length > 0; } catch (e) { return false; } })()
+  };
+}
+
+// Normale Fenster, zuletzt benutztes zuerst (private Fenster gibt es für Claude nicht)
+function claudeFenster() {
+  sichere();
+  return [...fensterListe.values()].filter((f) => f.win && !f.win.isDestroyed() && !f.privat).sort((a, b) => b.fokusZeit - a.fokusZeit);
+}
+function claudeTab(t) {
+  if (!t || t.privat || !tabs.has(t.id)) return null;
+  const f = fensterVon(t);
+  if (!f || f.privat) return null;
+  return { id: t.id, wc: t.view.webContents, intern: t.intern, schlafend: t.schlafend, url: t.url, titel: t.titel };
+}
+const konnektor = erstelleKonnektor({
+  tabs() {
+    const reihe = [...fensterListe.values()].filter((f) => f.win && !f.win.isDestroyed() && !f.privat);
+    sichere();
+    const liste = [];
+    reihe.forEach((f, i) => f.reihenfolge.forEach((id) => {
+      const t = tabs.get(id);
+      if (t && !t.privat) liste.push({ id: t.id, titel: t.titel, url: t.url, aktiv: f.aktiv === id, fensterNr: i + 1 });
+    }));
+    return liste;
+  },
+  tab(id) {
+    if (id) return claudeTab(tabs.get(Number(id)));
+    const f = claudeFenster()[0];
+    return f ? claudeTab(tabs.get(f.aktiv)) : null;
+  },
+  adresse(text) {
+    const u = zuAdresse(String(text || '').slice(0, 4000));
+    return /^https?:\/\//i.test(u) ? u : null;
+  },
+  oeffne(url, aktivieren) {
+    const f = claudeFenster()[0];
+    if (!f) return neuesFenster(url) && aktiv;
+    nimm(f);
+    return neuerTab(url, { aktivieren: aktivieren }).id;
+  },
+  gehe(id, url) {
+    const t = tabs.get(id);
+    if (!t || !imFensterVon(t)) return;
+    lade(t, url);
+    if (t.id === aktiv) { uebersicht = false; ordneAn(); }
+    meldeZustand();
+  },
+  waehle(id) { const t = tabs.get(id); if (t && imFensterVon(t)) waehle(id); },
+  schliesse(id) { const t = tabs.get(id); if (t && imFensterVon(t)) schliesse(id); },
+  wecke(id) { const t = tabs.get(id); if (t && t.schlafend && imFensterVon(t)) { lade(t, t.url); ordneAn(); meldeZustand(); } },
+  markiere(id) {
+    const f = fensterVon(tabs.get(id));
+    if (!f) return;
+    f.claudeZeit = Date.now();
+    meldeZustand();
+    clearTimeout(claudeTimer);
+    claudeTimer = setTimeout(meldeZustand, CLAUDE_ANZEIGE + 100);
+  },
+  gemeldet() { meldeZustand(); }
+});
+
 function starteGlimm() {
   Menu.setApplicationMenu(null);
   const daten = ladeSitzung();
   appsVorbereiten();
   stelleWiederHer(daten);
   update.starte(meldeZustand, einst.autoUpdate);
+  if (einst.konnektor) konnektorSchalten(true);
 
   // Nur für die Entwicklung, siehe test/rauchtest.js
   if (process.env.GLIMM_TEST) {
@@ -1679,4 +1837,5 @@ if (!einzige) {
   });
   app.whenReady().then(starteGlimm);
   app.on('window-all-closed', () => app.quit());
+  app.on('will-quit', () => konnektor.stoppe());
 }

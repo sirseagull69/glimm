@@ -994,6 +994,14 @@ body.privat .ladebalken i { background: linear-gradient(90deg, #B4C3D4, #8EA3BC)
 /* Privates Fenster: gleicher Aufbau, Akzent und Flamme in kühlem Grau-Blau */
 .privatpille { cursor: default; gap: 6px; color: var(--text); background: color-mix(in srgb, #8EA3BC 22%, var(--flaeche2)); }
 .privatpille .ic { width: 15px; height: 15px; color: #8EA3BC; }
+/* Claude bedient Glimm gerade (Konnektor): wie die Privat-Pille, nur in Akzentfarbe */
+.claudepille { cursor: default; gap: 6px; color: var(--text); background: color-mix(in srgb, var(--a) 20%, var(--flaeche2)); animation: auftauchen .4s ease-out; }
+.claudepille .ic { width: 15px; height: 15px; color: var(--at); animation: dreh 6s linear infinite; }
+.kstatus { display: flex; align-items: center; gap: 8px; color: var(--leise); }
+.kstatus i { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--linie); }
+.kstatus.an i { background: #4CC38A; box-shadow: 0 0 0 3px color-mix(in srgb, #4CC38A 25%, transparent); }
+.kstatus.fehl { color: #E5484D; }
+.kstatus.fehl i { background: #E5484D; }
 body.privat .flamme { --fl-oben: #B4C3D4; --fl-unten: #7F95AD; --fl-kern: #C9D6E3; }
 body.privat .marke i { background: linear-gradient(180deg, #B4C3D4, #7F95AD); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 body.privat .orbit .o-bogen, body.privat .orbit .o-flamme { stroke: #8EA3BC; }

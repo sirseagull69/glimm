@@ -28,6 +28,20 @@ Die Datei ist nicht signiert. Windows zeigt deshalb beim ersten Start eine Smart
 - Sitzung wird gespeichert, Tabs sind nach dem Neustart wieder da (laden erst beim Anklicken)
 - Eigene Fehlerseite, Rechtsklick-Menü, Vollbild für Videos
 
+## Claude-Konnektor
+
+Glimm hat einen eingebauten Konnektor (MCP-Server), über den Claude den Browser bedienen kann:
+Tabs auflisten, öffnen, wechseln und schließen, Seiten aufrufen, lesen, scrollen, klicken, tippen und Bildschirmfotos.
+
+- Einschalten unter **Einstellungen › Claude**. Standardmäßig aus.
+- **Claude Desktop:** „Eintragen“ schreibt Glimm in `claude_desktop_config.json`, danach Claude Desktop neu starten.
+  Claude Desktop startet dafür `Glimm.exe` als Brücke (`konnektor-bruecke.js`, läuft mit `ELECTRON_RUN_AS_NODE=1`), braucht also kein Node.js.
+  Klappt nur mit der installierten Version, nicht mit der portablen.
+- **Claude Code:** „Befehl kopieren“ und einmal im Terminal ausführen (`claude mcp add --transport http glimm http://127.0.0.1:47917/mcp …`).
+- Sicherheit: nur über `127.0.0.1` erreichbar, jede Anfrage braucht einen geheimen Schlüssel (in den Einstellungen neu erzeugbar),
+  Anfragen aus Webseiten werden abgelehnt. Private Fenster, Passwörter, Verlauf und Cookies sieht Claude nie, Passwortfelder füllt der
+  Konnektor nicht aus, und es gibt kein freies JavaScript. Solange Claude etwas tut, zeigt die Adresszeile eine „Claude“-Pille.
+
 ## Tastenkürzel
 
 | Kürzel | Aktion |

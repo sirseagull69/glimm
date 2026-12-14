@@ -52,6 +52,7 @@ const SYMBOLE = {
   haken: 'M5 12.5l4.5 4.5L19 7.5',
   stern: 'M12 4l2.5 5 5.5.8-4 3.9.9 5.5L12 16.6 7.1 19.2l.9-5.5-4-3.9 5.5-.8z',
   regler: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  funke: 'M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4',
   griff: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   hoch: 'M6 15l6-6 6 6',
   ab: 'M6 9l6 6 6-6'
@@ -332,7 +333,8 @@ function baue() {
   teile.update = el('button', { klasse: 'pille an update', hidden: true, title: 'Neue Glimm-Version ist geladen. Klicken zum Neustarten, deine Tabs bleiben.', klick: () => sende('updateStarten') });
   teile.ladebalken = el('div', { klasse: 'ladebalken', 'aria-hidden': 'true' }, el('i'));
   teile.privatHinweis = el('span', { klasse: 'pille privatpille', title: 'Privates Fenster: kein Verlauf, keine Cookies nach dem Schließen' }, symbol('maske'), 'Privat');
-  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.privatHinweis, teile.update, teile.alle, teile.fensterZeile, teile.ladebalken);
+  teile.claude = el('span', { klasse: 'pille claudepille', hidden: true, title: 'Claude bedient Glimm gerade über den Konnektor (Einstellungen › Claude)' }, symbol('funke'), 'Claude');
+  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.claude, teile.privatHinweis, teile.update, teile.alle, teile.fensterZeile, teile.ladebalken);
 
   // App-Leiste
   const apps = document.getElementById('apps');
@@ -658,6 +660,7 @@ function zeichne() {
   // Privates Fenster: kühles Grau-Blau statt Koralle, Hinweis neben der Adresszeile
   document.body.classList.toggle('privat', !!z.privat);
   teile.privatHinweis.hidden = !z.privat;
+  teile.claude.hidden = !z.claudeAktiv;
   // Ladebalken: läuft beim Laden durch, springt am Ende auf voll und blendet aus
   const lb = teile.ladebalken;
   if (z.laden && !lb.classList.contains('laeuft')) { lb.classList.remove('fertig'); void lb.offsetWidth; lb.classList.add('laeuft'); }
@@ -1215,6 +1218,7 @@ function zeichneEinstellungen() {
     karte('Passwörter',
       zeile('Passwörter speichern', z.pw && z.pw.moeglich ? 'Glimm fragt nach dem Anmelden, ob es das Passwort speichern soll, und füllt es beim nächsten Mal ein. Verschlüsselt mit deinem Windows-Konto.' : 'Auf diesem Gerät ist keine Verschlüsselung verfügbar, deshalb speichert Glimm keine Passwörter.', el('button', { klasse: 'tg' + (z.einst.passwoerter !== false ? ' an' : ''), 'aria-label': 'Passwörter speichern', 'aria-pressed': z.einst.passwoerter !== false ? 'true' : 'false', klick: () => sende('passwoerter') })),
       ...((z.pw && z.pw.liste) || []).map((p, i) => zeile(p.host, p.user || 'ohne Benutzername', el('button', { klasse: 'knopf2', klick: () => sende('pwWeg', { index: i }) }, symbol('muell'), 'Löschen')))),
+    karteClaude(schalter),
     karte('Aufbau', zeile('Glimm zusammenbauen', 'Tabs oben oder seitlich, Leiste links oder rechts, eigene Apps, Knöpfe ein- und ausblenden.', el('button', { klasse: 'knopf2', klick: () => sende('seite', { name: 'anpassen' }) }, 'Anpassen', symbol('pfeil')))),
     karte('Suche', zeile('Suchmaschine', 'Wird benutzt, wenn du in die Adresszeile etwas anderes als eine Adresse tippst.', suche)),
     karte('Start', zeile('Letzte Tabs wieder öffnen', 'Beim Start sind deine Tabs wieder da. Sie laden erst, wenn du sie anklickst.', schalter(z.einst.wiederherstellen, 'wiederherstellen', 'Letzte Tabs wieder öffnen'))),
@@ -1230,6 +1234,34 @@ function zeichneEinstellungen() {
       zeile('Glimm ' + z.info.version, 'Chromium ' + z.info.chrome + ' · Electron ' + z.info.electron, updateKnopf()),
       zeile('Automatisch aktualisieren', 'Sucht beim Start und alle zwei Stunden nach einer neuen Version und lädt sie im Hintergrund.', schalter(z.einst.autoUpdate !== false, 'autoUpdate', 'Automatisch aktualisieren')))
   );
+}
+
+function vorWann(zeit) {
+  const s = Math.round((Date.now() - zeit) / 1000);
+  if (s < 60) return 'gerade eben';
+  if (s < 3600) return 'vor ' + Math.round(s / 60) + ' Min.';
+  if (s < 86400) return 'vor ' + Math.round(s / 3600) + ' Std.';
+  return 'am ' + new Date(zeit).toLocaleDateString('de-DE');
+}
+
+// Karte „Claude“ in den Einstellungen: Glimm-Konnektor
+function karteClaude(schalter) {
+  const k = z.konnektor || {};
+  const zeilen = [zeile('Claude darf Glimm bedienen', 'Claude Desktop oder Claude Code können dann Tabs sehen und öffnen, Seiten lesen, klicken und tippen. Nur auf diesem PC erreichbar und mit geheimem Schlüssel. Private Fenster, Passwörter und Verlauf sieht Claude nie.', schalter(!!k.an, 'konnektor', 'Claude darf Glimm bedienen'))];
+  if (k.an) {
+    const status = k.fehler ? k.fehler : (k.laeuft ? 'Bereit unter ' + k.adresse + (k.zuletzt ? ' · zuletzt benutzt ' + vorWann(k.zuletzt) : ' · noch nicht benutzt') : 'Startet …');
+    zeilen.push(
+      el('div', { klasse: 'ezeile' }, el('div', { klasse: 'etext' }, el('span', { klasse: 'kstatus' + (k.fehler ? ' fehl' : (k.laeuft ? ' an' : '')) }, el('i'), status), k.meldung ? el('span', { klasse: 'upd-t', text: k.meldung }) : null)),
+      zeile('Claude Desktop', k.portabel ? 'Dafür muss Glimm installiert sein (Glimm-Setup.exe). Die portable Version taugt nicht.' : (k.desktopDa ? 'Glimm trägt sich selbst ein. Danach Claude Desktop einmal ganz beenden und neu starten.' : 'Claude Desktop nicht gefunden. Eintrag kopieren und in claude_desktop_config.json einfügen.'),
+        el('div', { klasse: 'upd' },
+          k.desktopDa && !k.portabel ? el('button', { klasse: 'knopf2 voll', klick: () => sende('konnektorEintragen') }, symbol('haken'), 'Eintragen') : null,
+          el('button', { klasse: 'knopf2', klick: () => sende('konnektorKopieren', { was: 'desktop' }) }, symbol('kopie'), 'Eintrag kopieren'))),
+      zeile('Claude Code', 'Befehl kopieren und einmal im Terminal ausführen. Er enthält deinen Schlüssel, also nicht weitergeben.',
+        el('button', { klasse: 'knopf2', klick: () => sende('konnektorKopieren', { was: 'code' }) }, symbol('code'), 'Befehl kopieren')),
+      zeile('Neuer Schlüssel', 'Sperrt alle bisherigen Verbindungen aus. Danach Glimm in Claude neu eintragen.',
+        el('button', { klasse: 'knopf2', klick: () => sende('konnektorNeu') }, symbol('neu'), 'Neu erzeugen')));
+  }
+  return karte('Claude', ...zeilen);
 }
 
 function tagName(zeit) {
