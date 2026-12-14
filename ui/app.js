@@ -30,6 +30,8 @@ const SYMBOLE = {
   muell: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
   pfeil: 'M5 12h14M13 6l6 6-6 6',
   stern: 'M12 4l2.5 5 5.5.8-4 3.9.9 5.5L12 16.6 7.1 19.2l.9-5.5-4-3.9 5.5-.8z',
+  regler: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  griff: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   hoch: 'M6 15l6-6 6 6',
   ab: 'M6 9l6 6 6-6'
 };
@@ -60,9 +62,15 @@ function favoriten() {
     index: i, name: f.name, url: f.url, b: (f.name || host(f.url) || '?').charAt(0).toUpperCase(), farbe: farbeFuer(host(f.url))
   }));
 }
-function appFuer(h) {
-  return h ? favoriten().find((a) => host(a.url) === h) : null;
+function leistenApps() {
+  return (z && z.einst && z.einst.apps ? z.einst.apps : []).map((f, i) => ({
+    index: i, name: f.name, url: f.url, b: (f.name || host(f.url) || '?').charAt(0).toUpperCase(), farbe: farbeFuer(host(f.url))
+  }));
 }
+function appFuer(h) {
+  return h ? (leistenApps().find((a) => host(a.url) === h) || favoriten().find((a) => host(a.url) === h)) : null;
+}
+function layout() { return (z && z.einst && z.einst.layout) || {}; }
 
 let z = null;                       // letzter Zustand aus main.js
 const vorschauen = new Map();       // Tab-ID -> Vorschaubild
@@ -248,21 +256,34 @@ function baue() {
     }
   });
   teile.alle = el('button', { klasse: 'pille', title: 'Alle Tabs (Strg+Umschalt+A)', klick: () => sende('uebersicht') });
+  teile.max2 = el('button', { klasse: 'fk', 'aria-label': 'Maximieren', klick: () => sende('fenster', { was: 'max' }) }, symbol('max'));
+  teile.fensterZeile = el('div', { klasse: 'fzeile' },
+    el('div', { klasse: 'zieh2' }),
+    el('button', { klasse: 'fk', 'aria-label': 'Minimieren', klick: () => sende('fenster', { was: 'min' }) }, symbol('min')),
+    teile.max2,
+    el('button', { klasse: 'fk rot', 'aria-label': 'Schließen', klick: () => sende('fenster', { was: 'zu' }) }, symbol('x')));
   teile.update = el('button', { klasse: 'pille an update', hidden: true, title: 'Neue Glimm-Version ist geladen. Klicken zum Neustarten, deine Tabs bleiben.', klick: () => sende('updateStarten') });
-  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.update, teile.alle);
+  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.update, teile.alle, teile.fensterZeile);
 
   // App-Leiste
   const apps = document.getElementById('apps');
-  apps.append(el('button', { klasse: 'heim', 'aria-label': 'Startseite', title: 'Startseite', klick: () => sende('gehe', { text: 'glimm://start' }) }, logo(30)));
+  teile.kopf = el('div', { klasse: 'akopf' },
+    el('button', { klasse: 'heim', 'aria-label': 'Startseite', title: 'Startseite', klick: () => sende('gehe', { text: 'glimm://start' }) }, logo(30), el('span', { klasse: 'heimwort', text: 'glimm' })),
+    el('button', { klasse: 'neutab', title: 'Neuer Tab (Strg+T)', klick: () => { sende('neuerTab'); fokusAdresse(); } }, symbol('plus'), el('span', { text: 'Neuer Tab' })));
+  apps.append(teile.kopf);
   teile.appLeiste = el('div', { klasse: 'appleiste' });
   teile.apps = [];
   apps.append(teile.appLeiste);
-  apps.append(el('span', { stil: { flex: '1' } }));
+  teile.luecke = el('span', { klasse: 'luecke' });
+  apps.append(teile.luecke);
+  teile.unten = el('div', { klasse: 'unten' });
+  apps.append(teile.unten);
   teile.seitenKnoepfe = {};
-  [['lesezeichen', 'stern', 'Lesezeichen (Strg+Umschalt+O)'], ['verlauf', 'uhr', 'Verlauf (Strg+H)'], ['downloads', 'runter', 'Downloads (Strg+J)'], ['einstellungen', 'zahnrad', 'Einstellungen (Strg+,)']].forEach((x) => {
-    const k = el('button', { klasse: 'app sk', 'aria-label': x[2], title: x[2], klick: () => sende('seite', { name: x[0] }) }, symbol(x[1]));
+  [['lesezeichen', 'stern', 'Lesezeichen', 'Strg+Umschalt+O'], ['verlauf', 'uhr', 'Verlauf', 'Strg+H'], ['downloads', 'runter', 'Downloads', 'Strg+J'], ['anpassen', 'regler', 'Anpassen', ''], ['einstellungen', 'zahnrad', 'Einstellungen', 'Strg+,']].forEach((x) => {
+    const titel = x[2] + (x[3] ? ' (' + x[3] + ')' : '');
+    const k = el('button', { klasse: 'app sk', 'aria-label': titel, title: titel, klick: () => sende('seite', { name: x[0] }) }, symbol(x[1]), el('span', { klasse: 'aname', text: x[2] }));
     teile.seitenKnoepfe[x[0]] = k;
-    apps.append(k);
+    teile.unten.append(k);
   });
   teile.dlZahl = el('span', { klasse: 'zahl', hidden: true });
   teile.seitenKnoepfe.downloads.append(teile.dlZahl);
@@ -350,6 +371,8 @@ function baue() {
   document.getElementById('downloads').append(teile.dInhalt);
   teile.eInhalt = el('div', { klasse: 'blatt' });
   document.getElementById('einstellungen').append(teile.eInhalt);
+  teile.aInhalt = el('div', { klasse: 'blatt' });
+  document.getElementById('anpassen').append(teile.aInhalt);
 }
 
 /* ---------- Bestätigen für Löschknöpfe: erster Klick fragt, zweiter löscht ---------- */
@@ -376,20 +399,60 @@ function loeschKnopfText(was, normal) {
 
 let favForm = false;   // Formular zum Hinzufügen offen?
 
+// App-Leiste: eigene Liste, per Ziehen sortierbar
+function zeichneAppLeiste() {
+  const liste = leistenApps();
+  const sig = JSON.stringify(liste.map((f) => [f.name, f.url]));
+  if (sig === teile.appSig) return;
+  teile.appSig = sig;
+  teile.appLeiste.replaceChildren();
+  teile.apps = liste.map((a) => {
+    const bild = el('span', { klasse: 'abild', text: a.b, stil: { color: a.farbe } });
+    const k = el('button', { klasse: 'app', 'aria-label': a.name, title: a.name, klick: () => sende('app', { url: a.url }) }, bild, el('span', { klasse: 'aname', text: a.name }));
+    ladeAppSymbol(a, bild, 22);
+    k.draggable = true;
+    k.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/glimm-app', String(a.index)); e.dataTransfer.effectAllowed = 'move'; k.classList.add('zieht'); });
+    k.addEventListener('dragend', () => k.classList.remove('zieht'));
+    k.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('text/glimm-app')) { e.preventDefault(); k.classList.add('ziel'); } });
+    k.addEventListener('dragleave', () => k.classList.remove('ziel'));
+    k.addEventListener('drop', (e) => {
+      e.preventDefault(); k.classList.remove('ziel');
+      const von = Number(e.dataTransfer.getData('text/glimm-app'));
+      if (Number.isInteger(von) && von !== a.index) sende('appVerschieben', { von: von, nach: von < a.index ? a.index + 1 : a.index });
+    });
+    teile.appLeiste.append(k);
+    return { knopf: k, app: a };
+  });
+  if (!liste.length) teile.appLeiste.append(el('button', { klasse: 'app leer', title: 'Apps hinzufügen', 'aria-label': 'Apps hinzufügen', klick: () => sende('seite', { name: 'anpassen' }) }, symbol('plus'), el('span', { klasse: 'aname', text: 'Apps hinzufügen' })));
+}
+
+// Baukasten anwenden: Klassen am body, Tabs wandern bei „seitlich“ in die Leiste
+function wendeLayoutAn() {
+  const l = layout();
+  const seitlich = l.tabs === 'seitlich';
+  document.body.classList.toggle('t-seitlich', seitlich);
+  document.body.classList.toggle('l-rechts', l.seite === 'rechts');
+  document.body.classList.toggle('l-breit', l.breite === 'breit' && !seitlich);
+  document.body.classList.toggle('bg-an', l.hintergrund !== false);
+  const ziel = seitlich ? document.getElementById('apps') : document.getElementById('leiste');
+  if (teile.tabs.parentNode !== ziel) {
+    if (seitlich) ziel.insertBefore(teile.tabs, teile.luecke);
+    else ziel.insertBefore(teile.tabs, ziel.firstChild);
+  }
+  teile.fensterZeile.hidden = !seitlich;
+  teile.vor.hidden = l.vor === false;
+  teile.neu.hidden = l.neuLaden === false;
+  teile.alle.hidden = l.alleTabs === false;
+  ['lesezeichen', 'verlauf', 'downloads'].forEach((n) => { teile.seitenKnoepfe[n].hidden = l.seitenKnoepfe === false; });
+}
+
 function zeichneFavoriten() {
   const liste = favoriten();
   const sig = JSON.stringify(liste.map((f) => [f.name, f.url])) + favForm;
   if (sig === teile.favSig) return;
   teile.favSig = sig;
 
-  // App-Leiste: die ersten acht Favoriten
-  teile.appLeiste.replaceChildren();
-  teile.apps = liste.slice(0, 8).map((a) => {
-    const k = el('button', { klasse: 'app', 'aria-label': a.name, title: a.name, text: a.b, stil: { color: a.farbe }, klick: () => sende('app', { url: a.url }) });
-    ladeAppSymbol(a, k, 22);
-    teile.appLeiste.append(k);
-    return { knopf: k, app: a };
-  });
+
 
   // Startseite: Kacheln mit Entfernen und Verschieben, dazu Hinzufügen
   teile.favs.replaceChildren();
@@ -486,7 +549,9 @@ function zeichne() {
   zeichneZeile();
   zeichneHinweis();
   zeichneFind();
+  wendeLayoutAn();
   zeichneFavoriten();
+  zeichneAppLeiste();
   zeichneApps();
   zeichneInhalt();
 }
@@ -571,7 +636,8 @@ function zeichneZeile() {
   teile.chip.replaceChildren(symbol('schild'), z.blockerAn ? (n > 0 ? n + ' blockiert' : 'Blocker an') : 'Blocker aus');
 
   const istLz = !!(tab && !tab.intern && (z.einst.lesezeichen || []).some((l) => l.url === tab.url));
-  teile.stern.hidden = !tab || !!tab.intern || z.uebersicht || !/^https?:/i.test(tab.url);
+  teile.stern.hidden = layout().stern === false || !tab || !!tab.intern || z.uebersicht || !/^https?:/i.test(tab.url);
+  teile.chip.hidden = layout().blocker === false;
   teile.stern.classList.toggle('voll', istLz);
   teile.stern.setAttribute('aria-pressed', istLz ? 'true' : 'false');
   teile.stern.title = istLz ? 'Lesezeichen entfernen (Strg+D)' : 'Lesezeichen setzen (Strg+D)';
@@ -715,7 +781,7 @@ function zeichneInhalt() {
   ueb.hidden = !zeigeUeb;
   fehler.hidden = !zeigeFehler;
   start.hidden = seite !== 'start';
-  ['einstellungen', 'verlauf', 'downloads', 'lesezeichen'].forEach((n) => {
+  ['einstellungen', 'verlauf', 'downloads', 'lesezeichen', 'anpassen'].forEach((n) => {
     const abschnitt = document.getElementById(n);
     const war = !abschnitt.hidden;
     abschnitt.hidden = seite !== n;
@@ -855,6 +921,7 @@ function zeichneSeiten() {
   if (seite === 'verlauf') zeichneVerlauf();
   if (seite === 'downloads') zeichneDownloads();
   if (seite === 'lesezeichen') zeichneLesezeichen();
+  if (seite === 'anpassen') zeichneAnpassen();
 }
 
 function zeile(titel, text, steuerung) {
@@ -909,6 +976,7 @@ function zeichneEinstellungen() {
       zeile('Design', 'Wie hell Glimm sein soll.', designs),
       zeile('Akzentfarbe', 'Färbt Knöpfe, Markierungen und die Flamme. Zweifarbige Akzente laufen als Verlauf.', farben),
       zeile('Animationen', '„Wie Windows“ schaltet sie ab, wenn Windows-Animationen aus sind, wie oft auf Firmenrechnern.', animationen)),
+    karte('Aufbau', zeile('Glimm zusammenbauen', 'Tabs oben oder seitlich, Leiste links oder rechts, eigene Apps, Knöpfe ein- und ausblenden.', el('button', { klasse: 'knopf2', klick: () => sende('seite', { name: 'anpassen' }) }, 'Anpassen', symbol('pfeil')))),
     karte('Suche', zeile('Suchmaschine', 'Wird benutzt, wenn du in die Adresszeile etwas anderes als eine Adresse tippst.', suche)),
     karte('Start', zeile('Letzte Tabs wieder öffnen', 'Beim Start sind deine Tabs wieder da. Sie laden erst, wenn du sie anklickst.', schalter(z.einst.wiederherstellen, 'wiederherstellen', 'Letzte Tabs wieder öffnen'))),
     karte('Schutz',
@@ -1094,3 +1162,89 @@ window.glimm.bei('vorschlaege', (d) => {
 });
 
 sende('bereit');
+
+
+/* ---------- Anpassen: der Baukasten ---------- */
+
+let appForm = { name: '', url: '' };
+
+function zeichneAnpassen() {
+  const l = layout();
+  const apps = leistenApps();
+  const sig = JSON.stringify([l, apps.map((x) => [x.name, x.url]), (z.einst.favoriten || []).map((f) => f.url)]);
+  if (sig === teile.aSig) return;
+  teile.aSig = sig;
+
+  const wahl = (schluessel, optionen) => el('div', { klasse: 'filter' }, ...optionen.map((o) =>
+    el('button', { klasse: 'fch' + (l[schluessel] === o[0] ? ' an' : ''), text: o[1], klick: () => sende('layout', { schluessel: schluessel, wert: o[0] }) })));
+  const schalter = (schluessel, name) => el('button', { klasse: 'tg' + (l[schluessel] !== false ? ' an' : ''), 'aria-label': name, 'aria-pressed': l[schluessel] !== false ? 'true' : 'false', klick: () => sende('layout', { schluessel: schluessel, wert: l[schluessel] === false }) });
+
+  // Kleine Skizze des aktuellen Aufbaus
+  const seitlich = l.tabs === 'seitlich';
+  const skizze = el('div', { klasse: 'skizze' + (seitlich ? ' s-seitlich' : '') + (l.seite === 'rechts' ? ' s-rechts' : '') + (l.breite === 'breit' && !seitlich ? ' s-breit' : '') },
+    seitlich ? null : el('div', { klasse: 'sk-tabs' }, el('i'), el('i'), el('i')),
+    el('div', { klasse: 'sk-zeile' }),
+    el('div', { klasse: 'sk-rumpf' },
+      el('div', { klasse: 'sk-leiste' }, ...(seitlich ? [el('b'), el('i'), el('i'), el('i'), el('i')] : [el('b'), el('b'), el('b')])),
+      el('div', { klasse: 'sk-inhalt' })));
+
+  // Apps-Liste: sortieren per Ziehen, entfernen, hinzufügen
+  const liste = el('div', { klasse: 'aliste' });
+  apps.forEach((x) => {
+    const bild = el('span', { klasse: 'abild', text: x.b, stil: { color: x.farbe } });
+    ladeAppSymbol(x, bild, 20);
+    const reihe = el('div', { klasse: 'areihe', draggable: 'true' },
+      el('span', { klasse: 'agriff' }, symbol('griff')), bild,
+      el('div', { klasse: 'atext' }, el('b', { text: x.name }), el('span', { klasse: 'leise', text: host(x.url) })),
+      el('button', { klasse: 'ib klein', 'aria-label': x.name + ' entfernen', title: 'Aus der Leiste entfernen', klick: () => sende('appWeg', { index: x.index }) }, symbol('x')));
+    reihe.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/glimm-app', String(x.index)); reihe.classList.add('zieht'); });
+    reihe.addEventListener('dragend', () => reihe.classList.remove('zieht'));
+    reihe.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('text/glimm-app')) { e.preventDefault(); reihe.classList.add('ziel'); } });
+    reihe.addEventListener('dragleave', () => reihe.classList.remove('ziel'));
+    reihe.addEventListener('drop', (e) => {
+      e.preventDefault(); reihe.classList.remove('ziel');
+      const von = Number(e.dataTransfer.getData('text/glimm-app'));
+      if (Number.isInteger(von) && von !== x.index) sende('appVerschieben', { von: von, nach: von < x.index ? x.index + 1 : x.index });
+    });
+    liste.append(reihe);
+  });
+  if (!apps.length) liste.append(el('div', { klasse: 'leise', text: 'Noch keine Apps in der Leiste.' }));
+
+  const name = el('input', { type: 'text', placeholder: 'Name, z. B. Outlook', spellcheck: 'false', value: appForm.name });
+  const adresse = el('input', { type: 'text', placeholder: 'Adresse, z. B. outlook.office.com', spellcheck: 'false', value: appForm.url });
+  name.addEventListener('input', () => { appForm.name = name.value; });
+  adresse.addEventListener('input', () => { appForm.url = adresse.value; });
+  const form = el('form', { klasse: 'aform' }, name, adresse, el('button', { type: 'submit', klasse: 'knopf2 voll', text: 'Hinzufügen' }));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!adresse.value.trim()) { adresse.focus(); return; }
+    sende('appHinzu', { name: name.value, url: adresse.value });
+    appForm = { name: '', url: '' };
+  });
+  const drin = new Set(apps.map((x) => x.url));
+  const vorschlaege = (z.einst.favoriten || []).filter((f) => !drin.has(f.url));
+  const schnell = vorschlaege.length ? el('div', { klasse: 'filter' }, el('span', { klasse: 'leise', text: 'Aus deinen Favoriten:' }),
+    ...vorschlaege.map((f) => el('button', { klasse: 'fch', klick: () => sende('appHinzu', { name: f.name, url: f.url }) }, symbol('plus'), f.name))) : null;
+
+  teile.aInhalt.replaceChildren(
+    el('div', { klasse: 'seitenkopf' }, el('div', {}, el('h1', { text: 'Anpassen' }), el('div', { klasse: 'leise unter', text: 'Bau dir Glimm so zusammen, wie du arbeitest. Alles wirkt sofort.' })),
+      el('button', { klasse: 'knopf2', klick: () => sende('layoutZurueck') }, 'Aufbau zurücksetzen')),
+    el('div', { klasse: 'abau' },
+      karte('Aufbau',
+        zeile('Tabs', 'Oben wie in Chrome oder seitlich als Liste wie in Shift und Arc.', wahl('tabs', [['oben', 'Oben'], ['seitlich', 'Seitlich']])),
+        zeile('Leiste', 'Auf welcher Seite die Leiste mit deinen Apps sitzt.', wahl('seite', [['links', 'Links'], ['rechts', 'Rechts']])),
+        seitlich ? null : zeile('Leistenbreite', 'Nur Symbole oder mit Namen daneben.', wahl('breite', [['kompakt', 'Nur Symbole'], ['breit', 'Mit Namen']]))),
+      el('div', { klasse: 'skrahmen' }, skizze, el('span', { klasse: 'leise', text: 'So sieht dein Glimm gerade aus' }))),
+    karte('Apps in der Leiste',
+      el('div', { klasse: 'leise', text: 'Ein Klick auf eine App springt zu ihrem offenen Tab oder öffnet sie. Ziehen zum Sortieren, das geht auch direkt in der Leiste.' }),
+      liste, form, schnell),
+    karte('Knöpfe',
+      zeile('Vorwärts', 'Pfeil nach rechts in der Adresszeile (Alt+→ geht immer).', schalter('vor', 'Vorwärts')),
+      zeile('Neu laden', 'Kreispfeil in der Adresszeile (F5 geht immer).', schalter('neuLaden', 'Neu laden')),
+      zeile('Lesezeichen-Stern', 'Stern in der Adresszeile (Strg+D geht immer).', schalter('stern', 'Lesezeichen-Stern')),
+      zeile('Blocker-Anzeige', 'Zeigt, wie viel Werbung auf der Seite blockiert wurde.', schalter('blocker', 'Blocker-Anzeige')),
+      zeile('„Alle Tabs“', 'Knopf für die Tab-Übersicht (Strg+Umschalt+A geht immer).', schalter('alleTabs', 'Alle Tabs')),
+      zeile('Lesezeichen, Verlauf, Downloads', 'Die Knöpfe unten in der Leiste. Anpassen und Einstellungen bleiben immer.', schalter('seitenKnoepfe', 'Seitenknöpfe'))),
+    karte('Hintergrund',
+      zeile('Bewegter Hintergrund', 'Sanft wandernde Farbflächen in deiner Akzentfarbe auf der Startseite und den Glimm-Seiten. Webseiten bleiben unberührt.', schalter('hintergrund', 'Bewegter Hintergrund'))));
+}

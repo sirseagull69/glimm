@@ -580,3 +580,117 @@ h1, h2, h3, .marke, .pille, .knopf, .knopf2, .lbl, .dk span { font-family: 'Outf
 .tab { overflow: hidden; }
 .tab.an { box-shadow: inset 0 2px 0 var(--at); }
 .fav img { width: 16px; height: 16px; image-rendering: -webkit-optimize-contrast; }
+
+
+/* =================== Baukasten =================== */
+
+/* Leiste: Kopf, Apps, Lücke, Knöpfe unten */
+.akopf { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.heimwort, .neutab, .aname { display: none; }
+.appleiste { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.luecke { flex: 1; }
+.unten { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.app .abild { display: flex; align-items: center; justify-content: center; }
+.app.zieht { opacity: .35; }
+.app.ziel { box-shadow: 0 -3px 0 var(--at); }
+.app.leer { color: var(--leise); border: 2px dashed var(--linie); background: none; }
+#apps { transition: width .3s cubic-bezier(.3, .9, .3, 1); }
+
+/* Leiste rechts */
+body.l-rechts #rumpf { flex-direction: row-reverse; }
+body.l-rechts #inhalt { margin: 0 0 10px 10px; }
+body.l-rechts #apps { padding: 14px 12px 14px 0; }
+
+/* Leiste mit Namen */
+body.l-breit #apps { width: 196px; align-items: stretch; padding: 14px 10px 14px 12px; }
+body.l-breit.l-rechts #apps { padding: 14px 12px 14px 10px; }
+body.l-breit .akopf { align-items: stretch; }
+body.l-breit .heim { gap: 10px; align-items: center; }
+body.l-breit .heimwort { display: block; font-family: 'Outfit', 'Segoe UI', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: -.02em; }
+body.l-breit .appleiste, body.l-breit .unten { align-items: stretch; }
+body.l-breit .app { width: auto; justify-content: flex-start; gap: 10px; padding: 0 10px; border-radius: 12px; }
+body.l-breit .app:hover { transform: translateX(2px); }
+body.l-breit .aname { display: block; font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.l-breit .app.sk .aname { color: inherit; }
+
+/* Tabs seitlich: keine Tableiste, Tabs als Liste in der Leiste */
+body.t-seitlich #leiste { display: none; }
+.fzeile { display: flex; align-items: center; gap: 2px; margin-left: 4px; }
+.zieh2 { width: 28px; align-self: stretch; }
+body.t-seitlich #zeile { -webkit-app-region: drag; }
+body.t-seitlich #zeile > *:not(.fzeile), body.t-seitlich .fzeile button { -webkit-app-region: no-drag; }
+body.t-seitlich #apps { width: 252px; align-items: stretch; padding: 12px 10px 12px 12px; gap: 10px; }
+body.t-seitlich.l-rechts #apps { padding: 12px 12px 12px 10px; }
+body.t-seitlich .akopf { align-items: stretch; gap: 10px; }
+body.t-seitlich .heim { gap: 10px; align-items: center; }
+body.t-seitlich .heimwort { display: block; font-family: 'Outfit', 'Segoe UI', sans-serif; font-weight: 700; font-size: 20px; letter-spacing: -.02em; }
+body.t-seitlich .neutab { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px; border-radius: 12px; color: var(--leise); font-weight: 600; transition: background .2s, color .2s; }
+body.t-seitlich .neutab:hover { background: var(--flaeche2); color: var(--text); }
+body.t-seitlich .neutab .ic { width: 16px; height: 16px; }
+body.t-seitlich .appleiste { flex-direction: row; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--linie2); }
+body.t-seitlich .tabs { flex-direction: column; align-items: stretch; gap: 3px; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+body.t-seitlich .tabs::-webkit-scrollbar { width: 6px; }
+body.t-seitlich .tabs::-webkit-scrollbar-thumb { background: var(--linie); border-radius: 3px; }
+body.t-seitlich .tab { flex: none; max-width: none; min-width: 0; height: 36px; border-radius: 10px; padding: 0 6px 0 10px; }
+body.t-seitlich .tab.an { background: var(--flaeche2); box-shadow: inset 3px 0 0 var(--at); }
+body.t-seitlich .tab.neu { animation: tabreinv .3s cubic-bezier(.2, .9, .3, 1.15) both; }
+body.t-seitlich .tab.geht { animation: tabrausv .2s ease-in both; }
+@keyframes tabreinv { from { height: 0; opacity: 0; transform: translateX(-10px); } to { height: 36px; opacity: 1; transform: none; } }
+@keyframes tabrausv { from { height: 36px; opacity: 1; } to { height: 0; opacity: 0; transform: translateX(-10px); } }
+body.t-seitlich .luecke { display: none; }
+body.t-seitlich .unten { flex-direction: row; justify-content: space-between; padding-top: 10px; border-top: 1px solid var(--linie2); }
+body.t-seitlich .unten .app { width: 38px; height: 38px; }
+
+/* =================== Bewegter Hintergrund =================== */
+#inhalt::before { content: ""; position: absolute; inset: -30%; pointer-events: none; opacity: 0; transition: opacity .6s; z-index: 0;
+  background:
+    radial-gradient(38% 34% at 22% 28%, color-mix(in srgb, var(--a) 26%, transparent), transparent 70%),
+    radial-gradient(34% 40% at 78% 70%, color-mix(in srgb, var(--a2) 22%, transparent), transparent 70%),
+    radial-gradient(26% 26% at 62% 18%, color-mix(in srgb, var(--a) 14%, transparent), transparent 70%),
+    radial-gradient(30% 30% at 30% 82%, color-mix(in srgb, var(--a2) 12%, transparent), transparent 70%);
+  animation: driften 42s ease-in-out infinite alternate; }
+body.bg-an #inhalt::before { opacity: 1; }
+body.d-hell.bg-an #inhalt::before, body.d-sand.bg-an #inhalt::before, body.d-nebel.bg-an #inhalt::before { opacity: .75; }
+@keyframes driften {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  33% { transform: translate(4%, -3%) rotate(6deg) scale(1.05); }
+  66% { transform: translate(-3%, 4%) rotate(-4deg) scale(.97); }
+  100% { transform: translate(2%, 2%) rotate(3deg) scale(1.03); }
+}
+.seite, #schleier { z-index: 1; }
+
+/* =================== Anpassen-Seite =================== */
+.abau { display: grid; grid-template-columns: 1fr 230px; gap: 16px; align-items: stretch; }
+.skrahmen { border: 1px solid var(--linie); border-radius: 16px; background: var(--flaeche); padding: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; font-size: 12px; }
+.skizze { width: 190px; height: 130px; border-radius: 10px; background: var(--flaeche2); border: 1px solid var(--linie); display: flex; flex-direction: column; padding: 6px; gap: 5px; box-sizing: border-box; }
+.sk-tabs { display: flex; gap: 4px; height: 8px; }
+.sk-tabs i { width: 26px; border-radius: 3px; background: var(--flaeche3); }
+.sk-tabs i:first-child { background: var(--verlauf); }
+.sk-zeile { height: 10px; border-radius: 5px; background: var(--flaeche3); }
+.sk-rumpf { flex: 1; display: flex; gap: 5px; min-height: 0; }
+.s-rechts .sk-rumpf { flex-direction: row-reverse; }
+.sk-leiste { width: 14px; display: flex; flex-direction: column; gap: 4px; align-items: center; padding-top: 2px; transition: width .3s; }
+.sk-leiste b { width: 10px; height: 10px; border-radius: 3px; background: var(--flaeche3); }
+.sk-leiste i { height: 7px; border-radius: 3px; background: var(--flaeche3); align-self: stretch; }
+.sk-leiste i:nth-child(2) { background: var(--verlauf); }
+.s-breit .sk-leiste { width: 44px; align-items: stretch; }
+.s-breit .sk-leiste b { width: auto; }
+.s-seitlich .sk-leiste { width: 56px; align-items: stretch; }
+.s-seitlich .sk-leiste b { width: 18px; }
+.sk-inhalt { flex: 1; border-radius: 6px; background: var(--grund); border: 1px solid var(--linie2); transition: all .3s; }
+.aliste { display: flex; flex-direction: column; gap: 6px; }
+.areihe { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 12px; background: var(--flaeche2); border: 1px solid transparent; transition: border-color .2s, opacity .2s; cursor: grab; }
+.areihe:hover { border-color: var(--linie); }
+.areihe.zieht { opacity: .35; }
+.areihe.ziel { border-color: var(--at); }
+.agriff { color: var(--leise); display: flex; }
+.agriff .ic { width: 16px; height: 16px; stroke-width: 3; }
+.areihe .abild { width: 30px; height: 30px; border-radius: 9px; background: var(--flaeche3); display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
+.areihe .abild img { border-radius: 5px; }
+.atext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.atext b { font-weight: 600; }
+.atext span { font-size: 12px; }
+.aform { display: grid; grid-template-columns: 1fr 1.4fr auto; gap: 8px; }
+.aform input { height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--linie); background: var(--grund); outline: 0; user-select: text; transition: border-color .2s; }
+.aform input:focus { border-color: var(--at); }
+.aform .knopf2 { height: 36px; }

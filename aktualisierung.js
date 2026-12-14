@@ -2,9 +2,10 @@
 //
 // Ablauf: Glimm fragt beim Start und danach alle zwei Stunden die Datei version.json
 // aus dem GitHub-Release "aktuell" ab. Ist dort eine neuere Version, lädt Glimm die
-// neue exe still neben die alte (Glimm-neu.exe) und prüft ihre SHA-256-Prüfsumme.
-// Erst wenn alles stimmt, erscheint oben "Neu starten". Beim Klick beendet sich Glimm,
-// ein kleines Hilfsskript setzt die neue exe an die Stelle der alten und startet sie.
+// neue exe still neben die alte (Glimm-update-<version>.exe) und prüft ihre SHA-256-
+// Prüfsumme. Erst wenn alles stimmt, erscheint oben "Neu starten". Beim Klick startet
+// direkt die neue exe und die alte beendet sich. Die neue kopiert sich dann selbst über
+// die alte Glimm.exe, sobald Windows die Datei freigibt. Kein Skript, keine Konsole.
 
 const { app, net } = require('electron');
 const path = require('path');
@@ -25,7 +26,11 @@ function exePfad() {
   // Nur gesetzt, wenn Glimm als portable exe läuft (nicht beim Entwickeln mit npm start)
   return process.env.PORTABLE_EXECUTABLE_FILE || '';
 }
-function neuPfad() { return path.join(path.dirname(exePfad()), 'Glimm-neu.exe'); }
+const ARG = '--glimm-ersetze=';
+// Läuft gerade eine frisch geladene Update-exe, steht hier, welche Glimm.exe sie ersetzen soll
+function ersetzeZiel() { const a = process.argv.find((x) => String(x).startsWith(ARG)); return a ? a.slice(ARG.length) : ''; }
+function hauptPfad() { return ersetzeZiel() || exePfad(); }
+function neuPfad(version) { return path.join(path.dirname(exePfad()), 'Glimm-update-' + String(version).replace(/[^0-9.]/g, '') + '.exe'); }
 function altPfad() { return exePfad() + '.alt'; }
 
 function istNeuer(a, b) {
@@ -41,9 +46,33 @@ function setze(teil) { Object.assign(stand, teil); melde(); }
 
 function raeumeAuf() {
   if (!exePfad()) return;
-  const weg = () => { try { fs.unlinkSync(altPfad()); } catch (e) { /* noch gesperrt oder nicht da */ } };
+  const ordner = path.dirname(exePfad());
+  const ich = path.basename(exePfad()).toLowerCase();
+  const weg = () => {
+    try { fs.unlinkSync(altPfad()); } catch (e) { /* nicht da */ }
+    let namen = [];
+    try { namen = fs.readdirSync(ordner); } catch (e) { return; }
+    namen.filter((n) => /^glimm-(update-[0-9.]+|neu)\.exe$/i.test(n) && n.toLowerCase() !== ich)
+      .forEach((n) => { try { fs.unlinkSync(path.join(ordner, n)); } catch (e) { /* läuft noch */ } });
+  };
   weg();
-  setTimeout(weg, 15000);
+  setTimeout(weg, 20000);
+}
+
+// Als Update gestartet: sich selbst über die alte Glimm.exe kopieren, sobald sie frei ist
+function ersetzeAlte() {
+  const ziel = ersetzeZiel();
+  if (!ziel || !exePfad() || path.resolve(ziel) === path.resolve(exePfad())) return;
+  let versuche = 0;
+  const versuch = () => {
+    try {
+      fs.copyFileSync(exePfad(), ziel);
+    } catch (e) {
+      if (++versuche < 90) setTimeout(versuch, 1000);
+      return;
+    }
+  };
+  setTimeout(versuch, 1500);
 }
 
 async function holeInfo() {
@@ -55,7 +84,8 @@ async function holeInfo() {
 }
 
 async function lade(info) {
-  const ziel = neuPfad();
+  const ziel = neuPfad(info.version);
+  stand.datei = ziel;
   const antwort = await net.fetch(QUELLE + 'Glimm.exe?t=' + Date.now(), { cache: 'no-store' });
   if (!antwort.ok || !antwort.body) throw new Error('Download fehlgeschlagen (' + antwort.status + ')');
   const gesamt = Number(antwort.headers.get('content-length')) || 0;
@@ -105,42 +135,23 @@ async function pruefe(vonHand) {
 }
 
 function neuStarten(vorher) {
-  if (stand.zustand !== 'bereit') return false;
-  // Die laufende exe ist unter Windows gesperrt, solange Glimm läuft. Deshalb übernimmt
-  // ein kleines Hilfsskript: Es wartet, bis Glimm beendet ist, ersetzt dann die exe
-  // und startet sie neu. Klappt das nach einer Minute nicht, startet es die alte Version.
-  const exe = exePfad();
-  const neu = neuPfad();
-  const skript = path.join(app.getPath('temp'), 'glimm-update-' + Date.now() + '.cmd');
-  const zeilen = [
-    '@echo off',
-    'chcp 65001 >nul',
-    'set versuche=0',
-    ':warte',
-    'ping -n 2 127.0.0.1 >nul',
-    'move /y "' + neu + '" "' + exe + '" >nul 2>&1',
-    'if not errorlevel 1 goto fertig',
-    'set /a versuche+=1',
-    'if %versuche% lss 60 goto warte',
-    ':fertig',
-    'start "" "' + exe + '"',
-    'del "%~f0"',
-  ];
+  if (stand.zustand !== 'bereit' || !stand.datei || !fs.existsSync(stand.datei)) return false;
+  if (vorher) vorher();
   try {
-    if (/[%"^&|<>]/.test(exe + neu)) throw new Error('Ungewöhnliche Zeichen im Ordnernamen');
-    fs.writeFileSync(skript, zeilen.join('\r\n') + '\r\n', 'utf8');
+    app.releaseSingleInstanceLock();
+    spawn(stand.datei, [ARG + hauptPfad()], { detached: true, stdio: 'ignore', cwd: path.dirname(stand.datei) }).unref();
   } catch (e) {
-    setze({ zustand: 'fehler', fehler: 'Konnte das Update nicht vorbereiten: ' + e.message });
+    app.requestSingleInstanceLock();
+    setze({ zustand: 'fehler', fehler: 'Konnte die neue Version nicht starten: ' + e.message });
     return false;
   }
-  if (vorher) vorher();
-  spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/c', skript], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   app.exit(0);
   return true;
 }
 
 function starte(aufMelden, an) {
   melde = aufMelden;
+  ersetzeAlte();
   raeumeAuf();
   stelle(an);
 }

@@ -28,7 +28,14 @@ function istGoogleAnmeldung(url) {
 }
 const START = 'glimm://start';
 // Eigene Seiten von Glimm, erreichbar unter glimm://name
-const SEITEN = { start: 'Neuer Tab', einstellungen: 'Einstellungen', verlauf: 'Verlauf', downloads: 'Downloads', lesezeichen: 'Lesezeichen' };
+const SEITEN = { start: 'Neuer Tab', einstellungen: 'Einstellungen', verlauf: 'Verlauf', downloads: 'Downloads', lesezeichen: 'Lesezeichen', anpassen: 'Anpassen' };
+// Baukasten: wie Glimm aufgebaut ist (über glimm://anpassen einstellbar)
+const LAYOUT_STANDARD = { tabs: 'oben', seite: 'links', breite: 'kompakt', hintergrund: true, vor: true, neuLaden: true, stern: true, blocker: true, alleTabs: true, seitenKnoepfe: true };
+const LAYOUT_WERTE = { tabs: ['oben', 'seitlich'], seite: ['links', 'rechts'], breite: ['kompakt', 'breit'] };
+function layoutGueltig(k, w) {
+  if (!(k in LAYOUT_STANDARD)) return false;
+  return LAYOUT_WERTE[k] ? LAYOUT_WERTE[k].includes(w) : typeof w === 'boolean';
+}
 const SUCHMASCHINEN = {
   google: { name: 'Google', url: 'https://www.google.com/search?q=' },
   duckduckgo: { name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=' },
@@ -42,7 +49,7 @@ const STANDARD_FAVORITEN = [
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true };
+const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null };
 const DESIGN_FARBE = { hell: '#F4F0ED', sand: '#F1E8DA', nebel: '#EEF1F6', daemmerung: '#363034', dunkel: '#1E1A1D', schwarz: '#0E0E10', ozean: '#172234', wald: '#17241D', pflaume: '#24192C' };
 const FARBMUSTER = /^#[0-9a-f]{6}(,#[0-9a-f]{6})?$/i;
 let verlaufListe = [];       // [{ url, titel, zeit }], neueste zuerst
@@ -583,6 +590,15 @@ function nachbar(schritt) {
 
 /* ---------- Anordnung: wo liegt die Webseite im Fenster ---------- */
 
+// Muss zu den Maßen in app.css passen (#apps-Breite, Höhe von #leiste und #zeile)
+function rahmen() {
+  const l = einst.layout;
+  const seitlich = l.tabs === 'seitlich';
+  const leiste = seitlich ? 252 : (l.breite === 'breit' ? 196 : LINKS);
+  const y = seitlich ? 52 : OBEN;
+  return { leiste: leiste, y: y, x: l.seite === 'rechts' ? RAND : leiste };
+}
+
 function ordneAn() {
   if (!fenster) return;
   const tab = tabs.get(aktiv);
@@ -596,11 +612,12 @@ function ordneAn() {
   } else {
     if (typeof tab.view.setBorderRadius === 'function') tab.view.setBorderRadius(ECKE);
     const extra = (tab.frage ? HINWEIS : 0) + (tab.suche ? HINWEIS : 0);
+    const r = rahmen();
     tab.view.setBounds({
-      x: LINKS,
-      y: OBEN + extra,
-      width: Math.max(100, breite - LINKS - RAND),
-      height: Math.max(100, hoehe - OBEN - extra - RAND)
+      x: r.x,
+      y: r.y + extra,
+      width: Math.max(100, breite - r.leiste - RAND),
+      height: Math.max(100, hoehe - r.y - extra - RAND)
     });
   }
   tab.view.setVisible(true);
@@ -640,7 +657,7 @@ function zustand() {
     maximiert: fenster ? fenster.isMaximized() : false,
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: einst.apps || [] },
     update: update.stand(),
     suchmaschinen: Object.keys(SUCHMASCHINEN).map((k) => ({ id: k, name: SUCHMASCHINEN[k].name })),
     downloads: downloads.slice(0, 60),
@@ -693,6 +710,10 @@ function speichere() {
   } catch (e) { /* beim nächsten Mal wieder versuchen */ }
 }
 
+function appsVorbereiten() {
+  if (!Array.isArray(einst.apps)) einst.apps = einst.favoriten.slice(0, 8).map((f) => ({ name: f.name, url: f.url }));
+}
+
 function stelleWiederHer() {
   ladeVerlauf();
   let daten = null;
@@ -714,6 +735,12 @@ function stelleWiederHer() {
     }
     if (Array.isArray(daten.einst.favoriten)) {
       einst.favoriten = daten.einst.favoriten.map((f) => f && favorit(f.name, f.url)).filter(Boolean).slice(0, 24);
+    }
+    if (daten.einst.layout && typeof daten.einst.layout === 'object') {
+      Object.keys(LAYOUT_STANDARD).forEach((k) => { if (layoutGueltig(k, daten.einst.layout[k])) einst.layout[k] = daten.einst.layout[k]; });
+    }
+    if (Array.isArray(daten.einst.apps)) {
+      einst.apps = daten.einst.apps.map((f) => f && favorit(f.name, f.url)).filter(Boolean).slice(0, 16);
     }
   }
   if (daten && Array.isArray(daten.geschlossen)) geschlossen = daten.geschlossen.filter((g) => g && typeof g.url === 'string').slice(0, 12);
@@ -917,6 +944,28 @@ function befehl(typ, d) {
     case 'animationen':
       if (d && ['immer', 'system', 'aus'].includes(d.wert)) { einst.animationen = d.wert; meldeZustand(); merke(); }
       break;
+    case 'layout':
+      if (d && layoutGueltig(d.schluessel, d.wert)) { einst.layout[d.schluessel] = d.wert; ordneAn(); meldeZustand(); merke(); }
+      break;
+    case 'layoutZurueck':
+      einst.layout = { ...LAYOUT_STANDARD }; ordneAn(); meldeZustand(); merke();
+      break;
+    case 'appHinzu': {
+      const f = d && favorit(d.name, d.url);
+      if (f && einst.apps.length < 16 && !einst.apps.some((a) => a.url === f.url)) { einst.apps.push(f); meldeZustand(); merke(); }
+      break;
+    }
+    case 'appWeg':
+      if (d && Number.isInteger(d.index) && einst.apps[d.index]) { einst.apps.splice(d.index, 1); meldeZustand(); merke(); }
+      break;
+    case 'appVerschieben': {
+      if (!d || !Number.isInteger(d.von) || !Number.isInteger(d.nach) || !einst.apps[d.von]) break;
+      const nach = Math.max(0, Math.min(d.nach, einst.apps.length));
+      const [f] = einst.apps.splice(d.von, 1);
+      einst.apps.splice(nach > d.von ? nach - 1 : nach, 0, f);
+      meldeZustand(); merke();
+      break;
+    }
     case 'sucheOeffnen': oeffneSuche(); break;
     case 'sucheZu': if (tab) schliesseSuche(tab); break;
     case 'finden': {
@@ -1092,6 +1141,7 @@ function erstelleFenster() {
   fenster.on('closed', () => { fenster = null; });
 
   stelleWiederHer();
+  appsVorbereiten();
   update.starte(meldeZustand, einst.autoUpdate);
 
   // Nur für die Entwicklung, siehe test/rauchtest.js
