@@ -1,7 +1,7 @@
 // Glimm – Hauptprozess
 // Verwaltet das Fenster, die Tabs (je ein WebContentsView), die Bereiche
 // (getrennte Logins), den einfachen Werbeblocker und die Sitzung.
-const { app, BrowserWindow, WebContentsView, ipcMain, session, dialog, Menu, clipboard, shell } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const BLOCKLISTE = require('./blockliste.js');
@@ -12,11 +12,11 @@ const LINKS = 60;  // App-Leiste
 const RAND = 10;   // Abstand rechts und unten
 const ECKE = 14;
 
+// Bereiche (getrennte Logins) sind im Code vorbereitet, aktuell gibt es nur einen.
 const BEREICHE = [
-  { id: 'privat', name: 'Privat', farbe: '#FF7557' },
-  { id: 'arbeit', name: 'Arbeit', farbe: '#8FB8FF' },
-  { id: 'basteln', name: 'Basteln', farbe: '#8EDDB0' }
+  { id: 'privat', name: 'Privat', farbe: '#FF7557' }
 ];
+const HINWEIS = 44; // Höhe der Hinweisleiste für Erlaubnis-Fragen
 const START = 'glimm://start';
 const SUCHE = 'https://www.google.com/search?q=';
 
@@ -113,16 +113,13 @@ function sitzungFuer(bereichId) {
       notifications: 'Benachrichtigungen schicken',
       'clipboard-read': 'die Zwischenablage lesen'
     };
-    if (!namen[erlaubnis] || !fenster) return antwort(false);
+    const tab = tabVonInhalt(wc.id);
+    if (!namen[erlaubnis] || !fenster || !tab) return antwort(false);
+    if (tab.frage) tab.frage.antwort(false);
     const host = hostVon((details && details.requestingUrl) || wc.getURL()) || 'Diese Seite';
-    dialog.showMessageBox(fenster, {
-      type: 'question',
-      buttons: ['Erlauben', 'Ablehnen'],
-      defaultId: 1,
-      cancelId: 1,
-      title: 'Glimm',
-      message: host + ' möchte ' + namen[erlaubnis] + '.'
-    }).then((r) => antwort(r.response === 0)).catch(() => antwort(false));
+    tab.frage = { text: host + ' möchte ' + namen[erlaubnis] + '.', antwort: antwort };
+    ordneAn();
+    meldeZustand();
   });
 
   return ses;
@@ -164,6 +161,7 @@ function neuerTab(adresse, opt) {
     ton: false,
     geblockt: 0,
     intern: ziel === START,      // Startseite wird von der Oberfläche gezeichnet
+    frage: null,                 // offene Erlaubnis-Frage dieser Seite
     schlafend: false,            // noch nicht geladen (nach Neustart)
     fehler: null
   };
@@ -208,7 +206,7 @@ function verdrahte(tab) {
     if (tab.id === aktiv) setTimeout(() => vorschau(tab), 400);
   });
   wc.on('did-start-navigation', (details) => {
-    if (details && details.isMainFrame && !details.isSameDocument) { tab.geblockt = 0; tab.fehler = null; }
+    if (details && details.isMainFrame && !details.isSameDocument) { tab.geblockt = 0; tab.fehler = null; beantworte(tab, false); }
   });
   const neueAdresse = (_e, url) => {
     if (tab.intern || tab.schlafend) return;
@@ -240,6 +238,15 @@ function verdrahte(tab) {
   wc.on('leave-html-full-screen', () => { vollbildTab = null; fenster.setFullScreen(false); ordneAn(); });
 
   wc.on('context-menu', (_e, p) => zeigeMenue(tab, p));
+}
+
+function beantworte(tab, ja) {
+  if (!tab || !tab.frage) return;
+  const frage = tab.frage;
+  tab.frage = null;
+  try { frage.antwort(!!ja); } catch (e) { /* Seite ist schon weg */ }
+  ordneAn();
+  meldeZustand();
 }
 
 function zeigeMenue(tab, p) {
@@ -299,6 +306,7 @@ function schliesse(id) {
   }
   const imBereich = reihenfolge.filter((t) => tabs.get(t).bereich === tab.bereich);
   const stelle = imBereich.indexOf(id);
+  beantworte(tab, false);
   reihenfolge = reihenfolge.filter((t) => t !== id);
   tabs.delete(id);
   try {
@@ -360,11 +368,12 @@ function ordneAn() {
     tab.view.setBounds({ x: 0, y: 0, width: breite, height: hoehe });
   } else {
     if (typeof tab.view.setBorderRadius === 'function') tab.view.setBorderRadius(ECKE);
+    const extra = tab.frage ? HINWEIS : 0;
     tab.view.setBounds({
       x: LINKS,
-      y: OBEN,
+      y: OBEN + extra,
       width: Math.max(100, breite - LINKS - RAND),
-      height: Math.max(100, hoehe - OBEN - RAND)
+      height: Math.max(100, hoehe - OBEN - extra - RAND)
     });
   }
   tab.view.setVisible(true);
@@ -409,7 +418,7 @@ function zustand() {
       return {
         id: t.id, bereich: t.bereich, titel: t.titel, url: t.intern ? '' : t.url, symbol: t.symbol,
         laedt: t.laedt, ton: t.ton, geblockt: t.geblockt, intern: t.intern, schlafend: t.schlafend,
-        fehler: t.fehler, zurueck: v.zurueck, vor: v.vor
+        fehler: t.fehler, frage: t.frage ? t.frage.text : '', zurueck: v.zurueck, vor: v.vor
       };
     })
   };
@@ -564,6 +573,7 @@ function befehl(typ, d) {
     }
     case 'wiederOeffnen': if (d) oeffneGeschlossen(Number(d.index) || 0); break;
     case 'blocker': blockerAn = !blockerAn; meldeZustand(); merke(); break;
+    case 'erlaubnis': if (d && tabs.has(d.id)) beantworte(tabs.get(d.id), !!d.ja); break;
     case 'fenster':
       if (!d) break;
       if (d.was === 'min') fenster.minimize();

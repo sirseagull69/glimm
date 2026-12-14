@@ -23,7 +23,7 @@ module.exports = function rauchtest(g) {
       console.log('START', kurz()); await bild('1-start'); marke('1');
       await warte(800);
       const datei = path.join(ziel, 'testseite.html');
-      fs.writeFileSync(datei, '<title>Testseite</title><body style="margin:0;font:40px sans-serif;background:#cfe"><h1 style="padding:40px">Hallo Glimm</h1>');
+      fs.writeFileSync(datei, '<title>Testseite</title><body style="margin:0;font:40px sans-serif;background:#cfe"><h1 style="padding:40px">Hallo Glimm</h1><script>navigator.geolocation.getCurrentPosition(function(){document.title="erlaubt"},function(){document.title="abgelehnt"})</script>');
       const seite = 'file://' + datei;
       g.befehl('gehe', { text: seite });
       await warte(1500);
@@ -39,10 +39,14 @@ module.exports = function rauchtest(g) {
       await warte(1500);
       console.log('UEBERSICHT', kurz()); await bild('4-uebersicht'); marke('4');
       await warte(800);
-      g.befehl('bereich', { id: 'arbeit' });
-      await warte(1200);
-      console.log('BEREICH', kurz()); await bild('5-arbeit'); marke('5');
-      await warte(800);
+      g.befehl('uebersicht', { an: false });
+      await warte(600);
+      const offen = g.zustand().tabs[0];
+      console.log('FRAGE', JSON.stringify(offen.frage));
+      g.befehl('erlaubnis', { id: offen.id, ja: false });
+      await warte(900);
+      console.log('NACH_ANTWORT', JSON.stringify([g.zustand().tabs[0].frage, g.zustand().tabs[0].titel])); await bild('5-antwort'); marke('5');
+      await warte(600);
       console.log('FERTIG');
     } catch (e) {
       console.log('TESTFEHLER', e && e.stack || e);

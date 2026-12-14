@@ -94,6 +94,16 @@ svg { flex: none; }
 .pille small { font-size: 11px; opacity: .75; font-weight: 600; }
 .punkt { width: 9px; height: 9px; border-radius: 50%; background: var(--a); transition: background .35s; flex: none; }
 
+/* ---------- Hinweisleiste (Erlaubnis-Fragen), Höhe wie HINWEIS in main.js ---------- */
+#hinweis { height: 44px; flex: none; display: flex; align-items: flex-start; padding: 0 10px 0 60px; background: var(--flaeche); animation: auf .25s both; }
+.hw { flex: 1; min-width: 0; height: 36px; padding: 0 6px 0 14px; display: flex; align-items: center; gap: 10px; border-radius: 18px; background: var(--flaeche2); border: 1px solid var(--linie); }
+.hw .ic { width: 16px; height: 16px; color: var(--a); }
+.hk { height: 26px; padding: 0 14px; border-radius: 13px; background: var(--flaeche3); font-weight: 600; transition: background .2s, transform .15s, filter .2s; }
+.hk:hover { background: var(--linie); }
+.hk:active { transform: scale(.95); }
+.hk.ja { background: var(--a); color: #151214; font-weight: 700; }
+.hk.ja:hover { background: var(--a); filter: brightness(1.08); }
+
 /* ---------- Rumpf ---------- */
 #rumpf { flex: 1; min-height: 0; display: flex; background: var(--flaeche); }
 #apps { width: 60px; flex: none; padding: 14px 0 14px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; }

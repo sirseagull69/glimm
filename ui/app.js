@@ -170,8 +170,7 @@ function baue() {
     if (e.key === 'Escape') { teile.adresse.blur(); zeichneZeile(); }
   });
   teile.alle = el('button', { klasse: 'pille', title: 'Alle Tabs (Strg+Umschalt+A)', klick: () => sende('uebersicht') });
-  teile.bereich = el('button', { klasse: 'pille', title: 'Zum nächsten Bereich wechseln', klick: naechsterBereich });
-  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.alle, teile.bereich);
+  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.alle);
 
   // App-Leiste
   const apps = document.getElementById('apps');
@@ -239,11 +238,6 @@ function fokusAdresse() {
   }, 60);
 }
 
-function naechsterBereich() {
-  const i = z.bereiche.findIndex((b) => b.id === z.bereich);
-  sende('bereich', { id: z.bereiche[(i + 1) % z.bereiche.length].id });
-}
-
 /* ---------- Zeichnen ---------- */
 
 function zeichne() {
@@ -253,6 +247,7 @@ function zeichne() {
   document.body.classList.toggle('vollbild', z.vollbild);
   zeichneLeiste();
   zeichneZeile();
+  zeichneHinweis();
   zeichneApps();
   zeichneInhalt();
 }
@@ -297,7 +292,23 @@ function zeichneZeile() {
 
   teile.alle.className = 'pille' + (z.uebersicht ? ' an' : '');
   teile.alle.replaceChildren(symbol('raster'), 'Alle Tabs', el('small', { text: String(imBereich().length) }));
-  teile.bereich.replaceChildren(el('span', { klasse: 'punkt' }), b.name);
+}
+
+// Leiste für Erlaubnis-Fragen (Standort, Kamera ...) unter der Adresszeile.
+function zeichneHinweis() {
+  const tab = aktiverTab();
+  const leiste = document.getElementById('hinweis');
+  const zeigen = !!(tab && tab.frage && !z.uebersicht && !z.vollbild);
+  leiste.hidden = !zeigen;
+  leiste.replaceChildren();
+  if (!zeigen) return;
+  const id = tab.id;
+  leiste.append(
+    el('span', { klasse: 'hw' },
+      symbol('schild'),
+      el('span', { klasse: 'el', text: tab.frage, stil: { flex: '1' } }),
+      el('button', { klasse: 'hk', text: 'Ablehnen', klick: () => sende('erlaubnis', { id: id, ja: false }) }),
+      el('button', { klasse: 'hk ja', text: 'Erlauben', klick: () => sende('erlaubnis', { id: id, ja: true }) })));
 }
 
 function zeichneApps() {
@@ -331,16 +342,18 @@ function zeichneUebersicht() {
   // linke Spalte
   const s = teile.seitenl;
   s.replaceChildren();
-  s.append(el('div', { klasse: 'lbl', text: 'Bereiche' }));
-  z.bereiche.forEach((b) => {
-    const n = z.tabs.filter((t) => t.bereich === b.id).length;
-    s.append(el('button', { klasse: 'ber' + (b.id === z.bereich ? ' an' : ''), klick: () => sende('bereich', { id: b.id }) },
-      el('span', { klasse: 'punkt', stil: { background: b.farbe } }),
-      el('span', { text: b.name }),
-      el('span', { text: n + (n === 1 ? ' Tab' : ' Tabs') })));
-  });
+  if (z.bereiche.length > 1) {
+    s.append(el('div', { klasse: 'lbl', text: 'Bereiche' }));
+    z.bereiche.forEach((b) => {
+      const n = z.tabs.filter((t) => t.bereich === b.id).length;
+      s.append(el('button', { klasse: 'ber' + (b.id === z.bereich ? ' an' : ''), klick: () => sende('bereich', { id: b.id }) },
+        el('span', { klasse: 'punkt', stil: { background: b.farbe } }),
+        el('span', { text: b.name }),
+        el('span', { text: n + (n === 1 ? ' Tab' : ' Tabs') })));
+    });
+  }
   const aktuell = z.bereiche.find((b) => b.id === z.bereich);
-  s.append(el('div', { klasse: 'lbl', text: 'Farbe für ' + aktuell.name, stil: { 'margin-top': '10px' } }));
+  s.append(el('div', { klasse: 'lbl', text: 'Akzentfarbe' }));
   const farben = el('div', { klasse: 'farben' });
   PALETTE.forEach((f) => {
     farben.append(el('button', { klasse: 'sw' + (f.toLowerCase() === aktuell.farbe.toLowerCase() ? ' an' : ''), 'aria-label': 'Farbe ' + f, stil: { background: f }, klick: () => sende('farbe', { id: z.bereich, farbe: f }) }));
