@@ -7,9 +7,14 @@ module.exports = function (g) {
   (async () => {
     try {
       await w(2500);
+      if (process.env.GLIMM_TABS) g.befehl('layout', { schluessel: 'tabs', wert: process.env.GLIMM_TABS });
+      if (process.env.GLIMM_SEITE) g.befehl('layout', { schluessel: 'seite', wert: process.env.GLIMM_SEITE });
       if (process.env.GLIMM_BREIT) g.befehl('layout', { schluessel: 'breite', wert: 'breit' });
       if (process.env.GLIMM_DESIGN) g.befehl('design', { wert: process.env.GLIMM_DESIGN });
       g.befehl('appHinzu', { name: 'Claude', url: 'https://claude.ai' });
+      const einrichtTab = g.zustand().aktiv;
+      for (const n of ['github', 'wetter']) { g.befehl('neuerTab', { url: 'http://127.0.0.1:8765/' + n + '.html' }); await w(400); }
+      g.befehl('waehle', { id: einrichtTab }); await w(600);
       await w(1500);
       fs.writeFileSync(ziel + '/film.start', '');
       await w(300);

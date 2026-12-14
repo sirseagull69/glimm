@@ -1229,3 +1229,29 @@ body.aufbau #start .such { animation: bausuche .75s 8.15s cubic-bezier(.22, 1.2,
 body.aufbau #start .such .ic { animation: baupopp .5s 8.6s cubic-bezier(.34, 1.56, .64, 1) both; }
 /* Hinweis in der Statuszeile: Klick oder Taste baut sofort fertig */
 #baustatus small { margin-left: 2px; padding-left: 10px; border-left: 1px solid var(--linie); color: var(--leise); font-size: 11.5px; font-weight: 500; }
+
+/* =================== Tabs seitlich: dieselbe ruhige Sprache wie die Leiste mit Namen =================== */
+body.t-seitlich .appleiste { gap: 4px; }
+body.t-seitlich .app { width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent; position: relative;
+  transition: background .2s var(--weich), transform .15s var(--weich); }
+body.t-seitlich .app:hover, body.t-seitlich .app.an { background: var(--flaeche2); }
+body.t-seitlich .app .abild { width: 26px; height: 26px; border-radius: 8px; background: var(--flaeche2); font-size: 13px; overflow: hidden; transition: background .2s var(--weich); }
+body.t-seitlich .app:hover .abild, body.t-seitlich .app.an .abild { background: var(--flaeche3); }
+body.t-seitlich .app .abild img { width: 18px; height: 18px; border-radius: 4px; }
+body.t-seitlich .app.an::after { content: ""; position: absolute; left: 50%; bottom: -3px; width: 12px; height: 3px; margin-left: -6px; border-radius: 2px; background: var(--verlauf); }
+body.t-seitlich .unten .app.sk { width: 36px; height: 36px; background: transparent; }
+body.t-seitlich .unten .app.sk:hover, body.t-seitlich .unten .app.sk.an { background: var(--flaeche2); }
+body.t-seitlich .unten .app.sk.an::after { bottom: -4px; }
+/* Tab-Zeilen: aktive mit Fläche und Akzent-Strich am Rand, Schließen nur am aktiven Tab und beim Drüberfahren */
+body.t-seitlich .tab { position: relative; overflow: visible; }
+body.t-seitlich .tab.an { box-shadow: none; background: var(--flaeche2); }
+body.t-seitlich .tab.an::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 2px; background: var(--verlauf); }
+body.t-seitlich.l-rechts .tab.an::before { left: auto; right: 0; }
+body.t-seitlich .tab:not(.an) .zu { opacity: 0; }
+body.t-seitlich .tab:not(.an):hover .zu { opacity: .6; }
+body.t-seitlich .tab .zu:hover { opacity: 1; }
+/* Aufbau: seitliche Tabs gleiten federnd aus der Leiste herein statt zu schwingen */
+body.aufbau.t-seitlich .tabs .tab { transform-origin: 0 50%; animation: bauseite .7s calc(6.1s + var(--i, 0) * 160ms) cubic-bezier(.34, 1.4, .64, 1) both; }
+body.aufbau.t-seitlich.l-rechts .tabs .tab { transform-origin: 100% 50%; animation-name: bauseiter; }
+@keyframes bauseite { from { opacity: 0; transform: translateX(-46px) scale(.9); } to { opacity: 1; transform: none; } }
+@keyframes bauseiter { from { opacity: 0; transform: translateX(46px) scale(.9); } to { opacity: 1; transform: none; } }
