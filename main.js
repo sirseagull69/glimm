@@ -1135,7 +1135,39 @@ function befehl(typ, d) {
       merke();
       break;
     }
-    case 'neuesFenster': neuesFenster(); break;
+    case 'neuesFenster': neuesFenster(d && d.url && erlaubteAdresse(String(d.url)) ? String(d.url) : null); break;
+    case 'favAendern': {
+      const f = d && Number.isInteger(d.index) && einst.favoriten[d.index] && favorit(d.name, d.url || einst.favoriten[d.index].url);
+      if (f) { einst.favoriten[d.index] = f; meldeZustand(); merke(); }
+      break;
+    }
+    case 'appAendern': {
+      const f = d && Number.isInteger(d.index) && einst.apps[d.index] && favorit(d.name, d.url || einst.apps[d.index].url);
+      if (f) { einst.apps[d.index] = f; meldeZustand(); merke(); }
+      break;
+    }
+    // Rechtsklick auf einen Tab
+    case 'tabNeuLaden': { const t = d && tabs.get(d.id); if (t && !t.intern) t.view.webContents.reload(); break; }
+    case 'tabDuplizieren': {
+      const t = d && tabs.get(d.id);
+      if (!t) break;
+      const neu = neuerTab(t.intern ? 'glimm://' + t.intern : t.url);
+      // direkt hinter das Original setzen
+      reihenfolge = reihenfolge.filter((x) => x !== neu.id);
+      reihenfolge.splice(reihenfolge.indexOf(t.id) + 1, 0, neu.id);
+      meldeZustand(); merke();
+      break;
+    }
+    case 'tabInFenster': {
+      const t = d && tabs.get(d.id);
+      if (!t || reihenfolge.length < 2) break;
+      const g = fenster.isMaximized() ? fenster.getNormalBounds() : fenster.getBounds();
+      verschiebeTab(t.id, erstelleFenster({ bounds: { x: g.x + 40, y: g.y + 40, width: g.width, height: g.height } }), null);
+      break;
+    }
+    case 'andereSchliessen':
+      if (d && tabs.has(d.id)) reihenfolge.filter((x) => x !== d.id).forEach((x) => schliesse(x));
+      break;
     case 'vorlage': {
       const v = d && VORLAGEN.find((x) => x.id === d.id);
       if (!v) break;

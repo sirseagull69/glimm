@@ -9,6 +9,12 @@ const SYMBOLE = {
   vor: 'M9 6l6 6-6 6',
   neu: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4',
   x: 'M6 6l12 12M18 6L6 18',
+  stift: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
+  fenster2: 'M4 6h16v12H4zM4 9h16',
+  tabneu: 'M4 7h7l2-2h7v14H4zM12 10v6M9 13h6',
+  kopie: 'M8 8h11v11H8zM5 16V5h11',
+  muell: 'M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9 7V4h6v3',
+  leiste: 'M4 5h16v14H4zM9 5v14',
   plus: 'M12 5v14M5 12h14',
   min: 'M6 12h12',
   max: 'M6 6h12v12H6z',
@@ -427,6 +433,20 @@ function zeichneAppLeiste() {
   teile.apps = liste.map((a) => {
     const bild = el('span', { klasse: 'abild', text: a.b, stil: { color: a.farbe } });
     const k = el('button', { klasse: 'app', 'aria-label': a.name, title: a.name, klick: () => sende('app', { url: a.url }) }, bild, el('span', { klasse: 'aname', text: a.name }));
+    k.addEventListener('contextmenu', (e) => {
+      const fi = favoriten().findIndex((x) => x.url === a.url);
+      zeigeMenue(e, [
+        ['Öffnen', 'pfeil', () => sende('app', { url: a.url })],
+        ['In neuem Tab öffnen', 'tabneu', () => sende('link', { url: a.url })],
+        ['In neuem Fenster öffnen', 'fenster2', () => sende('neuesFenster', { url: a.url })],
+        '-',
+        ['Umbenennen …', 'stift', () => bearbeite(e, a.name, a.url, (name, url) => sende('appAendern', { index: a.index, name: name, url: url }))],
+        fi >= 0 ? ['Aus den Favoriten nehmen', 'stern', () => sende('favWeg', { index: fi })]
+          : ['Zu den Favoriten', 'stern', () => sende('favHinzu', { name: a.name, url: a.url })],
+        '-',
+        ['Aus der Leiste nehmen', 'muell', () => sende('appWeg', { index: a.index }), true],
+      ]);
+    });
     ladeAppSymbol(a, bild, 22);
     k.draggable = true;
     k.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/glimm-app', String(a.index)); e.dataTransfer.effectAllowed = 'move'; k.classList.add('zieht'); });
@@ -483,8 +503,22 @@ function zeichneFavoriten() {
       return w;
     };
     const leiste = el('span', { klasse: 'fwz' }, werkzeug('x', 'Entfernen', () => sende('favWeg', { index: i })));
-    const karte = el('button', { klasse: 'karte favk', title: a.name + ' – zum Verschieben ziehen', klick: () => sende('app', { url: a.url }) },
+    const karte = el('button', { klasse: 'karte favk', title: a.name + ' – Rechtsklick für mehr', klick: () => sende('app', { url: a.url }) },
       kachel, el('span', { klasse: 'el', text: a.name, stil: { 'max-width': '100%', padding: '0 10px' } }), leiste);
+    karte.addEventListener('contextmenu', (e) => {
+      const inLeiste = leistenApps().find((x) => x.url === a.url);
+      zeigeMenue(e, [
+        ['Öffnen', 'pfeil', () => sende('app', { url: a.url })],
+        ['In neuem Tab öffnen', 'tabneu', () => sende('link', { url: a.url })],
+        ['In neuem Fenster öffnen', 'fenster2', () => sende('neuesFenster', { url: a.url })],
+        '-',
+        ['Umbenennen …', 'stift', () => bearbeite(e, a.name, a.url, (name, url) => sende('favAendern', { index: i, name: name, url: url }))],
+        inLeiste ? ['Aus der Leiste nehmen', 'leiste', () => sende('appWeg', { index: inLeiste.index })]
+          : ['In die Leiste', 'leiste', () => sende('appHinzu', { name: a.name, url: a.url })],
+        '-',
+        ['Entfernen', 'muell', () => sende('favWeg', { index: i }), true],
+      ]);
+    });
 
     // Kacheln per Ziehen verschieben
     karte.draggable = true;
@@ -648,6 +682,19 @@ function baueTab(id) {
   const zu = el('span', { klasse: 'zu', role: 'button', 'aria-label': 'Tab schließen', title: 'Tab schließen (Strg+W)' }, symbol('x'));
   zu.addEventListener('click', (e) => { e.stopPropagation(); schliesseTab(id); });
   tab.addEventListener('auxclick', (e) => { if (e.button === 1) schliesseTab(id); });
+  tab.addEventListener('contextmenu', (e) => {
+    const t = z.tabs.find((x) => x.id === id);
+    const mehrere = imBereich().length > 1;
+    zeigeMenue(e, [
+      t && !t.intern ? ['Neu laden', 'neu', () => sende('tabNeuLaden', { id: id })] : null,
+      ['Duplizieren', 'kopie', () => sende('tabDuplizieren', { id: id })],
+      mehrere ? ['In neues Fenster', 'fenster2', () => sende('tabInFenster', { id: id })] : null,
+      t && /^https?:/i.test(t.url) ? ['Zu den Favoriten', 'stern', () => sende('favHinzu', { name: t.titel, url: t.url })] : null,
+      '-',
+      mehrere ? ['Andere Tabs schließen', 'x', () => sende('andereSchliessen', { id: id })] : null,
+      ['Tab schließen', 'x', () => schliesseTab(id), true],
+    ]);
+  });
   // Tabs per Ziehen sortieren
   tab.draggable = true;
   const rechtsVon = (e) => {
@@ -1515,4 +1562,83 @@ function spieleAufbau() {
     document.querySelectorAll('#start .marke, #start .marke *').forEach((x) => x.getAnimations().forEach((a) => { a.cancel(); a.play(); }));
   }, 1750);
   setTimeout(() => { document.body.classList.remove('aufbau'); vorhang.remove(); }, 3400);
+}
+
+
+/* ---------- Rechtsklick-Menü und kleines Bearbeiten-Fenster ----------
+   Liegt das Menü über einer Webseite, muss die Seite kurz zur Seite (wie bei den
+   Vorschlägen der Adresszeile), sonst läge sie darüber. */
+let menue = null;
+function schliesseMenue() {
+  if (!menue) return;
+  const m = menue;
+  menue = null;
+  m.knoten.remove();
+  document.removeEventListener('mousedown', m.weg, true);
+  document.removeEventListener('keydown', m.taste, true);
+  window.removeEventListener('blur', m.zu);
+  if (m.ueber) sende('ueberlagerung', { an: false });
+}
+function platziere(knoten, x, y) {
+  document.body.append(knoten);
+  const r = knoten.getBoundingClientRect();
+  const nx = Math.min(x, window.innerWidth - r.width - 8);
+  const ny = y + r.height > window.innerHeight - 8 ? Math.max(8, y - r.height) : y;
+  knoten.style.left = Math.max(8, nx) + 'px';
+  knoten.style.top = ny + 'px';
+}
+function oeffneSchwebend(e, knoten) {
+  e.preventDefault();
+  e.stopPropagation();
+  schliesseMenue();
+  // Über einer sichtbaren Webseite? Dann die Seite kurz aus dem Weg nehmen
+  const t = z.tabs.find((x) => x.id === z.aktiv);
+  const ueber = !!(t && !t.intern && !t.fehler && !z.uebersicht);
+  if (ueber) sende('ueberlagerung', { an: true });
+  platziere(knoten, e.clientX, e.clientY);
+  const m = { knoten: knoten, ueber: ueber };
+  m.weg = (ev) => { if (!knoten.contains(ev.target)) schliesseMenue(); };
+  m.taste = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); schliesseMenue(); } };
+  m.zu = () => schliesseMenue();
+  document.addEventListener('mousedown', m.weg, true);
+  document.addEventListener('keydown', m.taste, true);
+  window.addEventListener('blur', m.zu);
+  menue = m;
+}
+function zeigeMenue(e, eintraege) {
+  const liste = eintraege.filter(Boolean).filter((x, i, a) => x !== '-' || (i > 0 && a[i - 1] !== '-' && i < a.length - 1));
+  const knoten = el('div', { klasse: 'kmenue', role: 'menu' }, ...liste.map((x) => {
+    if (x === '-') return el('div', { klasse: 'ktrenner' });
+    return el('button', { klasse: 'keintrag' + (x[3] ? ' gefahr' : ''), role: 'menuitem', klick: () => { schliesseMenue(); x[2](); } }, symbol(x[1]), el('span', { text: x[0] }));
+  }));
+  oeffneSchwebend(e, knoten);
+  const erster = knoten.querySelector('button');
+  if (erster) erster.focus({ preventScroll: true });
+  knoten.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+    ev.preventDefault();
+    const k = [...knoten.querySelectorAll('button')];
+    const i = k.indexOf(document.activeElement);
+    k[(i + (ev.key === 'ArrowDown' ? 1 : -1) + k.length) % k.length].focus();
+  });
+}
+function bearbeite(e, name, url, fertig) {
+  const n = el('input', { type: 'text', value: name, spellcheck: 'false', 'aria-label': 'Name' });
+  const u = el('input', { type: 'text', value: url, spellcheck: 'false', 'aria-label': 'Adresse' });
+  const form = el('form', { klasse: 'kmenue kbearb' },
+    el('div', { klasse: 'lbl', text: 'Bearbeiten' }),
+    el('label', {}, el('span', { text: 'Name' }), n),
+    el('label', {}, el('span', { text: 'Adresse' }), u),
+    el('div', { klasse: 'kknoepfe' },
+      el('button', { type: 'button', klasse: 'knopf2', text: 'Abbrechen', klick: () => schliesseMenue() }),
+      el('button', { type: 'submit', klasse: 'knopf2 voll', text: 'Speichern' })));
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (!n.value.trim()) { n.focus(); return; }
+    schliesseMenue();
+    fertig(n.value.trim(), u.value.trim());
+  });
+  oeffneSchwebend(e, form);
+  n.focus();
+  n.select();
 }
