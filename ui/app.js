@@ -710,6 +710,10 @@ function zeichne() {
   zeichneApps();
   zeichneInhalt();
   if (warEinrichtung && !einrichtung && bauGewuenscht) { bauGewuenscht = false; spieleAufbau(); }
+  // Neues Design gewählt: Glimm baut sich darin einmal neu auf
+  const designJetzt = design + '|' + (design === 'eigen' ? eg : '');
+  if (bauNachDesign && Date.now() - bauNachDesign < 3000 && letztesDesign && designJetzt !== letztesDesign && !einrichtung) { bauNachDesign = 0; spieleAufbau(); }
+  letztesDesign = designJetzt;
   warEinrichtung = einrichtung;
 }
 
@@ -1201,7 +1205,7 @@ function zeichneEinstellungen() {
   const designs = el('div', { klasse: 'designs' });
   DESIGNS.forEach((d) => {
     const vorschau = el('i', { 'aria-hidden': 'true', stil: { background: d[2] } }, el('b', { stil: { background: d[3] } }), el('em', { stil: { background: d[4] } }));
-    designs.append(el('button', { klasse: 'dk' + ((z.einst.design || 'daemmerung') === d[0] ? ' an' : ''), klick: () => sende('design', { wert: d[0] }) }, vorschau, el('span', { text: d[1] })));
+    designs.append(el('button', { klasse: 'dk' + ((z.einst.design || 'daemmerung') === d[0] ? ' an' : ''), klick: () => { bauNachDesign = Date.now(); sende('design', { wert: d[0] }); } }, vorschau, el('span', { text: d[1] })));
   });
   // Eigenes Design: eine Grundfarbe wählen, Glimm baut den Rest
   const eg = z.einst.eigeneFarbe || '#2B3A4A';
@@ -1209,7 +1213,7 @@ function zeichneEinstellungen() {
   const egVorschau = el('i', { 'aria-hidden': 'true', stil: { background: 'color-mix(in srgb, ' + eg + ' 92%, ' + egText + ')' } },
     el('b', { stil: { background: eg } }), el('em', { stil: { background: egText } }));
   const egWahl = el('input', { type: 'color', klasse: 'egwahl', value: eg, title: 'Eigene Grundfarbe wählen', 'aria-label': 'Eigene Grundfarbe' });
-  egWahl.addEventListener('change', () => sende('eigeneFarbe', { farbe: egWahl.value }));
+  egWahl.addEventListener('change', () => { bauNachDesign = Date.now(); sende('eigeneFarbe', { farbe: egWahl.value }); });
   egWahl.addEventListener('click', (e) => e.stopPropagation());
   designs.append(el('label', { klasse: 'dk eigen' + (z.einst.design === 'eigen' ? ' an' : ''), title: 'Eigenes Design: Grundfarbe wählen' }, egVorschau, el('span', { text: 'Eigenes' }), egWahl));
   const animationen = el('div', { klasse: 'filter' });
@@ -2027,8 +2031,14 @@ function zeichneWillkommen() {
    sich auf, die Startseite setzt sich ein und ein Lichtschein läuft einmal darüber. */
 let warEinrichtung = false;
 let bauGewuenscht = false;
+let bauNachDesign = 0;   // Zeitpunkt, zu dem der Nutzer selbst ein Design gewählt hat
+let letztesDesign = '';
+let laufenderBau = null;
 function spieleAufbau() {
   if (document.body.classList.contains('ruhig')) return;
+  if (laufenderBau) laufenderBau.beende();
+  // Platzhalter merken, bevor sie sich während des Aufbaus selbst tippen
+  const platzhalter = [...document.querySelectorAll('.adr input, #start .such input')].map((x) => [x, x.placeholder]);
   const nummeriere = (auswahl) => [...document.querySelectorAll(auswahl)].forEach((e, i) => e.style.setProperty('--i', i));
   nummeriere('#apps .heim, #apps .neutab, #apps .appleiste .app, #apps .unten .app');
   nummeriere('.tabs .tab');
@@ -2047,7 +2057,7 @@ function spieleAufbau() {
     el('h2', { text: 'Dein Glimm wird gebaut' }),
     el('div', { klasse: 'baubalken' }, el('i')));
   const text = el('span', { text: 'Rahmen wird aufgestellt' });
-  const status = el('div', { id: 'baustatus' }, el('i'), text);
+  const status = el('div', { id: 'baustatus' }, el('i'), text, el('small', { text: 'Klick überspringt' }));
   document.body.append(vorhang, status);
   document.body.classList.add('aufbau');
   const uhren = [];
@@ -2056,7 +2066,7 @@ function spieleAufbau() {
   [[2500, 'Rahmen wird aufgestellt'], [3100, 'Leiste wird eingesetzt'], [3700, 'Apps ziehen ein'], [5100, 'Adresszeile wird verlegt'],
     [6100, 'Tabs werden eingehängt'], [6500, 'Bühne wird aufgezogen'], [7600, 'Begrüßung wird geschrieben'], [8100, 'Suche wird verlegt'],
     [8500, 'Favoriten rücken ein'], [9600, 'Fertig ✦']].forEach(([ms, t]) => {
-    spaeter(ms, () => status.lastChild.replaceWith(el('span', { text: t })));
+    spaeter(ms, () => status.children[1].replaceWith(el('span', { text: t })));
   });
   // Die große Flamme fliegt in die Leiste und wird dort zum Startknopf
   const grosse = vorhang.querySelector('.flamme');
@@ -2121,6 +2131,7 @@ function spieleAufbau() {
   const startSuche = document.querySelector('#start .such');
   if (startSuche) spaeter(8600, () => {
     const r = startSuche.getBoundingClientRect();
+    if (!r.width) return;
     funken(r.left + 8, r.top + r.height / 2, 7, 30);
     funken(r.right - 8, r.top + r.height / 2, 7, 30);
   });
@@ -2148,10 +2159,27 @@ function spieleAufbau() {
   spaeter(6950, () => {
     document.querySelectorAll('#start .marke, #start .marke *').forEach((x) => x.getAnimations().forEach((a) => { a.cancel(); a.play(); }));
   });
-  spaeter(10700, () => {
-    document.body.classList.remove('aufbau'); vorhang.remove(); status.remove();
+  const beende = () => {
+    if (laufenderBau !== bau) return;
+    laufenderBau = null;
+    uhren.forEach(clearTimeout);
+    document.removeEventListener('mousedown', ueberspringe, true);
+    document.removeEventListener('keydown', ueberspringe, true);
+    document.body.classList.remove('aufbau');
+    vorhang.remove(); status.remove();
+    document.querySelectorAll('.funke, .baunaht, .flamme.flieger').forEach((x) => x.remove());
     if (ueberschrift) ueberschrift.textContent = ueberText;
-  });
+    platzhalter.forEach(([x, satz]) => { x.placeholder = satz; });
+  };
+  // Klick oder Taste: sofort fertig bauen
+  const ueberspringe = (e) => { if (e.type === 'keydown' && ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return; beende(); };
+  const bau = { beende: beende };
+  laufenderBau = bau;
+  setTimeout(() => {
+    document.addEventListener('mousedown', ueberspringe, true);
+    document.addEventListener('keydown', ueberspringe, true);
+  }, 300);
+  spaeter(10700, beende);
 }
 
 // Kleine Funken, die von einem Punkt wegspringen und verglühen. Jedes Design hat seine eigene Sorte:

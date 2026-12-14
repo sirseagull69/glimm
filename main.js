@@ -58,6 +58,8 @@ const SUCHMASCHINEN = {
   ecosia: { name: 'Ecosia', url: 'https://www.ecosia.org/search?q=' },
   startpage: { name: 'Startpage', url: 'https://www.startpage.com/do/search?q=' }
 };
+// Stand der Bau-Animation: erhöhen, wenn alle die Einrichtung mit neuem Aufbau noch einmal sehen sollen
+const BAU_STAND = 2;
 const STANDARD_FAVORITEN = [
   { name: 'GitHub', url: 'https://github.com' },
   { name: 'YouTube', url: 'https://www.youtube.com' },
@@ -1001,6 +1003,9 @@ function ladeSitzung() {
     if (typeof daten.einst.wiederherstellen === 'boolean') einst.wiederherstellen = daten.einst.wiederherstellen;
     if (typeof daten.einst.autoUpdate === 'boolean') einst.autoUpdate = daten.einst.autoUpdate;
     if (typeof daten.einst.eingerichtet === 'boolean') einst.eingerichtet = daten.einst.eingerichtet;
+    // Neue Bau-Animation: wer schon eingerichtet war, sieht die Einrichtung einmal neu (Daten bleiben alle)
+    einst.bauStand = Number(daten.einst.bauStand) || 0;
+    if (einst.eingerichtet && einst.bauStand < BAU_STAND) einst.eingerichtet = false;
     if (typeof daten.einst.passwoerter === 'boolean') einst.passwoerter = daten.einst.passwoerter;
     if (typeof daten.einst.konnektor === 'boolean') einst.konnektor = daten.einst.konnektor;
     if (daten.einst.vereint === true) einst.vereint = true;
@@ -1416,6 +1421,7 @@ function befehl(typ, d) {
     }
     case 'eingerichtet':
       einst.eingerichtet = true;
+      einst.bauStand = BAU_STAND;
       if (tab && tab.intern === 'willkommen') lade(tab, START);
       meldeZustand(); merke();
       break;

@@ -1227,3 +1227,5 @@ body.aufbau #start h1 .bauzeichen { animation: baubuchstabe .7s calc(7.6s + var(
 body.aufbau #start .such { animation: bausuche .75s 8.15s cubic-bezier(.22, 1.2, .36, 1) both; }
 @keyframes bausuche { from { opacity: 0; transform: scaleX(.15) scaleY(.7); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
 body.aufbau #start .such .ic { animation: baupopp .5s 8.6s cubic-bezier(.34, 1.56, .64, 1) both; }
+/* Hinweis in der Statuszeile: Klick oder Taste baut sofort fertig */
+#baustatus small { margin-left: 2px; padding-left: 10px; border-left: 1px solid var(--linie); color: var(--leise); font-size: 11.5px; font-weight: 500; }
