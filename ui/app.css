@@ -1266,8 +1266,7 @@ html.mac body.mac-voll #leiste { padding-left: 12px; }
 html.mac body.mac-voll.t-seitlich #zeile { padding-left: 12px; }
 html.mac #leiste .zieh { min-width: 24px; }
 
-/* =================== KI-Seite (ki.js) ===================
-   Karte rechts neben der Webseite, gleiche Ecken und Linien wie #inhalt. Im Kopf stehen die
+/* =================== KI-Seite (ki.js) ============   Karte rechts neben der Webseite, gleiche Ecken und Linien wie #inhalt. Im Kopf stehen die
    Logos der KIs als Pillen; die gewählte zieht sich auf und zeigt ihren Namen. Darunter liegt
    die Webseite der KI als eigene Ebene (6 px Rand, Kopf 50 px – passt zu KOPF/INNEN in ki.js). */
 #ki { display: none; }
@@ -1337,3 +1336,126 @@ body.aufbau.ki-an .ki-knoepfe > * { animation: baupopp .5s calc(8.5s + var(--i, 
 body.ruhig #ki, body.ruhig .ki-wahl, body.ruhig .ki-reihe.frisch .ki-wahl { animation: none !important; }
 .ezeile > .kifilter { flex: 0 1 auto; max-width: 58%; flex-wrap: wrap; justify-content: flex-end; }
 .ezeile:has(> .kifilter) .etext { min-width: 220px; }
+=======
+/* ---------- Glut-Tabs ----------
+   Ungenutzte Tabs kühlen ab (--kuehl 0…1 aus main.js): Text und Symbol werden blasser und grauer.
+   Die Glut-Ablage sitzt neben dem Plus (seitlich unter der Tab-Liste) und glimmt in der Akzentfarbe. */
+.tab.kuehl { opacity: calc(1 - var(--kuehl) * .42); }
+.tab.kuehl .fav { filter: grayscale(calc(var(--kuehl) * 100%)); transition: filter .8s var(--weich); }
+.tab.kuehl:hover { opacity: 1; }
+.tab.kuehl:hover .fav { filter: none; }
+/* Kurz vor der Ablage: ein feiner Glutrand unter dem Tab, der langsam atmet */
+.tab.fastglut::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 3px; height: 2px; border-radius: 1px; background: var(--verlauf); opacity: .5; animation: glutatmen 2.4s ease-in-out infinite; }
+#leiste .tab.fastglut:not(.an)::after { left: 14px; right: 14px; top: auto; bottom: 3px; width: auto; height: 2px; background: var(--verlauf); opacity: .5; }
+body.t-seitlich .tab.fastglut::after { left: auto; right: 10px; top: 50%; bottom: auto; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; }
+@keyframes glutatmen { 0%, 100% { opacity: .2; transform: scaleX(.7); } 50% { opacity: .65; transform: none; } }
+.tab .festz { display: flex; color: var(--leise); opacity: .7; }
+.tab .festz .ic { width: 12px; height: 12px; }
+.tab.verglueht { background: color-mix(in srgb, var(--a) 26%, var(--flaeche)); color: var(--text); box-shadow: 0 0 18px color-mix(in srgb, var(--a) 55%, transparent); border-radius: 10px; }
+.tab.verglueht .fav { filter: none; }
+
+.glutk { -webkit-app-region: no-drag; position: relative; height: 34px; min-width: 34px; padding: 0 8px; border-radius: 10px; display: flex; align-items: center; gap: 6px; color: var(--at); flex: none;
+  transition: background .2s var(--weich), color .2s var(--weich), transform .15s var(--weich); }
+.glutk:hover { background: var(--hover); }
+.glutk:active { transform: scale(.94); }
+.glutbild { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border-radius: 50%; position: relative;
+  background: radial-gradient(circle, color-mix(in srgb, var(--a) 30%, transparent), transparent 70%); }
+.glutbild .ic { width: 17px; height: 17px; position: relative; }
+.glutk:not(.leer) .glutbild::before { content: ""; position: absolute; inset: -3px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--a) 45%, transparent), transparent 68%); animation: glutglimmen 3.2s ease-in-out infinite; }
+@keyframes glutglimmen { 0%, 100% { opacity: .35; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.1); } }
+.glutk.leer { color: var(--leise); }
+.glutk.leer .glutbild { background: none; opacity: .55; }
+.glutzahl { font-family: 'Outfit', 'Segoe UI', sans-serif; font-size: 12.5px; font-weight: 700; color: var(--text); }
+.glutzahl:empty { display: none; }
+.glutname { display: none; }
+#leiste .glutk { margin-bottom: 0; align-self: center; margin-top: 6px; }
+.glutk.lodert .glutbild { animation: glutlodern .7s var(--feder); }
+@keyframes glutlodern { 0% { transform: scale(1); } 35% { transform: scale(1.45); filter: brightness(1.4); } 100% { transform: none; } }
+.glutkorn { position: fixed; z-index: 220; width: 10px; height: 10px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, #FFF3D6, var(--a) 55%, var(--a2)); box-shadow: 0 0 12px var(--a), 0 0 24px color-mix(in srgb, var(--a) 60%, transparent); }
+/* Tabs seitlich: Ablage als ruhige Zeile unter der Tab-Liste */
+body.t-seitlich .glutk { height: 36px; padding: 0 10px; border-radius: 10px; color: var(--leise); font-size: 13px; }
+body.t-seitlich .glutk .glutname { display: block; font-weight: 600; }
+body.t-seitlich .glutk .glutzahl { margin-left: auto; order: 3; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--flaeche2); display: flex; align-items: center; justify-content: center; font-size: 11.5px; }
+body.t-seitlich .glutk .glutzahl:empty { display: none; }
+body.t-seitlich .glutk:not(.leer) .glutname { color: var(--text); }
+
+.glutmenue { width: 330px; padding: 8px; }
+.gkopf { display: flex; align-items: center; gap: 10px; padding: 6px 8px 10px; }
+.gkopf .glutbild { width: 34px; height: 34px; color: var(--at); background: radial-gradient(circle, color-mix(in srgb, var(--a) 32%, transparent), transparent 72%); }
+.gkopf .glutbild .ic { width: 22px; height: 22px; }
+.gkopf b, .gtext b { display: block; font-family: 'Outfit', 'Segoe UI', sans-serif; font-weight: 700; font-size: 15px; }
+.gkopf small, .gtext small { display: block; color: var(--leise); font-size: 11.5px; }
+.gliste { max-height: 330px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
+.glutein { height: 46px; }
+.glutein .fav { width: 20px; height: 20px; border-radius: 6px; }
+.glutein .fav img { width: 20px; height: 20px; }
+.gtext { flex: 1; min-width: 0; }
+.gtext b { font-family: 'Segoe UI', system-ui, sans-serif; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gtext small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.glutein .zu { width: 22px; height: 22px; border-radius: 6px; display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .15s var(--weich), background .15s var(--weich); }
+.glutein:hover .zu { opacity: .6; }
+.glutein .zu:hover { opacity: 1; background: var(--flaeche3); }
+.glutein .zu .ic { width: 12px; height: 12px; color: var(--text); }
+.gleer { padding: 4px 10px 10px; color: var(--leise); font-size: 12.5px; line-height: 1.5; }
+.glutmenue .kknoepfe { display: flex; gap: 6px; justify-content: flex-end; padding: 8px 4px 2px; border-top: 1px solid var(--linie2); margin-top: 4px; }
+.glutmenue .kknoepfe .knopf2 { height: 30px; padding: 0 12px; font-size: 12.5px; }
+.glutmenue .kknoepfe .knopf2:first-child { margin-right: auto; }
+
+/* ---------- Bühnen ---------- */
+.buehnepille { padding: 0 12px 0 12px; gap: 8px; max-width: 190px; }
+.buehnepille .bname { overflow: hidden; text-overflow: ellipsis; }
+.buehnepille .ic { width: 13px; height: 13px; opacity: .6; transition: transform .2s var(--weich); }
+.buehnepille:hover .ic { transform: translateY(1px); }
+.buehnepille .punkt { box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 22%, transparent); }
+.buehnenmenue { width: 300px; padding: 8px; }
+.buehnenmenue > .lbl { padding: 4px 10px 6px; }
+.bein { height: 48px; }
+.bein.an { background: var(--flaeche2); }
+.bein > .ic { color: var(--at); }
+.bmini { width: 30px; height: 22px; border-radius: 7px; flex: none; position: relative; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, .3); }
+.bmini i { position: absolute; left: 5px; bottom: 5px; width: 9px; height: 9px; border-radius: 50%; }
+.bmini.gross { width: 46px; height: 32px; border-radius: 9px; }
+.bmini.gross i { width: 12px; height: 12px; left: 7px; bottom: 7px; }
+.taste.klein { padding: 1px 6px; font-size: 10.5px; color: var(--leise); }
+.bneu { width: 360px; }
+.bneu .filter { gap: 6px; flex-wrap: wrap; }
+.bteil { display: flex; flex-direction: column; gap: 6px; }
+.bteil > .leise { font-size: 12px; }
+.bdesigns { display: flex; flex-wrap: wrap; gap: 6px; }
+.bdk { width: 30px; height: 30px; border-radius: 9px; position: relative; box-shadow: inset 0 0 0 1px rgba(127, 127, 127, .3); transition: transform .2s var(--weich), box-shadow .2s var(--weich); }
+.bdk i { position: absolute; left: 7px; right: 7px; bottom: 7px; height: 3px; border-radius: 2px; opacity: .7; }
+.bdk:hover { transform: translateY(-1px); }
+.bdk.an { box-shadow: 0 0 0 2px var(--flaeche), 0 0 0 4px var(--at); }
+.bakzente { display: flex; flex-wrap: wrap; gap: 6px; }
+.bakzente .sw { width: 24px; height: 24px; }
+.bvorschau .mini { height: 92px; }
+.bneu .schalterz { background: var(--flaeche2); }
+.bneu .schalterz .etext b { font-size: 13px; }
+.bneu .schalterz .etext .leise { font-size: 11.5px; }
+
+/* Bühnenwechsel: Vorhang im neuen Design, dann fällt alles im Schnelldurchlauf ein (ca. 2 s) */
+#umbau { position: fixed; inset: 0; z-index: 200; background: var(--grund); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; pointer-events: none;
+  animation: umbauweg .55s .75s cubic-bezier(.65, 0, .35, 1) both; }
+#umbau::before { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 55%, color-mix(in srgb, var(--a) 22%, transparent), transparent 60%); }
+#umbau h2 { margin: 0; font-size: 44px; font-weight: 700; letter-spacing: -.02em; position: relative; }
+#umbau .lbl { position: relative; animation: steig .4s var(--weich) both; }
+#umbau .bauzeichen { display: inline-block; white-space: pre; animation: baubuchstabe .5s calc(var(--j, 0) * 35ms) cubic-bezier(.34, 1.5, .64, 1) both; }
+#umbau .umlinie { width: 180px; height: 3px; border-radius: 2px; background: var(--linie2); overflow: hidden; position: relative; }
+#umbau .umlinie i { position: absolute; inset: 0; background: var(--verlauf); transform-origin: left; animation: baufuell .7s .1s var(--weich) both; }
+@keyframes umbauweg { to { opacity: 0; transform: scale(1.04); visibility: hidden; } }
+body.umbau #leiste { animation: bauoben .5s .6s cubic-bezier(.22, 1.2, .36, 1) both; }
+body.umbau #apps { animation: baulinks .55s .65s cubic-bezier(.22, 1.15, .36, 1) both; }
+body.umbau.l-rechts #apps { animation-name: baurechts; }
+body.umbau #apps .heim, body.umbau #apps .neutab, body.umbau #apps .app { animation: baufall .5s calc(.8s + var(--i, 0) * 55ms) cubic-bezier(.34, 1.4, .64, 1) both; }
+body.umbau #zeile > * { animation: baupopp .45s calc(.75s + var(--i, 0) * 45ms) cubic-bezier(.34, 1.56, .64, 1) both; }
+body.umbau .tabs .tab { transform-origin: 50% 0; animation: bauhaengen .8s calc(1s + var(--i, 0) * 70ms) var(--weich) both; }
+body.umbau.t-seitlich .tabs .tab { transform-origin: 0 50%; animation: bauseite .5s calc(1s + var(--i, 0) * 60ms) cubic-bezier(.34, 1.4, .64, 1) both; }
+body.umbau.t-seitlich.l-rechts .tabs .tab { transform-origin: 100% 50%; animation-name: bauseiter; }
+body.umbau .glutk { animation: baupopp .45s 1.2s cubic-bezier(.34, 1.56, .64, 1) both; }
+body.umbau #inhalt { animation: bauoeffnen .6s 1.05s cubic-bezier(.65, 0, .35, 1) both; }
+body.umbau #start .favk { animation: baufall .5s calc(1.35s + var(--i, 0) * 60ms) cubic-bezier(.34, 1.4, .64, 1) both; }
+
+/* Bau-Animation der Einrichtung: die Glut-Ablage wird angefacht, die Bühnen-Pille poppt mit der Adresszeile auf */
+body.aufbau .glutk { animation: baupopp .6s 7.05s cubic-bezier(.34, 1.56, .64, 1) both; }
+body.aufbau .glutk .glutbild::before { animation-delay: 7.6s; }

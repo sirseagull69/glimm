@@ -51,11 +51,31 @@ Beim Sync schlägt Glimm auf dem Mac OneDrive vor (dann treffen sich Mac und Win
 - Sitzung wird gespeichert, Tabs sind nach dem Neustart wieder da (laden erst beim Anklicken)
 - Eigene Fehlerseite, Rechtsklick-Menü, Vollbild für Videos
 
+## Glut-Tabs
+
+Tabs, die du länger nicht anschaust, glühen ab: Sie werden in der Leiste langsam blasser und kühler und fallen nach einer
+einstellbaren Zeit (30 Min. bis 1 Tag, Standard 3 Std.) als Glut in die Ablage neben dem Plus (bei seitlichen Tabs unter der Liste).
+Die Webseite wird dabei geschlossen, der Speicher ist frei. Ein Klick in der Ablage holt den Tab zurück.
+
+- Gezählt wird nur, solange Glimm läuft und die Bühne des Tabs zu sehen ist.
+- Nie betroffen: der offene Tab, Tabs mit Ton, Glimm-Seiten, private Fenster und festgehaltene Tabs (Rechtsklick auf den Tab › Festhalten).
+- Rechtsklick › „In die Glut legen“ legt einen Tab sofort ab. Einstellungen › Glut-Tabs schaltet alles aus oder ändert die Zeit.
+
+## Bühnen
+
+Bühnen sind eigene Arbeitsbereiche, z. B. „Arbeit“ und „Freizeit“. Jede hat ihr eigenes Design, ihre Akzentfarbe, Apps, Favoriten und Tabs.
+
+- Die Pille neben „Alle Tabs“ zeigt die aktuelle Bühne, Klick öffnet die Auswahl und „Neue Bühne“. Kürzel: Strg+Umschalt+1 … 9 (Mac: ⌘⌥1 … 9).
+- Beim Wechsel baut sich Glimm kurz im Design der Bühne neu auf.
+- Alle Bühnen teilen sich die Logins, außer man legt eine mit „Eigene Logins“ an (getrennte Cookies, z. B. für ein zweites Google-Konto; Erweiterungen laufen dort nicht).
+- Jedes Fenster zeigt eine Bühne, zwei Fenster können also zwei Bühnen zeigen. Verwalten unter Einstellungen › Bühnen.
+- Der Sync nimmt Bühnen mit Design, Apps und Favoriten mit, die Tabs bleiben auf jedem PC für sich.
+
 ## Sync zwischen PCs
 
 Unter **Einstellungen › Sync** auf jedem PC einmal „OneDrive nehmen“ (oder einen anderen Ordner, den Dropbox, Google Drive o. ä. abgleicht) – fertig, kein Konto nötig.
 
-- Abgeglichen werden Lesezeichen mit Ordnern, Favoriten, Apps, Design, Akzentfarbe, Aufbau, Suchmaschine und Werbeblocker.
+- Abgeglichen werden Lesezeichen mit Ordnern, Favoriten, Apps, Design, Akzentfarbe, Aufbau, Bühnen, Glut-Einstellung, Suchmaschine und Werbeblocker.
   Passwörter, Verlauf, offene Tabs und der Claude-Konnektor bleiben auf jedem PC für sich.
 - Glimm legt dafür den Unterordner `Glimm Sync` an. Jeder PC schreibt nur seine eigene Datei (`geraet-<id>.json`) und liest die der anderen,
   deshalb entstehen keine Konfliktkopien. Zusammengeführt wird Stück für Stück: das zuletzt Geänderte gewinnt, Gelöschtes bleibt gelöscht (`sync.js`).

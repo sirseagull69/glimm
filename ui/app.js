@@ -60,6 +60,10 @@ const SYMBOLE = {
   funke: 'M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4',
   griff: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   hoch: 'M6 15l6-6 6 6',
+  glut: 'M12 3c1.5 3.5 5.5 5.5 5.5 10.5a5.5 5.5 0 0 1-11 0c0-2.6 1.5-4.4 2.6-5.6.3 1.9 1.2 2.9 2.2 2.9-.3-2.9.2-5.5.7-7.8zM12 14.5c1.2 1.3 1.9 2.2 1.9 3.3a1.9 1.9 0 0 1-3.8 0c0-1.1.7-2 1.9-3.3z',
+  buehne: 'M3 5h18M3 19h18M5 5v14M19 5v14M5 5c1.5 4 3.8 6 7 6s5.5-2 7-6',
+  nadel: 'M9 4h6M10 4v5.5L7 14h10l-3-4.5V4M12 14v6',
+  asche: 'M4 18h16M7 15c1-1.3 2.6-1.3 3.6 0M13.4 15c1-1.3 2.6-1.3 3.6 0',
   ab: 'M6 9l6 6 6-6'
 };
 const PALETTE = ['#FF7557', '#8FB8FF', '#8EDDB0', '#F5C451', '#C9A7FF'];
@@ -326,6 +330,7 @@ function baue() {
   document.getElementById('leiste').append(
     teile.tabs,
     el('button', { klasse: 'ib plus', 'aria-label': 'Neuer Tab', title: 'Neuer Tab (Strg+T)', klick: () => { sende('neuerTab'); fokusAdresse(); } }, symbol('plus')),
+    teile.glut = el('button', { klasse: 'glutk', 'aria-label': 'Glut-Ablage', klick: (e) => glutMenue(e) }, el('span', { klasse: 'glutbild' }, symbol('glut')), el('span', { klasse: 'glutzahl' }), el('span', { klasse: 'glutname', text: 'Glut' })),
     el('div', { klasse: 'zieh' }),
     el('button', { klasse: 'fk', 'aria-label': 'Minimieren', klick: () => sende('fenster', { was: 'min' }) }, symbol('min')),
     teile.max,
@@ -388,7 +393,8 @@ function baue() {
   teile.privatHinweis = el('span', { klasse: 'pille privatpille', title: 'Privates Fenster: kein Verlauf, keine Cookies nach dem Schließen' }, symbol('maske'), 'Privat');
   teile.kiKnopf = el('button', { klasse: 'pille kiknopf', klick: () => sende('ki') });
   teile.claude = el('span', { klasse: 'pille claudepille', hidden: true, title: 'Claude bedient Glimm gerade über den Konnektor (Einstellungen › Claude)' }, symbol('funke'), 'Claude');
-  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.erw, teile.claude, teile.privatHinweis, teile.update, teile.kiKnopf, teile.alle, teile.fensterZeile, teile.ladebalken);
+  teile.buehne = el('button', { klasse: 'pille buehnepille', title: 'Bühne wechseln (' + (MAC ? '⌘⌥1 … 9' : 'Strg+Umschalt+1 … 9') + ')', klick: (e) => buehnenMenue(e) });
+  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.erw, teile.claude, teile.privatHinweis, teile.update, teile.kiKnopf, teile.buehne, teile.alle, teile.fensterZeile, teile.ladebalken);
 
   // App-Leiste
   const apps = document.getElementById('apps');
@@ -593,6 +599,9 @@ function wendeLayoutAn() {
     if (seitlich) ziel.insertBefore(teile.tabs, teile.luecke);
     else ziel.insertBefore(teile.tabs, ziel.firstChild);
   }
+  // Glut-Ablage: oben neben dem Plus, seitlich unter der Tab-Liste
+  if (seitlich && teile.glut.previousSibling !== teile.tabs) ziel.insertBefore(teile.glut, teile.luecke);
+  if (!seitlich && teile.glut.parentNode !== ziel) ziel.insertBefore(teile.glut, ziel.querySelector('.zieh'));
   teile.fensterZeile.hidden = !seitlich;
   teile.vor.hidden = l.vor === false;
   teile.neu.hidden = l.neuLaden === false;
@@ -741,6 +750,8 @@ function zeichne() {
   // Webseite sichtbar: Hintergrund-Animation darunter ist unsichtbar, also anhalten
   document.body.classList.toggle('webseite', !!(aktTab && !aktTab.intern && !aktTab.fehler && !aktTab.schlafend) && !z.uebersicht);
   zeichneLeiste();
+  zeichneGlut();
+  zeichneBuehne();
   zeichneZeile();
   zeichneHinweis();
   zeichneFind();
@@ -751,6 +762,9 @@ function zeichne() {
   zeichneInhalt();
   zeichneKi();
   if (warEinrichtung && !einrichtung && bauGewuenscht) { bauGewuenscht = false; spieleAufbau(); }
+  // Andere Bühne: Glimm baut sich in ihrem Design kurz neu auf
+  if (letzteBuehne && letzteBuehne !== z.bereich && !einrichtung && !z.privat) spieleUmbau(b);
+  letzteBuehne = z.bereich;
   // Neues Design gewählt: Glimm baut sich darin einmal neu auf
   const designJetzt = design + '|' + (design === 'eigen' ? eg : '');
   if (bauNachDesign && Date.now() - bauNachDesign < 3000 && letztesDesign && designJetzt !== letztesDesign && !einrichtung) { bauNachDesign = 0; spieleAufbau(); }
@@ -821,6 +835,8 @@ function baueTab(id) {
       ['Duplizieren', 'kopie', () => sende('tabDuplizieren', { id: id })],
       mehrere ? ['In neues Fenster', 'fenster2', () => sende('tabInFenster', { id: id })] : null,
       t && /^https?:/i.test(t.url) ? ['Zu den Favoriten', 'stern', () => sende('favHinzu', { name: t.titel, url: t.url })] : null,
+      t && !t.intern && z.einst.glutAn && !z.privat ? [t.fest ? 'Nicht mehr festhalten' : 'Festhalten (glüht nie ab)', 'nadel', () => sende('tabFest', { id: id })] : null,
+      t && /^https?:/i.test(t.url) && !z.privat ? ['In die Glut legen', 'glut', () => sende('tabAblegen', { id: id })] : null,
       '-',
       mehrere ? ['Andere Tabs schließen', 'x', () => sende('andereSchliessen', { id: id })] : null,
       ['Tab schließen', 'x', () => schliesseTab(id), true],
@@ -873,7 +889,8 @@ function zeichneLeiste() {
   for (const [id, k] of tabKnoten) {
     if (ids.has(id)) continue;
     tabKnoten.delete(id);
-    geist(k.el);
+    if ((z.glut || []).some((g) => g.tabId === id)) glutFlug(k.el);
+    else geist(k.el);
     k.el.remove();
   }
   liste.forEach((t) => {
@@ -884,7 +901,15 @@ function zeichneLeiste() {
       if (!ersteLeiste) neue.push(k.el);
     }
     const an = t.id === z.aktiv && !z.uebersicht;
-    const sig = [an, t.laedt, t.titel, t.symbol, t.url, t.ton, t.intern, z.bereiche[0] && z.bereiche[0].farbe, t.symbol ? '' : logoStand].join('|');
+    // Glut-Tabs: ungenutzte Tabs werden blasser und kühler, bevor sie in die Ablage fallen
+    const kuehl = an ? 0 : (t.kuehl || 0);
+    if (k.kuehl !== kuehl) {
+      k.kuehl = kuehl;
+      k.el.style.setProperty('--kuehl', kuehl);
+      k.el.classList.toggle('kuehl', kuehl > 0);
+      k.el.classList.toggle('fastglut', kuehl >= 0.8);
+    }
+    const sig = [an, t.laedt, t.titel, t.symbol, t.url, t.ton, t.intern, t.fest, z.bereiche[0] && z.bereiche[0].farbe, t.symbol ? '' : logoStand].join('|');
     if (k.sig !== sig) {
       k.lud = k.warLaden && !t.laedt;
       k.warLaden = !!t.laedt;
@@ -896,6 +921,7 @@ function zeichneLeiste() {
         t.laedt ? orbit() : (() => { const f = fav(t); if (k.lud) f.classList.add('ueber'); return f; })(),
         el('span', { klasse: 'el', text: t.titel || 'Neuer Tab', stil: { flex: '1' } }),
         t.ton ? symbol('ton') : null,
+        t.fest ? el('span', { klasse: 'festz', title: 'Festgehalten: glüht nie ab' }, symbol('nadel')) : null,
         k.zu].filter(Boolean));
     }
   });
@@ -1113,8 +1139,8 @@ function zeichneUebersicht() {
   // linke Spalte
   const s = teile.seitenl;
   s.replaceChildren();
-  if (z.bereiche.length > 1) {
-    s.append(el('div', { klasse: 'lbl', text: 'Bereiche' }));
+  if (z.bereiche.length > 1 && !z.privat) {
+    s.append(el('div', { klasse: 'lbl', text: 'Bühnen' }));
     z.bereiche.forEach((b) => {
       const n = z.tabs.filter((t) => t.bereich === b.id).length;
       s.append(el('button', { klasse: 'ber' + (b.id === z.bereich ? ' an' : ''), klick: () => sende('bereich', { id: b.id }) },
@@ -1281,20 +1307,22 @@ function zeichneEinstellungen() {
   };
   const schalter = (an, typ, name) => el('button', { klasse: 'tg' + (an ? ' an' : ''), 'aria-label': name, 'aria-pressed': an ? 'true' : 'false', klick: () => sende(typ) });
   const loesch = (was, text) => el('button', { klasse: 'knopf2' + (bestaetigung === was ? ' warn' : ''), text: loeschKnopfText(was, text), klick: () => bestaetige(was) });
-  const kuerzel = [['Strg+T', 'Neuer Tab'], ['Strg+W', 'Tab schließen'], ['Strg+N', 'Neues Fenster'], ['Strg+Umschalt+N', 'Privates Fenster'], ['Tab rausziehen', 'Eigenes Fenster'], ['Strg+Umschalt+T', 'Tab wieder öffnen'], ['Strg+L', 'Adresszeile'], ['Strg+F', 'Auf der Seite suchen'], ['Strg+D', 'Lesezeichen setzen'], ['Strg+Umschalt+O', 'Lesezeichen'], ['Strg+Umschalt+A', 'Alle Tabs'], ['Strg+Umschalt+K', 'KI-Seite'], ['Strg+Tab', 'Nächster Tab'], ['Strg+H', 'Verlauf'], ['Strg+J', 'Downloads'], ['Strg+,', 'Einstellungen'], ['F5', 'Neu laden'], ['F11', 'Vollbild'], ['F12', 'Entwicklerwerkzeuge']];
+  const kuerzel = [['Strg+T', 'Neuer Tab'], ['Strg+W', 'Tab schließen'], ['Strg+N', 'Neues Fenster'], ['Strg+Umschalt+N', 'Privates Fenster'], ['Tab rausziehen', 'Eigenes Fenster'], ['Strg+Umschalt+T', 'Tab wieder öffnen'], ['Strg+L', 'Adresszeile'], ['Strg+F', 'Auf der Seite suchen'], ['Strg+D', 'Lesezeichen setzen'], ['Strg+Umschalt+O', 'Lesezeichen'], ['Strg+Umschalt+A', 'Alle Tabs'], ['Strg+Umschalt+1 … 9', 'Bühne wechseln'], ['Strg+Umschalt+K', 'KI-Seite'], ['Strg+Tab', 'Nächster Tab'], ['Strg+H', 'Verlauf'], ['Strg+J', 'Downloads'], ['Strg+,', 'Einstellungen'], ['F5', 'Neu laden'], ['F11', 'Vollbild'], ['F12', 'Entwicklerwerkzeuge']];
   const tasten = el('div', { klasse: 'tasten' });
   kuerzel.forEach((k) => tasten.append(el('span', { klasse: 'taste', text: k[0] }), el('span', { klasse: 'leise', text: k[1] })));
 
   teile.eInhalt.replaceChildren(
     el('div', { klasse: 'seitenkopf' }, el('div', {}, el('h1', { text: 'Einstellungen' }), el('div', { klasse: 'leise unter', text: 'Mach Glimm zu deinem.' }))),
     karte('Aussehen',
-      zeile('Design', 'Fertige Designs oder „Eigenes“: Grundfarbe wählen, Glimm baut daraus das ganze Design.', designs),
+      zeile('Design', 'Fertige Designs oder „Eigenes“: Grundfarbe wählen, Glimm baut daraus das ganze Design.' + (z.bereiche.length > 1 ? ' Gilt für die Bühne „' + b.name + '“.' : ''), designs),
       zeile('Akzentfarbe', 'Färbt Knöpfe, Markierungen und die Flamme. Zweifarbige Akzente laufen als Verlauf.', farben),
       zeile('Animationen', (MAC ? '„Wie macOS“ schaltet sie ab, wenn in den Systemeinstellungen „Bewegung reduzieren“ an ist.' : '„Wie Windows“ schaltet sie ab, wenn Windows-Animationen aus sind, wie oft auf Firmenrechnern.'), animationen)),
     karte('Passwörter',
       zeile('Passwörter speichern', z.pw && z.pw.moeglich ? 'Glimm fragt nach dem Anmelden, ob es das Passwort speichern soll, und füllt es beim nächsten Mal ein. ' + (MAC ? 'Verschlüsselt, der Schlüssel liegt im Mac-Schlüsselbund.' : 'Verschlüsselt mit deinem Windows-Konto.') : 'Auf diesem Gerät ist keine Verschlüsselung verfügbar, deshalb speichert Glimm keine Passwörter.', el('button', { klasse: 'tg' + (z.einst.passwoerter !== false ? ' an' : ''), 'aria-label': 'Passwörter speichern', 'aria-pressed': z.einst.passwoerter !== false ? 'true' : 'false', klick: () => sende('passwoerter') })),
       ...((z.pw && z.pw.liste) || []).map((p, i) => zeile(p.host, p.user || 'ohne Benutzername', el('button', { klasse: 'knopf2', klick: () => sende('pwWeg', { index: i }) }, symbol('muell'), 'Löschen')))),
     karteKi(),
+    karteGlut(schalter),
+    karteBuehnen(),
     karteClaude(schalter),
     karteSync(),
     karte('Erweiterungen', zeile('Chrome-Erweiterungen', 'Dark Reader, Bitwarden und Co. aus dem Chrome Web Store. Installieren, an- und ausschalten, entfernen.', el('button', { klasse: 'knopf2', klick: () => sende('seite', { name: 'erweiterungen' }) }, 'Verwalten', symbol('pfeil')))),
@@ -2201,7 +2229,7 @@ function spieleAufbau() {
   const spaeter = (ms, fn) => uhren.push(setTimeout(fn, ms));
   // Statuszeile zum Takt der Teile
   [[2500, 'Rahmen wird aufgestellt'], [3100, 'Leiste wird eingesetzt'], [3700, 'Apps ziehen ein'], [5100, 'Adresszeile wird verlegt'],
-    [5800, 'KI zieht ein'], [6250, 'Tabs werden eingehängt'], [6600, 'Bühne wird aufgezogen'], [7600, mitKi ? 'KI-Seite fährt herein' : 'Begrüßung wird geschrieben'], [8100, 'Suche wird verlegt'],
+    [5800, 'KI zieht ein'], [6250, 'Tabs werden eingehängt'], [6600, 'Bühne wird aufgezogen'], [7100, 'Glut wird angefacht'], [7600, mitKi ? 'KI-Seite fährt herein' : 'Begrüßung wird geschrieben'], [8100, 'Suche wird verlegt'],
     [8500, 'Favoriten rücken ein'], [9600, 'Fertig ✦']].forEach(([ms, t]) => {
     spaeter(ms, () => status.children[1].replaceWith(el('span', { text: t })));
   });
@@ -2240,6 +2268,30 @@ function spieleAufbau() {
   funkenBei('#zeile > .adr', 5600 + 110 * 3, 0, 380, 9);
   funkenBei('.tabs .tab', 6100, 160, 420, 6);
   funkenBei('#start .favk', 8500, 120, 420, 6);
+  // Bühnen-Pille: ihr Punkt sprüht beim Aufpoppen in der Akzentfarbe
+  const pillenStelle = [...document.querySelectorAll('#zeile > *')].indexOf(teile.buehne);
+  if (pillenStelle >= 0 && !teile.buehne.hidden) spaeter(5600 + pillenStelle * 110 + 350, () => {
+    const p = teile.buehne.querySelector('.punkt');
+    const r = p ? p.getBoundingClientRect() : null;
+    if (r && r.width) funken(r.left + r.width / 2, r.top + r.height / 2, 8, 24);
+  });
+  // Glut-Ablage: ein Glutkorn springt aus der Flamme in der Leiste hinüber und facht sie an
+  if (!teile.glut.hidden) spaeter(7100, () => {
+    const von = document.querySelector('#apps .heim .flamme');
+    const nach = teile.glut.querySelector('.glutbild');
+    const a = von && von.getBoundingClientRect(), b = nach && nach.getBoundingClientRect();
+    if (!a || !b || !a.width || !b.width) return;
+    const korn = el('i', { klasse: 'glutkorn' });
+    const sx = a.left + a.width / 2, sy = a.top + a.height / 2;
+    Object.assign(korn.style, { left: sx - 5 + 'px', top: sy - 5 + 'px' });
+    document.body.append(korn);
+    const dx = b.left + b.width / 2 - sx, dy = b.top + b.height / 2 - sy;
+    korn.animate([
+      { transform: 'translate(0, 0) scale(.4)', opacity: 0 },
+      { transform: 'translate(' + dx * 0.45 + 'px, ' + (dy * 0.45 - 60) + 'px) scale(1.2)', opacity: 1, offset: 0.45 },
+      { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.8)', opacity: 1 }
+    ], { duration: 650, easing: 'cubic-bezier(.45, 0, .25, 1)', fill: 'forwards' }).onfinish = () => { korn.remove(); glutLodern(); };
+  });
   // Bühne: eine glühende Naht zieht sich quer durch, dann öffnet sich der Bereich nach oben und unten
   if (inhaltZiel.width) {
     const naht = el('div', { klasse: 'baunaht' });
@@ -2346,7 +2398,7 @@ function spieleAufbau() {
     document.removeEventListener('keydown', ueberspringe, true);
     document.body.classList.remove('aufbau');
     vorhang.remove(); status.remove();
-    document.querySelectorAll('.funke, .baunaht, .flamme.flieger, .kiorbit').forEach((x) => x.remove());
+    document.querySelectorAll('.funke, .baunaht, .flamme.flieger, .kiorbit, .glutkorn').forEach((x) => x.remove());
     if (mitKi) sende('kiBau', { an: false });
     if (ueberschrift) ueberschrift.textContent = ueberText;
     platzhalter.forEach(([x, satz]) => { x.placeholder = satz; });
@@ -2418,6 +2470,245 @@ function funken(x, y, anzahl, weite) {
 }
 
 
+/* ---------- Glut-Tabs ----------
+   Ungenutzte Tabs glühen ab (main.js zählt die Ruhezeit) und fallen in die Glut-Ablage
+   neben den Tabs. Hier: Ablage-Knopf, Menü zum Zurückholen und der Flug in die Glut. */
+const GLUT_TEXTE = { 30: '30 Min.', 60: '1 Std.', 180: '3 Std.', 480: '8 Std.', 1440: '1 Tag' };
+let glutZahlVorher = -1;
+function zeichneGlut() {
+  const k = teile.glut;
+  const liste = z.glut || [];
+  k.hidden = z.einst.glutAn === false || !!z.privat;
+  const n = liste.length;
+  k.classList.toggle('leer', !n);
+  k.querySelector('.glutzahl').textContent = n ? String(n) : '';
+  const zeit = GLUT_TEXTE[z.einst.glutZeit] || '3 Std.';
+  k.title = n ? n + (n === 1 ? ' Tab glimmt' : ' Tabs glimmen') + ' in der Ablage – Klick holt sie zurück' : 'Glut-Ablage: Tabs, die du ' + zeit + ' nicht anschaust, glühen ab und landen hier';
+  // Neue Glut ohne sichtbaren Flug (z. B. andere Bühne): kurz auflodern
+  if (glutZahlVorher >= 0 && n > glutZahlVorher && !k.dataset.fliegt) glutLodern();
+  glutZahlVorher = n;
+}
+function glutLodern() {
+  const k = teile.glut;
+  k.classList.remove('lodert');
+  void k.offsetWidth;
+  k.classList.add('lodert');
+  const r = k.querySelector('.glutbild').getBoundingClientRect();
+  if (r.width) funken(r.left + r.width / 2, r.top + r.height / 2, 8, 22);
+}
+// Der Tab verglüht: Abbild wird glühend, schrumpft zu einem Funken und fliegt im Bogen in die Ablage
+function glutFlug(knoten) {
+  const ziel = teile.glut.querySelector('.glutbild').getBoundingClientRect();
+  if (!animiert() || !knoten.isConnected || !ziel.width) { geist(knoten); return; }
+  const r = knoten.getBoundingClientRect();
+  if (!r.width) return;
+  const g = knoten.cloneNode(true);
+  g.classList.remove('zieht', 'ziel-l', 'ziel-r', 'an');
+  g.classList.add('verglueht');
+  Object.assign(g.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', pointerEvents: 'none', zIndex: '40', maxWidth: 'none' });
+  document.body.append(g);
+  teile.glut.dataset.fliegt = '1';
+  // 1. aufglühen und zusammenschrumpfen
+  g.animate([{ transform: 'none', opacity: 1 }, { transform: 'scale(.92)', opacity: 1, offset: 0.35 }, { transform: 'scale(.2, .5)', opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.5, 0, .75, 0)', fill: 'forwards' }).onfinish = () => g.remove();
+  // 2. ein Glutkorn fliegt im Bogen in die Ablage
+  const korn = el('i', { klasse: 'glutkorn' });
+  const sx = r.left + r.width / 2, sy = r.top + r.height / 2;
+  const ex = ziel.left + ziel.width / 2, ey = ziel.top + ziel.height / 2;
+  Object.assign(korn.style, { left: sx - 5 + 'px', top: sy - 5 + 'px' });
+  const dx = ex - sx, dy = ey - sy;
+  const hoch = Math.min(70, 24 + Math.abs(dx) * 0.12);
+  setTimeout(() => {
+    document.body.append(korn);
+    funken(sx, sy, 6, 18);
+    korn.animate([
+      { transform: 'translate(0, 0) scale(.6)', opacity: 0 },
+      { transform: 'translate(' + dx * 0.5 + 'px, ' + (dy * 0.5 - hoch) + 'px) scale(1.15)', opacity: 1, offset: 0.5 },
+      { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.7)', opacity: 1 }
+    ], { duration: 620, easing: 'cubic-bezier(.45, 0, .25, 1)', fill: 'forwards' }).onfinish = () => {
+      korn.remove();
+      delete teile.glut.dataset.fliegt;
+      glutLodern();
+    };
+  }, 300);
+}
+function glutMenue(e) {
+  const liste = z.glut || [];
+  const zeit = GLUT_TEXTE[z.einst.glutZeit] || '3 Std.';
+  const eintraege = liste.map((g) => {
+    const weg = el('span', { klasse: 'zu', role: 'button', 'aria-label': 'Ausblasen', title: 'Ausblasen (endgültig weg)' }, symbol('x'));
+    weg.addEventListener('click', (ev) => { ev.stopPropagation(); sende('glutWeg', { id: g.id }); zeile.remove(); if (!knoten.querySelector('.glutein')) schliesseMenue(); });
+    const zeile = el('button', { klasse: 'keintrag glutein', role: 'menuitem', title: g.url, klick: () => { schliesseMenue(); sende('glutHolen', { id: g.id }); } },
+      fav({ url: g.url, titel: g.titel, symbol: g.symbol }),
+      el('span', { klasse: 'gtext' }, el('b', { text: g.titel || host(g.url) }), el('small', { text: host(g.url) + ' · ' + vorWann(g.zeit) })),
+      weg);
+    return zeile;
+  });
+  const knoten = el('div', { klasse: 'kmenue glutmenue', role: 'menu' },
+    el('div', { klasse: 'gkopf' }, el('span', { klasse: 'glutbild' }, symbol('glut')), el('div', {},
+      el('b', { text: 'Glut' }),
+      el('small', { text: liste.length ? (liste.length === 1 ? '1 Tab glimmt noch – Klick holt ihn zurück' : liste.length + ' Tabs glimmen noch – Klick holt sie zurück') : 'Noch alles kalt hier' }))),
+    liste.length ? el('div', { klasse: 'gliste scroll' }, ...eintraege)
+      : el('div', { klasse: 'gleer' }, el('span', { text: 'Tabs, die du ' + zeit + ' nicht anschaust, werden langsam blasser und fallen dann hier rein. So bleibt die Leiste aufgeräumt und Glimm spart Speicher.' })),
+    el('div', { klasse: 'kknoepfe' },
+      el('button', { type: 'button', klasse: 'ib klein', 'aria-label': 'Glut einstellen', title: 'Nach ' + zeit + ' ohne Blick in die Glut. Zeit ändern oder ausschalten', klick: () => { schliesseMenue(); sende('seite', { name: 'einstellungen' }); } }, symbol('zahnrad')),
+      liste.length > 1 ? el('button', { type: 'button', klasse: 'knopf2', klick: () => { schliesseMenue(); sende('glutLeeren'); } }, 'Alle ausblasen') : null,
+      liste.length > 1 ? el('button', { type: 'button', klasse: 'knopf2 voll', klick: () => { schliesseMenue(); sende('glutAlle'); } }, 'Alle zurückholen') : null));
+  // Menü klappt unter dem Knopf auf (seitlich: daneben)
+  const r = teile.glut.getBoundingClientRect();
+  const seitlich = document.body.classList.contains('t-seitlich');
+  const rechts = document.body.classList.contains('l-rechts');
+  oeffneSchwebend({ preventDefault() {}, stopPropagation() {}, clientX: seitlich ? (rechts ? r.left - 330 : r.right + 8) : r.left, clientY: seitlich ? r.top : r.bottom + 6 }, knoten);
+  e.stopPropagation();
+}
+
+/* ---------- Bühnen ----------
+   Eigene Arbeitsbereiche mit eigenem Design, eigenen Apps und Tabs. Die Pille neben „Alle Tabs“
+   zeigt die aktuelle Bühne, Klick öffnet die Auswahl. Beim Wechsel baut sich Glimm kurz neu auf. */
+let letzteBuehne = '';
+const BUEHNEN_VORSCHLAEGE = [['Arbeit', 'nebel', '#7C7CFF'], ['Freizeit', 'pflaume', '#FF7557,#F5C451'], ['Zocken', 'mitternacht', '#8FB8FF,#C9A7FF'], ['Uni', 'sand', '#E8603C'], ['Familie', 'rose', '#FF8FB1']];
+function zeichneBuehne() {
+  const b = z.bereiche.find((x) => x.id === z.bereich) || z.bereiche[0];
+  teile.buehne.hidden = !!z.privat;
+  const sig = b.id + '|' + b.name + '|' + b.farbe + '|' + z.bereiche.length;
+  if (teile.buehne.dataset.sig === sig) return;
+  teile.buehne.dataset.sig = sig;
+  teile.buehne.replaceChildren(el('span', { klasse: 'punkt', stil: { background: farbFlaeche(b.farbe) } }), el('span', { klasse: 'bname', text: b.name }), symbol('ab'));
+  teile.buehne.setAttribute('aria-label', 'Bühne: ' + b.name);
+}
+function designName(id) { const d = DESIGNS.find((x) => x[0] === id); return d ? d[1] : 'Eigenes'; }
+function buehnenMenue(e) {
+  const knoten = el('div', { klasse: 'kmenue buehnenmenue', role: 'menu' },
+    el('div', { klasse: 'lbl', text: 'Bühnen' }),
+    ...z.bereiche.map((b, i) => el('button', { klasse: 'keintrag bein' + (b.id === z.bereich ? ' an' : ''), role: 'menuitem', klick: () => { schliesseMenue(); if (b.id !== z.bereich) sende('bereich', { id: b.id }); } },
+      el('span', { klasse: 'bmini', stil: { background: designFarbe(b) } }, el('i', { stil: { background: farbFlaeche(b.farbe) } })),
+      el('span', { klasse: 'gtext' }, el('b', { text: b.name }), el('small', { text: b.tabs + (b.tabs === 1 ? ' Tab' : ' Tabs') + ' · ' + designName(b.design) + (b.eigeneLogins ? ' · eigene Logins' : '') })),
+      b.id === z.bereich ? symbol('haken') : el('span', { klasse: 'taste klein', text: i < 9 ? (MAC ? '⌘⌥' : 'Strg+⇧+') + (i + 1) : '' }))),
+    el('div', { klasse: 'ktrenner' }),
+    z.bereiche.length < 8 ? el('button', { klasse: 'keintrag', role: 'menuitem', klick: (ev) => neueBuehne(ev) }, symbol('plus'), el('span', { text: 'Neue Bühne …' })) : null,
+    el('button', { klasse: 'keintrag', role: 'menuitem', klick: () => { schliesseMenue(); sende('seite', { name: 'einstellungen' }); } }, symbol('regler'), el('span', { text: 'Bühnen verwalten' })));
+  const r = teile.buehne.getBoundingClientRect();
+  oeffneSchwebend({ preventDefault() {}, stopPropagation() {}, clientX: r.left, clientY: r.bottom + 6 }, knoten);
+  e.stopPropagation();
+}
+function designFarbe(b) {
+  if (b.design === 'eigen') return b.eigeneFarbe || '#2B3A4A';
+  const d = DESIGNS.find((x) => x[0] === b.design);
+  return d ? d[2] : '#363034';
+}
+// Kleines Formular: Name, Design, Akzent, eigene Logins
+function neueBuehne(ev) {
+  const wahl = { design: z.einst.design || 'daemmerung', farbe: PALETTE[(z.bereiche.length) % PALETTE.length], logins: false };
+  const name = el('input', { type: 'text', spellcheck: 'false', placeholder: 'z. B. Arbeit', maxlength: '30', 'aria-label': 'Name der Bühne' });
+  const designs = el('div', { klasse: 'bdesigns' });
+  const akzente = el('div', { klasse: 'bakzente' });
+  const vorschau = el('div', { klasse: 'bvorschau' });
+  const zeichneWahl = () => {
+    designs.replaceChildren(...DESIGNS.map((d) => el('button', { type: 'button', klasse: 'bdk' + (wahl.design === d[0] ? ' an' : ''), title: d[1], 'aria-label': d[1], stil: { background: d[2] }, klick: () => { wahl.design = d[0]; zeichneWahl(); } }, el('i', { stil: { background: d[4] } }))));
+    akzente.replaceChildren(...[...PALETTE, '#FF7557,#F5C451', '#8EDDB0,#8FB8FF', '#C9A7FF,#FF8FB1'].map((f) => el('button', { type: 'button', klasse: 'sw' + (f.includes(',') ? ' zwei' : '') + (wahl.farbe === f ? ' an' : ''), 'aria-label': 'Akzent', stil: { background: farbFlaeche(f) }, klick: () => { wahl.farbe = f; zeichneWahl(); } })));
+    const d = DESIGNS.find((x) => x[0] === wahl.design) || DESIGNS[3];
+    vorschau.replaceChildren(miniVorschau(d[0], wahl.farbe, layout(), true));
+    logins.className = 'tg' + (wahl.logins ? ' an' : '');
+    logins.setAttribute('aria-pressed', wahl.logins ? 'true' : 'false');
+  };
+  const logins = el('button', { type: 'button', klasse: 'tg', 'aria-label': 'Eigene Logins', klick: () => { wahl.logins = !wahl.logins; zeichneWahl(); } });
+  const vorschlaege = el('div', { klasse: 'filter' }, ...BUEHNEN_VORSCHLAEGE.filter((v) => !z.bereiche.some((b) => b.name === v[0])).slice(0, 4).map((v) =>
+    el('button', { type: 'button', klasse: 'fch', text: v[0], klick: () => { name.value = v[0]; wahl.design = v[1]; wahl.farbe = v[2]; zeichneWahl(); name.focus(); } })));
+  const form = el('form', { klasse: 'kmenue kbearb bneu' },
+    el('div', { klasse: 'lbl', text: 'Neue Bühne' }),
+    el('label', {}, el('span', { text: 'Name' }), name),
+    vorschlaege,
+    el('div', { klasse: 'bteil' }, el('span', { klasse: 'leise', text: 'Design' }), designs),
+    el('div', { klasse: 'bteil' }, el('span', { klasse: 'leise', text: 'Akzent' }), akzente),
+    vorschau,
+    el('div', { klasse: 'schalterz' }, el('div', { klasse: 'etext' }, el('b', { text: 'Eigene Logins' }), el('span', { klasse: 'leise', text: 'Getrennte Cookies, z. B. für ein zweites Google-Konto. Erweiterungen laufen dann dort nicht.' })), logins),
+    el('div', { klasse: 'kknoepfe' },
+      el('button', { type: 'button', klasse: 'knopf2', text: 'Abbrechen', klick: () => schliesseMenue() }),
+      el('button', { type: 'submit', klasse: 'knopf2 voll' }, symbol('buehne'), 'Aufbauen')));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!name.value.trim()) { name.focus(); return; }
+    schliesseMenue();
+    sende('buehneNeu', { name: name.value.trim(), design: wahl.design, farbe: wahl.farbe, eigeneLogins: wahl.logins });
+  });
+  zeichneWahl();
+  const r = teile.buehne.getBoundingClientRect();
+  oeffneSchwebend({ preventDefault() {}, stopPropagation() {}, clientX: r.left - 120, clientY: r.bottom + 6 }, form);
+  if (ev) ev.stopPropagation();
+  name.focus();
+}
+// Bühnenwechsel: Vorhang im neuen Design mit dem Namen, dann fallen die Teile im Schnelldurchlauf ein
+function spieleUmbau(b) {
+  if (!animiert() || laufenderBau) return;
+  const nummeriere = (auswahl) => [...document.querySelectorAll(auswahl)].forEach((e, i) => e.style.setProperty('--i', i));
+  nummeriere('#apps .heim, #apps .neutab, #apps .appleiste .app, #apps .unten .app');
+  nummeriere('.tabs .tab');
+  nummeriere('#zeile > *');
+  nummeriere('#start .favk');
+  const t = z.tabs.find((x) => x.id === z.aktiv);
+  const ueber = !!(t && !t.intern && !t.fehler && !t.schlafend && !z.uebersicht);
+  if (ueber) sende('ueberlagerung', { an: true });
+  // KI-Seite ist eine eigene Ebene über der Oberfläche: während des Umbaus kurz wegnehmen
+  const mitKi = document.body.classList.contains('ki-an');
+  if (mitKi) sende('kiBau', { an: true });
+  const wort = el('h2', {}, ...[...b.name].map((c, j) => el('span', { klasse: 'bauzeichen', text: c, stil: { '--j': j } })));
+  const vorhang = el('div', { id: 'umbau' }, el('div', { klasse: 'lbl', text: 'Bühne' }), wort, el('div', { klasse: 'umlinie' }, el('i')));
+  document.body.append(vorhang);
+  document.body.classList.add('umbau');
+  const uhren = [];
+  const spaeter = (ms, fn) => uhren.push(setTimeout(fn, ms));
+  // Funken, wenn die Teile aufsetzen
+  spaeter(900, () => {
+    const p = teile.buehne.getBoundingClientRect();
+    if (p.width) funken(p.left + 14, p.top + p.height / 2, 10, 30);
+  });
+  document.querySelectorAll('.tabs .tab').forEach((x, i) => spaeter(1150 + i * 70, () => { const r = x.getBoundingClientRect(); if (r.width && i < 8) funken(r.left + r.width / 2, r.top + r.height / 2, 4, 18); }));
+  spaeter(1500, () => {
+    const r = document.getElementById('inhalt').getBoundingClientRect();
+    for (let i = 0; i < 3; i++) setTimeout(() => funken(r.left + r.width * (0.25 + Math.random() * 0.5), r.top + r.height * (0.2 + Math.random() * 0.3), 8, 46), i * 90);
+  });
+  const beende = () => {
+    if (laufenderBau !== bau) return;
+    laufenderBau = null;
+    uhren.forEach(clearTimeout);
+    document.removeEventListener('mousedown', ueberspringe, true);
+    document.removeEventListener('keydown', ueberspringe, true);
+    document.body.classList.remove('umbau');
+    vorhang.remove();
+    if (ueber) sende('ueberlagerung', { an: false });
+    if (mitKi) sende('kiBau', { an: false });
+  };
+  const ueberspringe = (e) => { if (e.type === 'keydown' && ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return; beende(); };
+  const bau = { beende: beende };
+  laufenderBau = bau;
+  setTimeout(() => { document.addEventListener('mousedown', ueberspringe, true); document.addEventListener('keydown', ueberspringe, true); }, 200);
+  spaeter(2300, beende);
+}
+// Einstellungen: Karten für Glut-Tabs und Bühnen
+function karteGlut(schalter) {
+  const zeiten = el('div', { klasse: 'filter' }, ...Object.keys(GLUT_TEXTE).map((m) =>
+    el('button', { klasse: 'fch' + (Number(m) === z.einst.glutZeit ? ' an' : ''), text: GLUT_TEXTE[m], klick: () => sende('glutZeit', { min: Number(m) }) })));
+  return karte('Glut-Tabs',
+    zeile('Ungenutzte Tabs abglühen lassen', 'Tabs, die du länger nicht anschaust, werden langsam blasser und fallen dann als Glut in die Ablage neben den Tabs. Ein Klick holt sie zurück. Hält die Leiste aufgeräumt und spart Speicher.', schalter(z.einst.glutAn !== false, 'glutAn', 'Glut-Tabs')),
+    z.einst.glutAn !== false ? zeile('Ab in die Glut nach', 'Gezählt wird nur, solange Glimm offen ist. Nie betroffen: Tabs mit Ton, festgehaltene Tabs (Rechtsklick › Festhalten), Glimm-Seiten und private Fenster.', zeiten) : null);
+}
+function karteBuehnen() {
+  const reihen = z.bereiche.map((b, i) => {
+    const knoepfe = el('div', { klasse: 'filter' },
+      b.id === z.bereich ? el('span', { klasse: 'leise', text: 'Gerade hier' }) : el('button', { klasse: 'knopf2', klick: () => sende('bereich', { id: b.id }) }, 'Wechseln'),
+      el('button', { klasse: 'ib klein', 'aria-label': 'Umbenennen', title: 'Umbenennen', klick: (e) => frageName(e, 'Bühne umbenennen', b.name, 'Speichern', (n) => sende('buehneName', { id: b.id, name: n })) }, symbol('stift')),
+      b.id !== 'privat' && i > 1 ? el('button', { klasse: 'ib klein', 'aria-label': 'Nach oben', title: 'Nach oben', klick: () => sende('buehneSchieben', { id: b.id, richtung: -1 }) }, symbol('hoch')) : null,
+      b.id !== 'privat' ? el('button', { klasse: 'knopf2' + (bestaetigung === 'buehne-' + b.id ? ' warn' : ''), title: 'Bühne mit ihren Tabs löschen', klick: () => bestaetigeDann('buehne-' + b.id, () => sende('buehneWeg', { id: b.id })) }, symbol('muell'), bestaetigung === 'buehne-' + b.id ? 'Wirklich?' : '') : null);
+    return el('div', { klasse: 'ezeile' },
+      el('span', { klasse: 'bmini gross', stil: { background: designFarbe(b) } }, el('i', { stil: { background: farbFlaeche(b.farbe) } })),
+      el('div', { klasse: 'etext' }, el('b', { text: b.name }), el('span', { klasse: 'leise', text: b.tabs + (b.tabs === 1 ? ' Tab' : ' Tabs') + ' · Design ' + designName(b.design) + (b.eigeneLogins ? ' · eigene Logins' : ' · gemeinsame Logins') })),
+      knoepfe);
+  });
+  return karte('Bühnen',
+    el('div', { klasse: 'leise', text: 'Jede Bühne hat ihr eigenes Design, ihre Akzentfarbe, Apps und Tabs, z. B. „Arbeit“ und „Freizeit“. Design, Akzent und Apps stellst du ein, während du auf der Bühne bist. Wechseln mit der Pille neben „Alle Tabs“ oder ' + (MAC ? '⌘⌥1 bis 9.' : 'Strg+Umschalt+1 bis 9.') }),
+    ...reihen,
+    z.bereiche.length < 8 ? el('div', { klasse: 'filter' }, el('button', { klasse: 'knopf2 voll', klick: (e) => neueBuehne(e) }, symbol('plus'), 'Neue Bühne')) : null);
+}
+
 /* ---------- Rechtsklick-Menü und kleines Bearbeiten-Fenster ----------
    Liegt das Menü über einer Webseite, muss die Seite kurz zur Seite (wie bei den
    Vorschlägen der Adresszeile), sonst läge sie darüber. */
@@ -2441,7 +2732,8 @@ function schliesseMenue() {
 }
 function platziere(knoten, x, y) {
   document.body.append(knoten);
-  const r = knoten.getBoundingClientRect();
+  // offsetWidth statt getBoundingClientRect: das Menü startet leicht verkleinert (Einblende-Animation)
+  const r = { width: knoten.offsetWidth, height: knoten.offsetHeight };
   const nx = Math.min(x, window.innerWidth - r.width - 8);
   const ny = y + r.height > window.innerHeight - 8 ? Math.max(8, y - r.height) : y;
   knoten.style.left = Math.max(8, nx) + 'px';

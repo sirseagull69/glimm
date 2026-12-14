@@ -34,10 +34,18 @@ const LINKS = 60;  // App-Leiste
 const RAND = 10;   // Abstand rechts und unten
 const ECKE = 14;
 
-// Bereiche (getrennte Logins) sind im Code vorbereitet, aktuell gibt es nur einen.
-const BEREICHE = [
-  { id: 'privat', name: 'Privat', farbe: '#FF7557' }
-];
+// Bühnen: eigene Arbeitsbereiche (z. B. Arbeit, Freizeit) mit eigenem Design, eigenen Apps und Tabs.
+// Intern heißen sie „Bereich“. Die erste Bühne hat die ID 'privat' (so hieß der einzige Bereich früher,
+// ihre Logins liegen in persist:privat) und nimmt Design/Apps direkt aus einst. Weitere Bühnen liegen in
+// einst.buehnen mit eigenen Feldern design, eigeneFarbe, apps. Jedes Fenster zeigt genau eine Bühne.
+const ERSTE_BUEHNE = { id: 'privat', name: 'Alltag', farbe: '#FF7557' };
+const MAX_BUEHNEN = 8;
+function buehnen() { return [{ id: 'privat', name: einst.buehneName || ERSTE_BUEHNE.name }, ...einst.buehnen]; }
+function gibtBuehne(id) { return id === 'privat' || einst.buehnen.some((b) => b.id === id); }
+// Die Daten einer Bühne (design, eigeneFarbe, apps). Für die erste Bühne ist das einst selbst.
+function B(id) { return (id !== 'privat' && einst.buehnen.find((b) => b.id === id)) || einst; }
+// Sitzung (Logins) eines Tabs: alle Bühnen teilen sich die Logins, außer sie wollen eigene
+function sitzungsName(bid) { const b = B(bid); return b !== einst && b.eigeneLogins ? 'buehne-' + b.id : 'privat'; }
 const HINWEIS = 44; // Höhe der Hinweisleiste für Erlaubnis-Fragen
 
 // Google sperrt die Anmeldung in Browsern, die es als eingebettet (Electron) erkennt.
@@ -82,12 +90,12 @@ const STANDARD_FAVORITEN = [
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false,
+const einst = { buehnen: [], buehneName: '', glutAn: true, glutZeit: 180, suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false,
   ki: { standard: 'claude', zeigen: ['claude', 'chatgpt', 'gemini', 'lechat', 'perplexity', 'copilot'], breite: 'mittel', menue: true, offen: false } };
 const DESIGN_FARBE = { hell: '#F4F0ED', sand: '#F1E8DA', nebel: '#EEF1F6', daemmerung: '#363034', dunkel: '#1E1A1D', schwarz: '#0E0E10', ozean: '#172234', wald: '#17241D', pflaume: '#24192C' };
 const FARBMUSTER = /^#[0-9a-f]{6}(,#[0-9a-f]{6})?$/i;
 Object.assign(DESIGN_FARBE, { rose: '#FBEFF2', graphit: '#242528', mokka: '#261D18', mitternacht: '#191936', eigen: '#2B3A4A' });
-function designHintergrund() { return einst.design === 'eigen' ? einst.eigeneFarbe : DESIGN_FARBE[einst.design]; }
+function designHintergrund() { const b = B(bereich); return b.design === 'eigen' ? b.eigeneFarbe : DESIGN_FARBE[b.design] || DESIGN_FARBE.daemmerung; }
 let verlaufListe = [];       // [{ url, titel, zeit }], neueste zuerst
 let verlaufTimer = null;
 const downloads = [];        // [{ id, name, pfad, url, empfangen, gesamt, zustand, zeit }]
@@ -123,13 +131,13 @@ let naechstesFenster = 1;
 let aktuellesF = null;
 function sichere() {
   if (!aktuellesF) return;
-  Object.assign(aktuellesF, { win: fenster, reihenfolge: reihenfolge, aktiv: aktiv, uebersicht: uebersicht, ueberlagert: ueberlagert, ueberlagertWunsch: ueberlagertWunsch, vollbildTab: vollbildTab });
+  Object.assign(aktuellesF, { win: fenster, bereich: bereich, reihenfolge: reihenfolge, aktiv: aktiv, uebersicht: uebersicht, ueberlagert: ueberlagert, ueberlagertWunsch: ueberlagertWunsch, vollbildTab: vollbildTab });
 }
 function nimm(f) {
   if (!f || f === aktuellesF) return f;
   sichere();
   aktuellesF = f;
-  fenster = f.win; reihenfolge = f.reihenfolge; aktiv = f.aktiv; uebersicht = f.uebersicht;
+  fenster = f.win; reihenfolge = f.reihenfolge; aktiv = f.aktiv; uebersicht = f.uebersicht; bereich = gibtBuehne(f.bereich) ? f.bereich : 'privat';
   ueberlagert = f.ueberlagert; ueberlagertWunsch = f.ueberlagertWunsch; vollbildTab = f.vollbildTab;
   return f;
 }
@@ -149,7 +157,7 @@ function alleFenster(fn) {
   if (vorher && fensterListe.has(vorher.id)) nimm(vorher);
 }
 
-BEREICHE.forEach((b) => { farben[b.id] = b.farbe; });
+farben.privat = ERSTE_BUEHNE.farbe;
 
 // Webseiten sollen Glimm wie ein normales Chrome sehen, sonst verweigern
 // manche Dienste die Anmeldung.
@@ -200,7 +208,7 @@ const symbolCache = new Map();
 // Echte Logos je Seite (logos.js), an alle Fenster als eigene Nachricht, nicht mit jedem Zustand
 const logos = erstelleLogos({
   datei: () => path.join(app.getPath('userData'), 'logos.json'),
-  sitzung: () => sitzungFuer(BEREICHE[0].id),
+  sitzung: () => sitzungFuer('privat'),
   gemeldet: () => { clearTimeout(logoTimer); logoTimer = setTimeout(sendeLogos, 150); }
 });
 let logoTimer = null;
@@ -462,7 +470,7 @@ function neuerTab(adresse, opt) {
   const privat = !!(aktuellesF && aktuellesF.privat);
   const view = new WebContentsView({
     webPreferences: {
-      session: sitzungFuer(privat ? 'inkognito-' + aktuellesF.id : o.bereich),
+      session: sitzungFuer(privat ? 'inkognito-' + aktuellesF.id : sitzungsName(o.bereich)),
       preload: path.join(__dirname, 'seite-preload.js'),
       sandbox: true,
       contextIsolation: true,
@@ -491,12 +499,14 @@ function neuerTab(adresse, opt) {
     frage: null,                 // offene Erlaubnis-Frage dieser Seite
     suche: null,                 // Suche auf der Seite (Strg+F)
     schlafend: false,            // noch nicht geladen (nach Neustart)
+    ruhe: Number(o.ruhe) || 0,   // so lange (ms) liegt der Tab schon unbenutzt herum (Glut-Tabs)
+    fest: !!o.fest,              // glüht nie ab
     fehler: null
   };
   tabs.set(tab.id, tab);
   reihenfolge.push(tab.id);
   verdrahte(tab);
-  if (!privat) erw.tabDazu(view.webContents, fenster);
+  if (!privat && sitzungsName(o.bereich) === 'privat') erw.tabDazu(view.webContents, fenster);
 
   if (!seite) {
     if (o.schlafend) tab.schlafend = true;
@@ -844,6 +854,7 @@ function waehle(id) {
   aktiv = id;
   bereich = tab.bereich;
   zuletztAktiv[bereich] = id;
+  tab.ruhe = 0;
   if (!tab.privat) erw.tabGewaehlt(tab.view.webContents);
   uebersicht = false;
   ueberlagert = false;
@@ -890,20 +901,148 @@ function schliesse(id) {
 }
 
 function wechsleBereich(id) {
-  if (!BEREICHE.some((b) => b.id === id) || id === bereich) return;
+  if (!gibtBuehne(id) || id === bereich || (aktuellesF && aktuellesF.privat)) return;
   const alt = tabs.get(aktiv);
   if (alt) alt.view.setVisible(false);
   bereich = id;
   const ziel = zuletztAktiv[id];
   const offen = uebersicht;
-  if (ziel && tabs.has(ziel)) {
+  if (fenster) fenster.setBackgroundColor(designHintergrund());
+  if (ziel && tabs.has(ziel) && reihenfolge.includes(ziel)) {
     waehle(ziel);
   } else {
     const erster = reihenfolge.find((t) => tabs.get(t).bereich === id);
     if (erster) waehle(erster);
     else neuerTab(START, { bereich: id });
   }
+  if (fenster) fenster.setBackgroundColor(designHintergrund());
   if (offen) { uebersicht = true; ordneAn(); meldeZustand(); }
+  merke();
+}
+
+/* ---------- Glut-Tabs ----------
+   Tabs, die man nicht benutzt, glühen langsam ab: erst werden sie in der Leiste blasser und kühler,
+   nach einstellbarer Zeit fallen sie als „Glut“ in die Ablage (Webseite wird geschlossen, Speicher frei).
+   Ein Klick holt sie zurück. Gezählt wird nur die Zeit, in der Glimm läuft und die Bühne des Tabs zu
+   sehen ist. Nie abglühen: aktiver Tab, Tabs mit Ton, eigene Seiten, private Fenster, festgehaltene Tabs. */
+const GLUT_ZEITEN = [30, 60, 180, 480, 1440];   // Minuten bis zur Ablage
+const GLUT_MAX = 60;
+let glutListe = [];          // [{ id, url, titel, symbol, bereich, zeit }], neueste zuerst
+let naechsteGlut = 1;
+let glutUhr = null;
+let glutLetzter = 0;
+function glutMs() { return einst.glutZeit * 60000; }
+function glutAusgenommen(t, f) {
+  return !f || f.privat || t.privat || t.intern || t.fest || t.ton || t.frage || t.id === f.aktiv || t.bereich !== f.bereich;
+}
+// 0 = frisch, 1 = gleich in der Ablage. Abglühen beginnt nach 40 % der Zeit.
+function kuehle(t) {
+  if (!einst.glutAn || t.intern || t.privat || t.fest) return 0;
+  const k = ((t.ruhe || 0) - glutMs() * 0.4) / (glutMs() * 0.6);
+  return k <= 0 ? 0 : Math.min(1, Math.round(k * 20) / 20);
+}
+function pruefeGlut(liste) {
+  return liste.filter((g) => g && typeof g.url === 'string' && erlaubteAdresse(g.url)).slice(0, GLUT_MAX).map((g) => ({
+    id: naechsteGlut++, url: g.url, titel: String(g.titel || '').slice(0, 300),
+    symbol: typeof g.symbol === 'string' && g.symbol.length < 30000 && /^data:image\//.test(g.symbol) ? g.symbol : '',
+    bereich: String(g.bereich || 'privat'), zeit: Number(g.zeit) || Date.now()
+  }));
+}
+// Tab in die Glut-Ablage legen (Fenster muss schon genommen sein)
+function ablegen(tab) {
+  if (!tab || tab.intern || tab.privat || !/^https?:/i.test(tab.url)) return false;
+  glutListe = glutListe.filter((g) => !gleicheUrl(g.url, tab.url));
+  glutListe.unshift({ id: naechsteGlut++, tabId: tab.id, url: tab.url, titel: tab.titel, symbol: tab.symbol && tab.symbol.length < 30000 ? tab.symbol : '', bereich: tab.bereich, zeit: Date.now() });
+  glutListe = glutListe.slice(0, GLUT_MAX);
+  if (aktiv === tab.id) {
+    // Von Hand abgelegt: erst zum Nachbarn wechseln
+    const imB = reihenfolge.filter((t) => tabs.get(t).bereich === tab.bereich);
+    const i = imB.indexOf(tab.id);
+    const rest = imB.filter((t) => t !== tab.id);
+    if (rest.length) waehle(rest[Math.min(i, rest.length - 1)]);
+    else neuerTab(START, { bereich: tab.bereich });
+  }
+  beantworte(tab, false);
+  reihenfolge = reihenfolge.filter((t) => t !== tab.id);
+  tabs.delete(tab.id);
+  clearTimeout(tab.parkTimer);
+  try { fenster.contentView.removeChildView(tab.view); tab.view.webContents.close(); } catch (e) { /* schon weg */ }
+  return true;
+}
+// Alle paar Sekunden: Ruhezeit hochzählen, Abgeglühtes ablegen
+function glutTakt(schritt) {
+  const jetzt = Date.now();
+  // Schlaf des Rechners zählt nicht mit: höchstens eine Minute pro Takt
+  const dt = Number.isFinite(schritt) ? schritt : Math.min(60000, Math.max(0, jetzt - (glutLetzter || jetzt)));
+  glutLetzter = jetzt;
+  if (!einst.glutAn || !dt) return;
+  let geaendert = false;
+  alleFenster((f) => {
+    for (const id of [...reihenfolge]) {
+      const t = tabs.get(id);
+      if (!t || glutAusgenommen(t, f)) continue;
+      const vorher = kuehle(t);
+      t.ruhe = (t.ruhe || 0) + dt;
+      if (t.ruhe >= glutMs()) { if (ablegen(t)) geaendert = true; } else if (kuehle(t) !== vorher) geaendert = true;
+    }
+  });
+  if (geaendert) { meldeZustand(); merke(); }
+}
+function glutHolen(g) {
+  if (!g) return;
+  glutListe = glutListe.filter((x) => x !== g);
+  const b = gibtBuehne(g.bereich) ? g.bereich : bereich;
+  if (b !== bereich) wechsleBereich(b);
+  const tab = tabs.get(aktiv);
+  if (tab && tab.intern === 'start') { lade(tab, g.url); tab.titel = g.titel || tab.titel; uebersicht = false; ordneAn(); }
+  else neuerTab(g.url, { bereich: b, titel: g.titel });
+  meldeZustand(); merke();
+}
+
+/* ---------- Bühnen anlegen, ändern, löschen ---------- */
+function pruefeBuehnen(liste) {
+  const ids = new Set(['privat']);
+  return liste.filter((b) => b && typeof b.id === 'string' && /^b[0-9a-z]{1,12}$/.test(b.id) && !ids.has(b.id) && ids.add(b.id)).slice(0, MAX_BUEHNEN - 1).map((b) => ({
+    id: b.id,
+    name: String(b.name || 'Bühne').trim().slice(0, 30) || 'Bühne',
+    design: DESIGN_FARBE[b.design] ? b.design : 'daemmerung',
+    eigeneFarbe: /^#[0-9a-f]{6}$/i.test(String(b.eigeneFarbe || '')) ? b.eigeneFarbe : '#2B3A4A',
+    apps: Array.isArray(b.apps) ? b.apps.map((f) => f && favorit(f.name, f.url)).filter(Boolean).slice(0, 16) : [],
+    favoriten: Array.isArray(b.favoriten) ? b.favoriten.map((f) => f && favorit(f.name, f.url)).filter(Boolean).slice(0, 24) : [],
+    eigeneLogins: b.eigeneLogins === true,
+    zeit: Number(b.zeit) || 0
+  }));
+}
+function buehneNeu(d) {
+  if (einst.buehnen.length >= MAX_BUEHNEN - 1 || aktuellesF.privat) return;
+  const id = 'b' + Date.now().toString(36).slice(-7) + Math.floor(Math.random() * 36).toString(36);
+  const quelle = B(bereich);
+  const b = {
+    id: id,
+    name: String(d.name || '').trim().slice(0, 30) || 'Neue Bühne',
+    design: DESIGN_FARBE[d.design] ? d.design : quelle.design,
+    eigeneFarbe: quelle.eigeneFarbe,
+    // Apps: die der aktuellen Bühne als Anfang, oder gar keine
+    apps: d.leer ? [] : (quelle.apps || []).map((a) => ({ name: a.name, url: a.url })),
+    favoriten: d.leer ? [] : (quelle.favoriten || []).map((a) => ({ name: a.name, url: a.url })),
+    eigeneLogins: d.eigeneLogins === true,
+    zeit: Date.now()
+  };
+  einst.buehnen.push(b);
+  farben[id] = FARBMUSTER.test(String(d.farbe || '')) ? d.farbe : '#8FB8FF';
+  wechsleBereich(id);
+  meldeZustand(); merke();
+}
+function buehneWeg(id) {
+  if (id === 'privat' || !gibtBuehne(id)) return;
+  // Fenster, die gerade diese Bühne zeigen, gehen zurück auf die erste
+  alleFenster(() => { if (bereich === id) wechsleBereich('privat'); });
+  alleFenster(() => { reihenfolge.filter((t) => tabs.get(t).bereich === id).forEach((t) => schliesse(t)); });
+  einst.buehnen = einst.buehnen.filter((b) => b.id !== id);
+  glutListe = glutListe.filter((g) => g.bereich !== id);
+  delete farben[id];
+  delete zuletztAktiv[id];
+  meldeZustand(); merke();
 }
 
 function nachbar(schritt) {
@@ -1014,7 +1153,7 @@ function popupOptionen(f) {
 let kiOrdnenTimer = null;
 const ki = erstelleKi({
   einst: () => einst.ki,
-  sitzung: () => sitzungFuer(bereich),
+  sitzung: () => sitzungFuer(sitzungsName(bereich)),
   hintergrund: () => designHintergrund(),
   nachOben: (f) => schwebeNachOben(f),
   kennung: (wc, url) => { try { wc.setUserAgent(istGoogleAnmeldung(url) ? FIREFOX_UA : app.userAgentFallback); } catch (e) { /* egal */ } },
@@ -1111,7 +1250,8 @@ async function zeigeUebersicht(an) {
 function zustand() {
   return {
     bereich: bereich,
-    bereiche: BEREICHE.map((b) => ({ id: b.id, name: b.name, farbe: farben[b.id] })),
+    bereiche: buehnen().map((b) => ({ id: b.id, name: b.name, farbe: farben[b.id] || ERSTE_BUEHNE.farbe, design: B(b.id).design, eigeneFarbe: B(b.id).eigeneFarbe, eigeneLogins: !!b.eigeneLogins, tabs: [...tabs.values()].filter((t) => t.bereich === b.id && !t.privat).length })),
+    glut: aktuellesF && aktuellesF.privat ? [] : glutListe.filter((g) => g.bereich === bereich).slice(0, 40),
     aktiv: aktiv,
     uebersicht: uebersicht,
     ueberlagert: ueberlagert,
@@ -1123,7 +1263,7 @@ function zustand() {
     laden: (() => { const t = tabs.get(aktiv); return !!(t && t.laedt && !t.intern); })(),
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: einst.apps || [], eigeneFarbe: einst.eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, ki: einst.ki },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, glutAn: einst.glutAn, glutZeit: einst.glutZeit, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki },
     konnektor: konnektorStand(),
     ki: ki.stand(aktuellesF, kiSichtbar()),
     sync: sync.stand(),
@@ -1142,7 +1282,8 @@ function zustand() {
       return {
         id: t.id, bereich: t.bereich, titel: t.titel, url: t.intern === 'start' ? '' : t.url, symbol: t.symbol,
         laedt: t.laedt, ton: t.ton, geblockt: t.geblockt, intern: t.intern, schlafend: t.schlafend,
-        fehler: t.fehler, frage: t.frage ? t.frage.text : '', suche: t.suche, zurueck: v.zurueck, vor: v.vor
+        fehler: t.fehler, frage: t.frage ? t.frage.text : '', suche: t.suche, zurueck: v.zurueck, vor: v.vor,
+        kuehl: kuehle(t), fest: t.fest
       };
     })
   };
@@ -1154,7 +1295,7 @@ function meldeZustand() {
   sendeTimer = setTimeout(() => {
     sendeTimer = null;
     alleFenster((f) => { f.win.webContents.send('zustand', zustand()); meldeSchwebe(f); });
-    logos.brauche([...einst.favoriten, ...(einst.apps || []), ...einst.lesezeichen].map((x) => x.url).concat(ki.KIS.map((k) => k.url)));
+    logos.brauche([...einst.favoriten, ...(einst.apps || []), ...einst.buehnen.flatMap((b) => [...(b.apps || []), ...(b.favoriten || [])]), ...einst.lesezeichen].map((x) => x.url).concat(ki.KIS.map((k) => k.url)));
   }, 30);
 }
 
@@ -1175,13 +1316,15 @@ function speichere() {
     blockerAn: blockerAn,
     einst: einst,
     geschlossen: geschlossen,
+    glut: glutListe,
     fenster: [...fensterListe.values()].filter((f) => f.win && !f.win.isDestroyed() && !f.privat).map((f) => ({
       bounds: f.win.getNormalBounds(),
       max: f.win.isMaximized(),
+      bereich: f.bereich,
       aktiv: f.reihenfolge.indexOf(f.aktiv),
       tabs: f.reihenfolge.filter((id) => tabs.has(id)).map((id) => {
         const t = tabs.get(id);
-        return { url: t.url, titel: t.titel, bereich: t.bereich };
+        return { url: t.url, titel: t.titel, bereich: t.bereich, ruhe: Math.round(t.ruhe || 0), fest: t.fest || undefined };
       })
     }))
   };
@@ -1203,11 +1346,13 @@ function appsVorbereiten() {
 }
 // Hinzufügen gilt für beide Orte: neue App kommt auch auf die Startseite und umgekehrt
 function gleicheUrl(a, b) { return String(a).replace(/\/+$/, '').toLowerCase() === String(b).replace(/\/+$/, '').toLowerCase(); }
-function favoritDazu(f) {
-  if (f && einst.favoriten.length < 24 && !einst.favoriten.some((x) => gleicheUrl(x.url, f.url))) einst.favoriten.push({ name: f.name, url: f.url });
+function favoritDazu(f, ziel) {
+  const z = ziel || einst;
+  if (f && z.favoriten.length < 24 && !z.favoriten.some((x) => gleicheUrl(x.url, f.url))) z.favoriten.push({ name: f.name, url: f.url });
 }
-function appDazu(f) {
-  if (f && Array.isArray(einst.apps) && einst.apps.length < 16 && !einst.apps.some((x) => gleicheUrl(x.url, f.url))) einst.apps.push({ name: f.name, url: f.url });
+function appDazu(f, ziel) {
+  const z = ziel || einst;
+  if (f && Array.isArray(z.apps) && z.apps.length < 16 && !z.apps.some((x) => gleicheUrl(x.url, f.url))) z.apps.push({ name: f.name, url: f.url });
 }
 
 function kiEinstLesen(k, mitOffen) {
@@ -1222,7 +1367,15 @@ function ladeSitzung() {
   ladeVerlauf();
   let daten = null;
   try { daten = JSON.parse(fs.readFileSync(sitzungsDatei(), 'utf8')); } catch (e) { daten = null; }
-  if (daten && daten.farben) BEREICHE.forEach((b) => { if (FARBMUSTER.test(daten.farben[b.id] || '')) farben[b.id] = daten.farben[b.id]; });
+  if (daten && daten.einst) {
+    if (Array.isArray(daten.einst.buehnen)) einst.buehnen = pruefeBuehnen(daten.einst.buehnen);
+    if (typeof daten.einst.buehneName === 'string') einst.buehneName = daten.einst.buehneName.trim().slice(0, 30);
+    if (typeof daten.einst.glutAn === 'boolean') einst.glutAn = daten.einst.glutAn;
+    if (GLUT_ZEITEN.includes(Number(daten.einst.glutZeit))) einst.glutZeit = Number(daten.einst.glutZeit);
+  }
+  einst.buehnen.forEach((b) => { farben[b.id] = farben[b.id] || '#8FB8FF'; });
+  if (daten && daten.farben) buehnen().forEach((b) => { if (FARBMUSTER.test(daten.farben[b.id] || '')) farben[b.id] = daten.farben[b.id]; });
+  if (daten && Array.isArray(daten.glut)) glutListe = pruefeGlut(daten.glut);
   if (daten && typeof daten.blockerAn === 'boolean') blockerAn = daten.blockerAn;
   if (daten && daten.einst) {
     if (SUCHMASCHINEN[daten.einst.suche]) einst.suche = daten.einst.suche;
@@ -1273,15 +1426,15 @@ function stelleWiederHer(daten) {
   let irgendwas = false;
   gespeichert.forEach((g) => {
     if (!g || !Array.isArray(g.tabs) || !g.tabs.length) return;
-    erstelleFenster({ bounds: rahmenSichtbar(g.bounds) ? g.bounds : null, max: !!g.max });
+    erstelleFenster({ bounds: rahmenSichtbar(g.bounds) ? g.bounds : null, max: !!g.max, bereich: gibtBuehne(g.bereich) ? g.bereich : 'privat' });
     const ids = [];
     g.tabs.forEach((t) => {
       if (!t || typeof t.url !== 'string') return;
-      const b = BEREICHE.some((x) => x.id === t.bereich) ? t.bereich : 'privat';
+      const b = gibtBuehne(t.bereich) ? t.bereich : 'privat';
       const ok = seiteVon(t.url) || erlaubteAdresse(t.url);
-      ids.push(neuerTab(ok ? t.url : START, { bereich: b, aktivieren: false, schlafend: true, titel: String(t.titel || '') }).id);
+      ids.push(neuerTab(ok ? t.url : START, { bereich: b, aktivieren: false, schlafend: true, titel: String(t.titel || ''), ruhe: Math.max(0, Number(t.ruhe) || 0), fest: t.fest === true }).id);
     });
-    if (!ids.length) neuerTab(START, { bereich: 'privat' });
+    if (!ids.length) neuerTab(START, { bereich: bereich });
     else waehle(ids[g.aktiv] || ids[0]);
     irgendwas = true;
   });
@@ -1361,7 +1514,8 @@ function loescheDaten(was) {
     logos.vergiss();
   }
   const aufgaben = [];
-  BEREICHE.forEach((b) => {
+  // Jede Sitzung einmal: die gemeinsame der Bühnen und die von Bühnen mit eigenen Logins
+  [...new Set(buehnen().map((b) => sitzungsName(b.id)))].map((id) => ({ id: id })).forEach((b) => {
     const ses = sitzungFuer(b.id);
     // Speicher der Erweiterungen (z. B. Bitwarden-Tresor, Einstellungen) bleibt dabei stehen
     const erwHerkunft = b.id === 'privat' ? erw.stand().liste.map((e) => 'chrome-extension://' + e.id) : [];
@@ -1385,6 +1539,13 @@ function kuerzel(e) {
   const tab = tabs.get(aktiv);
   const wc = tab ? tab.view.webContents : null;
   if (MAC && e.control && !e.meta && taste === 'tab') { nachbar(e.shift ? -1 : 1); return true; }
+  // Bühnen wechseln: Strg+Umschalt+1 … 9 (Mac: ⌘⌥1 … 9)
+  const ziffer = /^Digit[1-9]$/.test(e.code || '') ? Number(e.code.slice(5)) : 0;
+  if (ziffer && strg && (MAC ? e.alt && !e.shift : e.shift && !e.alt)) {
+    const l = buehnen();
+    if (l[ziffer - 1] && aktuellesF && !aktuellesF.privat) wechsleBereich(l[ziffer - 1].id);
+    return true;
+  }
   if (MAC && strg) {
     // Mac-Kürzel wie in Safari/Chrome. Cmd+H (Ausblenden), Cmd+M, Cmd+Q, Cmd+C/V … erledigt das App-Menü.
     if (taste === 'h' || taste === 'm' || taste === 'q') return false;
@@ -1446,8 +1607,9 @@ function oeffneGeschlossen(i) {
   const g = geschlossen[i];
   if (!g) return;
   geschlossen.splice(i, 1);
-  if (g.bereich && g.bereich !== bereich) wechsleBereich(g.bereich);
-  neuerTab(g.url, { bereich: g.bereich || bereich });
+  const b = g.bereich && gibtBuehne(g.bereich) && !aktuellesF.privat ? g.bereich : bereich;
+  if (b !== bereich) wechsleBereich(b);
+  neuerTab(g.url, { bereich: b });
 }
 
 /* ---------- Befehle von der Oberfläche ---------- */
@@ -1483,6 +1645,37 @@ function befehl(typ, d) {
       break;
     case 'uebersicht': zeigeUebersicht(d && typeof d.an === 'boolean' ? d.an : !uebersicht); break;
     case 'bereich': if (d) wechsleBereich(String(d.id)); break;
+    case 'buehneNeu': if (d) buehneNeu(d); break;
+    case 'buehneName': {
+      const n = d && String(d.name || '').trim().slice(0, 30);
+      if (!n || !gibtBuehne(d.id)) break;
+      if (d.id === 'privat') einst.buehneName = n; else B(d.id).name = n;
+      meldeZustand(); merke();
+      break;
+    }
+    case 'buehneWeg': if (d) buehneWeg(String(d.id)); break;
+    case 'buehneSchieben': {
+      const i = d ? einst.buehnen.findIndex((b) => b.id === d.id) : -1;
+      const j = i + (d && d.richtung < 0 ? -1 : 1);
+      if (i < 0 || j < 0 || j >= einst.buehnen.length) break;
+      [einst.buehnen[i], einst.buehnen[j]] = [einst.buehnen[j], einst.buehnen[i]];
+      meldeZustand(); merke();
+      break;
+    }
+    case 'buehneNachbar': {
+      if (aktuellesF.privat) break;
+      const l = buehnen().map((b) => b.id);
+      wechsleBereich(l[(l.indexOf(bereich) + (d && d.richtung < 0 ? -1 : 1) + l.length) % l.length]);
+      break;
+    }
+    case 'glutHolen': glutHolen(d && glutListe.find((g) => g.id === d.id)); break;
+    case 'glutAlle': glutListe.filter((g) => g.bereich === bereich).reverse().forEach((g) => glutHolen(g)); break;
+    case 'glutWeg': if (d) { glutListe = glutListe.filter((g) => g.id !== d.id); meldeZustand(); merke(); } break;
+    case 'glutLeeren': glutListe = glutListe.filter((g) => g.bereich !== bereich); meldeZustand(); merke(); break;
+    case 'glutAn': einst.glutAn = !einst.glutAn; meldeZustand(); merke(); break;
+    case 'glutZeit': if (d && GLUT_ZEITEN.includes(Number(d.min))) { einst.glutZeit = Number(d.min); meldeZustand(); merke(); } break;
+    case 'tabFest': { const t = d && tabs.get(d.id); if (t) { t.fest = !t.fest; t.ruhe = 0; meldeZustand(); merke(); } break; }
+    case 'tabAblegen': { const t = d && tabs.get(d.id); if (t && ablegen(t)) { meldeZustand(); merke(); } break; }
     case 'farbe':
       if (d && farben[d.id] !== undefined && FARBMUSTER.test(String(d.farbe))) { farben[d.id] = d.farbe; meldeZustand(); merke(); }
       break;
@@ -1504,10 +1697,10 @@ function befehl(typ, d) {
     case 'link': if (d && /^https?:/i.test(String(d.url))) neuerTab(String(d.url)); break;
     case 'suche': if (d && SUCHMASCHINEN[d.id]) { einst.suche = d.id; meldeZustand(); merke(); } break;
     case 'design':
-      if (d && DESIGN_FARBE[d.wert]) { einst.design = d.wert; alleFenster((f) => f.win.setBackgroundColor(designHintergrund())); meldeZustand(); merke(); }
+      if (d && DESIGN_FARBE[d.wert]) { B(bereich).design = d.wert; alleFenster((f) => f.win.setBackgroundColor(designHintergrund())); meldeZustand(); merke(); }
       break;
     case 'eigeneFarbe':
-      if (d && /^#[0-9a-f]{6}$/i.test(String(d.farbe))) { einst.eigeneFarbe = d.farbe; einst.design = 'eigen'; alleFenster((f) => f.win.setBackgroundColor(designHintergrund())); meldeZustand(); merke(); }
+      if (d && /^#[0-9a-f]{6}$/i.test(String(d.farbe))) { B(bereich).eigeneFarbe = d.farbe; B(bereich).design = 'eigen'; alleFenster((f) => f.win.setBackgroundColor(designHintergrund())); meldeZustand(); merke(); }
       break;
     case 'animationen':
       if (d && ['immer', 'system', 'aus'].includes(d.wert)) { einst.animationen = d.wert; meldeZustand(); merke(); }
@@ -1520,17 +1713,20 @@ function befehl(typ, d) {
       break;
     case 'appHinzu': {
       const f = d && favorit(d.name, d.url);
-      if (f) { appDazu(f); favoritDazu(f); meldeZustand(); merke(); }
+      if (f) { appDazu(f, B(bereich)); favoritDazu(f, B(bereich)); meldeZustand(); merke(); }
       break;
     }
-    case 'appWeg':
-      if (d && Number.isInteger(d.index) && einst.apps[d.index]) { einst.apps.splice(d.index, 1); meldeZustand(); merke(); }
+    case 'appWeg': {
+      const apps = B(bereich).apps || [];
+      if (d && Number.isInteger(d.index) && apps[d.index]) { apps.splice(d.index, 1); meldeZustand(); merke(); }
       break;
+    }
     case 'appVerschieben': {
-      if (!d || !Number.isInteger(d.von) || !Number.isInteger(d.nach) || !einst.apps[d.von]) break;
-      const nach = Math.max(0, Math.min(d.nach, einst.apps.length));
-      const [f] = einst.apps.splice(d.von, 1);
-      einst.apps.splice(nach > d.von ? nach - 1 : nach, 0, f);
+      const apps = B(bereich).apps || [];
+      if (!d || !Number.isInteger(d.von) || !Number.isInteger(d.nach) || !apps[d.von]) break;
+      const nach = Math.max(0, Math.min(d.nach, apps.length));
+      const [f] = apps.splice(d.von, 1);
+      apps.splice(nach > d.von ? nach - 1 : nach, 0, f);
       meldeZustand(); merke();
       break;
     }
@@ -1658,13 +1854,14 @@ function befehl(typ, d) {
     }
     case 'neuesFenster': neuesFenster(d && d.url && erlaubteAdresse(String(d.url)) ? String(d.url) : null); break;
     case 'favAendern': {
-      const f = d && Number.isInteger(d.index) && einst.favoriten[d.index] && favorit(d.name, d.url || einst.favoriten[d.index].url);
-      if (f) { einst.favoriten[d.index] = f; meldeZustand(); merke(); }
+      const f = d && Number.isInteger(d.index) && B(bereich).favoriten[d.index] && favorit(d.name, d.url || B(bereich).favoriten[d.index].url);
+      if (f) { B(bereich).favoriten[d.index] = f; meldeZustand(); merke(); }
       break;
     }
     case 'appAendern': {
-      const f = d && Number.isInteger(d.index) && einst.apps[d.index] && favorit(d.name, d.url || einst.apps[d.index].url);
-      if (f) { einst.apps[d.index] = f; meldeZustand(); merke(); }
+      const apps = B(bereich).apps || [];
+      const f = d && Number.isInteger(d.index) && apps[d.index] && favorit(d.name, d.url || apps[d.index].url);
+      if (f) { apps[d.index] = f; meldeZustand(); merke(); }
       break;
     }
     // Rechtsklick auf einen Tab
@@ -1687,13 +1884,13 @@ function befehl(typ, d) {
       break;
     }
     case 'andereSchliessen':
-      if (d && tabs.has(d.id)) reihenfolge.filter((x) => x !== d.id).forEach((x) => schliesse(x));
+      if (d && tabs.has(d.id)) reihenfolge.filter((x) => x !== d.id && tabs.get(x).bereich === tabs.get(d.id).bereich).forEach((x) => schliesse(x));
       break;
     case 'vorlage': {
       const v = d && VORLAGEN.find((x) => x.id === d.id);
       if (!v) break;
-      einst.design = v.design;
-      farben.privat = v.farbe;
+      B(bereich).design = v.design;
+      farben[bereich] = v.farbe;
       einst.layout = { ...LAYOUT_STANDARD, ...v.layout };
       alleFenster((f) => { f.win.setBackgroundColor(designHintergrund()); ordneAn(); });
       meldeZustand(); merke();
@@ -1719,28 +1916,28 @@ function befehl(typ, d) {
     }
     case 'favHinzu': {
       const f = d && favorit(d.name, d.url);
-      if (f) { favoritDazu(f); appDazu(f); meldeZustand(); merke(); }
+      if (f) { favoritDazu(f, B(bereich)); appDazu(f, B(bereich)); meldeZustand(); merke(); }
       break;
     }
     case 'favWeg':
-      if (d && Number.isInteger(d.index) && einst.favoriten[d.index]) { einst.favoriten.splice(d.index, 1); meldeZustand(); merke(); }
+      if (d && Number.isInteger(d.index) && B(bereich).favoriten[d.index]) { B(bereich).favoriten.splice(d.index, 1); meldeZustand(); merke(); }
       break;
     case 'favVerschieben': {
       // von: alte Stelle, nach: Stelle, vor der die Kachel landen soll (Länge = ans Ende)
-      if (!d || !Number.isInteger(d.von) || !Number.isInteger(d.nach) || !einst.favoriten[d.von]) break;
-      const nach = Math.max(0, Math.min(d.nach, einst.favoriten.length));
-      const [f] = einst.favoriten.splice(d.von, 1);
-      einst.favoriten.splice(nach > d.von ? nach - 1 : nach, 0, f);
+      if (!d || !Number.isInteger(d.von) || !Number.isInteger(d.nach) || !B(bereich).favoriten[d.von]) break;
+      const nach = Math.max(0, Math.min(d.nach, B(bereich).favoriten.length));
+      const [f] = B(bereich).favoriten.splice(d.von, 1);
+      B(bereich).favoriten.splice(nach > d.von ? nach - 1 : nach, 0, f);
       meldeZustand();
       merke();
       break;
     }
     case 'favSchieben': {
-      if (!d || !Number.isInteger(d.index) || !einst.favoriten[d.index]) break;
+      if (!d || !Number.isInteger(d.index) || !B(bereich).favoriten[d.index]) break;
       const ziel = d.index + (d.richtung < 0 ? -1 : 1);
-      if (ziel < 0 || ziel >= einst.favoriten.length) break;
-      const [f] = einst.favoriten.splice(d.index, 1);
-      einst.favoriten.splice(ziel, 0, f);
+      if (ziel < 0 || ziel >= B(bereich).favoriten.length) break;
+      const [f] = B(bereich).favoriten.splice(d.index, 1);
+      B(bereich).favoriten.splice(ziel, 0, f);
       meldeZustand();
       merke();
       break;
@@ -1900,11 +2097,12 @@ function erstelleFenster(opt) {
       sandbox: true
     }
   });
-  const f = { id: naechstesFenster++, fokusZeit: Date.now(), claudeZeit: 0, win: win, privat: !!o.privat, reihenfolge: [], aktiv: null, uebersicht: false, ueberlagert: false, ueberlagertWunsch: false, vollbildTab: null, menue: null, dlPop: false };
+  const f = { id: naechstesFenster++, fokusZeit: Date.now(), claudeZeit: 0, win: win, privat: !!o.privat, bereich: o.privat ? 'privat' : (o.bereich || bereich || 'privat'), reihenfolge: [], aktiv: null, uebersicht: false, ueberlagert: false, ueberlagertWunsch: false, vollbildTab: null, menue: null, dlPop: false };
   if (f.privat) win.setTitle('Glimm – Privat');
   ki.neu(f);
   fensterListe.set(f.id, f);
   nimm(f);
+  win.setBackgroundColor(designHintergrund());
   win.loadFile(path.join(__dirname, 'ui', 'index.html'));
 
   // Die Oberfläche selbst soll nirgendwohin navigieren und keine Fenster öffnen.
@@ -1961,7 +2159,7 @@ function stelleAmpel(win) {
 
 function privatesFenster(adresse) {
   const f = erstelleFenster({ privat: true });
-  neuerTab(adresse || START, { bereich: bereich });
+  neuerTab(adresse || START, { bereich: 'privat' });
   return f;
 }
 
@@ -2004,7 +2202,7 @@ function schwebeStand() {
   const frage = webseite && tab.frage ? { art: tab.frage.art || 'frage', text: tab.frage.text, ja: tab.frage.ja || 'Erlauben', nein: tab.frage.nein || 'Ablehnen' } : null;
   const dl = aktuellesF.dlPop ? downloads.filter((x) => x.popup).slice(0, 3).map((x) => ({ id: x.id, name: x.name, empfangen: x.empfangen, gesamt: x.gesamt, zustand: x.zustand })) : [];
   return {
-    thema: { design: einst.design, farbe: farben[bereich], eigeneFarbe: einst.eigeneFarbe, privat: !!aktuellesF.privat, animationen: einst.animationen },
+    thema: { design: B(bereich).design, farbe: farben[bereich], eigeneFarbe: B(bereich).eigeneFarbe, privat: !!aktuellesF.privat, animationen: einst.animationen },
     seite: s,
     menue: aktuellesF.menue ? { x: aktuellesF.menue.x, y: aktuellesF.menue.y, punkte: aktuellesF.menue.punkte } : null,
     frage: frage,
@@ -2208,7 +2406,9 @@ function syncLies() {
       aussehen: { design: einst.design, eigeneFarbe: einst.eigeneFarbe, farbe: farben.privat, animationen: einst.animationen, layout: einst.layout },
       start: { favoriten: einst.favoriten, apps: einst.apps || [] },
       einstellungen: { suche: einst.suche, blockerAn: blockerAn },
-      ki: { standard: einst.ki.standard, zeigen: einst.ki.zeigen, breite: einst.ki.breite, menue: einst.ki.menue }
+      ki: { standard: einst.ki.standard, zeigen: einst.ki.zeigen, breite: einst.ki.breite, menue: einst.ki.menue },
+      // Bühnen mit Design, Apps und Favoriten (Tabs bleiben auf jedem PC für sich)
+      buehnen: { name: einst.buehneName, liste: einst.buehnen, glutAn: einst.glutAn, glutZeit: einst.glutZeit, farben: Object.fromEntries(einst.buehnen.map((b) => [b.id, farben[b.id]])) }
     },
     lesezeichen: einst.lesezeichen,
     ordner: einst.ordner
@@ -2234,6 +2434,17 @@ function syncUebernimm(r) {
     if (typeof e.blockerAn === 'boolean') blockerAn = e.blockerAn;
   }
   if (r.bloecke.ki && typeof r.bloecke.ki === 'object') kiEinstLesen(r.bloecke.ki, false);
+  const bu = r.bloecke.buehnen;
+  if (bu && typeof bu === 'object' && Array.isArray(bu.liste)) {
+    einst.buehnen = pruefeBuehnen(bu.liste);
+    if (typeof bu.name === 'string') einst.buehneName = bu.name.trim().slice(0, 30);
+    if (typeof bu.glutAn === 'boolean') einst.glutAn = bu.glutAn;
+    if (GLUT_ZEITEN.includes(Number(bu.glutZeit))) einst.glutZeit = Number(bu.glutZeit);
+    einst.buehnen.forEach((b) => { const f = bu.farben && bu.farben[b.id]; farben[b.id] = FARBMUSTER.test(String(f || '')) ? f : (farben[b.id] || '#8FB8FF'); });
+    // Auf einem anderen PC gelöschte Bühne: ihre Tabs ziehen auf die erste Bühne um
+    tabs.forEach((t) => { if (!t.privat && !gibtBuehne(t.bereich)) t.bereich = 'privat'; });
+    alleFenster(() => { if (!gibtBuehne(bereich)) { bereich = 'weg'; wechsleBereich('privat'); } });
+  }
   if (r.ordner) einst.ordner = pruefeOrdner(r.ordner);
   if (r.lesezeichen || r.ordner) einst.lesezeichen = pruefeLesezeichen(r.lesezeichen || einst.lesezeichen);
   alleFenster((f) => { f.win.setBackgroundColor(designHintergrund()); ordneAn(); });
@@ -2481,6 +2692,8 @@ function starteGlimm() {
   update.starte(meldeZustand, einst.autoUpdate);
   if (einst.konnektor) konnektorSchalten(true);
   sync.starte();
+  glutLetzter = Date.now();
+  glutUhr = setInterval(() => glutTakt(), 15000);
 
   // Nur für die Entwicklung, siehe test/rauchtest.js
   if (process.env.GLIMM_TEST) {
@@ -2495,6 +2708,7 @@ function starteGlimm() {
       lade: (u) => tabs.get(aktiv).view.webContents.downloadURL(u),
       sync: sync,
       update: update,
+      glutTakt: glutTakt,
       tabWc: (f) => { if (f) nimm(f); sichere(); const t = tabs.get(aktiv); return t ? t.view.webContents : null; }
     });
   }
