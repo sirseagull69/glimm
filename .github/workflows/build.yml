@@ -25,6 +25,9 @@ jobs:
         run: npm ci
       - name: Code pruefen
         run: npm run check
+      - name: Versionsnummer setzen
+        shell: bash
+        run: npm pkg set version="0.2.${{ github.run_number }}"
       - name: Portable EXE bauen
         run: npx electron-builder --win portable --publish never
       - uses: actions/upload-artifact@v4
@@ -37,8 +40,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          VERSION=$(node -p "require('./package.json').version")
+          SHA=$(sha256sum dist/Glimm.exe | cut -d' ' -f1)
+          printf '{"version":"%s","sha256":"%s","commit":"%s"}\n' "$VERSION" "$SHA" "${GITHUB_SHA::7}" > dist/version.json
+          cat dist/version.json
           gh release delete aktuell --yes --cleanup-tag || true
-          gh release create aktuell dist/Glimm.exe \
+          gh release create aktuell dist/Glimm.exe dist/version.json \
             --title "Glimm – aktueller Stand" \
             --notes "Automatisch gebaut aus Commit ${GITHUB_SHA::7}. Einfach Glimm.exe herunterladen und starten, eine Installation ist nicht noetig." \
             --target "$GITHUB_SHA"

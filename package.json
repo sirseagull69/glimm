@@ -9,7 +9,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "check": "node --check main.js && node --check preload.js && node --check blockliste.js && node --check ui/app.js",
+    "check": "node --check main.js && node --check aktualisierung.js && node --check preload.js && node --check blockliste.js && node --check ui/app.js",
     "build": "electron-builder --win portable --publish never"
   },
   "devDependencies": {
@@ -21,6 +21,7 @@
     "productName": "Glimm",
     "files": [
       "main.js",
+      "aktualisierung.js",
       "preload.js",
       "blockliste.js",
       "ui/**/*",

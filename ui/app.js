@@ -222,7 +222,8 @@ function baue() {
     }
   });
   teile.alle = el('button', { klasse: 'pille', title: 'Alle Tabs (Strg+Umschalt+A)', klick: () => sende('uebersicht') });
-  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.alle);
+  teile.update = el('button', { klasse: 'pille an update', hidden: true, title: 'Neue Glimm-Version ist geladen. Klicken zum Neustarten, deine Tabs bleiben.', klick: () => sende('updateStarten') });
+  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.update, teile.alle);
 
   // App-Leiste
   const apps = document.getElementById('apps');
@@ -533,6 +534,9 @@ function zeichneZeile() {
   teile.stern.title = istLz ? 'Lesezeichen entfernen (Strg+D)' : 'Lesezeichen setzen (Strg+D)';
 
   teile.alle.className = 'pille' + (z.uebersicht ? ' an' : '');
+  const u = z.update || {};
+  teile.update.hidden = u.zustand !== 'bereit';
+  if (u.zustand === 'bereit') teile.update.replaceChildren(symbol('neu'), 'Neu starten', el('small', { text: 'v' + u.neu }));
   teile.alle.replaceChildren(symbol('raster'), 'Alle Tabs', el('small', { text: String(imBereich().length) }));
 }
 
@@ -843,6 +847,20 @@ function zeichneEinstellungen() {
   z.suchmaschinen.forEach((m) => {
     suche.append(el('button', { klasse: 'fch' + (z.einst.suche === m.id ? ' an' : ''), text: m.name, klick: () => sende('suche', { id: m.id }) }));
   });
+  const updateKnopf = () => {
+    const u = z.update || {};
+    const texte = {
+      suche: 'Suche nach Updates …',
+      aktuell: 'Du hast die neueste Version',
+      laedt: 'Lade Version ' + u.neu + ' … ' + (u.prozent || 0) + ' %',
+      fehler: u.fehler || 'Update fehlgeschlagen',
+      aus: 'Updates nur in der Glimm.exe',
+    };
+    if (u.zustand === 'bereit') return el('button', { klasse: 'knopf', klick: () => sende('updateStarten') }, 'Auf ' + u.neu + ' neu starten', symbol('neu'));
+    const knopf = el('button', { klasse: 'knopf2', klick: () => sende('updateSuchen') }, 'Jetzt suchen', symbol('neu'));
+    if (u.zustand === 'suche' || u.zustand === 'laedt' || u.zustand === 'aus') knopf.disabled = true;
+    return el('div', { klasse: 'upd' }, texte[u.zustand] ? el('span', { klasse: 'upd-t' + (u.zustand === 'fehler' ? ' fehl' : ''), text: texte[u.zustand] }) : null, knopf);
+  };
   const schalter = (an, typ, name) => el('button', { klasse: 'tg' + (an ? ' an' : ''), 'aria-label': name, 'aria-pressed': an ? 'true' : 'false', klick: () => sende(typ) });
   const loesch = (was, text) => el('button', { klasse: 'knopf2' + (bestaetigung === was ? ' warn' : ''), text: loeschKnopfText(was, text), klick: () => bestaetige(was) });
   const kuerzel = [['Strg+T', 'Neuer Tab'], ['Strg+W', 'Tab schließen'], ['Strg+Umschalt+T', 'Tab wieder öffnen'], ['Strg+L', 'Adresszeile'], ['Strg+F', 'Auf der Seite suchen'], ['Strg+D', 'Lesezeichen setzen'], ['Strg+Umschalt+O', 'Lesezeichen'], ['Strg+Umschalt+A', 'Alle Tabs'], ['Strg+Tab', 'Nächster Tab'], ['Strg+H', 'Verlauf'], ['Strg+J', 'Downloads'], ['Strg+,', 'Einstellungen'], ['F5', 'Neu laden'], ['F11', 'Vollbild'], ['F12', 'Entwicklerwerkzeuge']];
@@ -864,7 +882,9 @@ function zeichneEinstellungen() {
       zeile('Cache leeren', 'Gespeicherte Bilder und Dateien von Webseiten. Seiten laden danach einmal langsamer.', loesch('cache', 'Cache leeren'))),
     karte('Downloads', zeile('Speicherort', z.downloadOrdner, el('button', { klasse: 'knopf2', klick: () => sende('dl', { was: 'ordnerAuf' }) }, symbol('ordner'), 'Ordner öffnen'))),
     karte('Tastenkürzel', tasten),
-    karte('Über Glimm', zeile('Glimm ' + z.info.version, 'Chromium ' + z.info.chrome + ' · Electron ' + z.info.electron, el('button', { klasse: 'knopf2', klick: () => sende('link', { url: 'https://github.com/sirseagull69/glimm/releases/tag/aktuell' }) }, 'Neueste Version', symbol('pfeil'))))
+    karte('Über Glimm',
+      zeile('Glimm ' + z.info.version, 'Chromium ' + z.info.chrome + ' · Electron ' + z.info.electron, updateKnopf()),
+      zeile('Automatisch aktualisieren', 'Sucht beim Start und alle zwei Stunden nach einer neuen Version und lädt sie im Hintergrund.', schalter(z.einst.autoUpdate !== false, 'autoUpdate', 'Automatisch aktualisieren')))
   );
 }
 

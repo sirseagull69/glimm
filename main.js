@@ -5,6 +5,7 @@ const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard, 
 const path = require('path');
 const fs = require('fs');
 const BLOCKLISTE = require('./blockliste.js');
+const update = require('./aktualisierung.js');
 
 // Maße der Oberfläche in Pixeln. Müssen zu ui/app.css passen.
 const OBEN = 98;   // Tableiste (46) + Adresszeile (52)
@@ -41,7 +42,7 @@ const STANDARD_FAVORITEN = [
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], design: 'daemmerung', animationen: 'immer' };
+const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true };
 const DESIGN_FARBE = { hell: '#F4F0ED', daemmerung: '#363034', dunkel: '#1E1A1D' };
 let verlaufListe = [];       // [{ url, titel, zeit }], neueste zuerst
 let verlaufTimer = null;
@@ -395,9 +396,30 @@ function verdrahte(tab) {
   });
   wc.on('audio-state-changed', (e) => { tab.ton = !!(e && e.audible); meldeZustand(); });
 
-  wc.setWindowOpenHandler(({ url }) => {
+  wc.setWindowOpenHandler(({ url, disposition }) => {
+    // Echte Popups (z. B. „Mit Google anmelden“) brauchen ein eigenes Fenster,
+    // weil sie über window.opener mit der Seite reden. Alles andere wird ein Tab.
+    if (disposition === 'new-window' && erlaubteAdresse(url)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          parent: fenster, width: 520, height: 680, autoHideMenuBar: true,
+          backgroundColor: '#FFFFFF', title: 'Glimm',
+          icon: path.join(__dirname, 'build', 'icon.png'),
+        },
+      };
+    }
     if (erlaubteAdresse(url)) neuerTab(url, { bereich: tab.bereich });
     return { action: 'deny' };
+  });
+  wc.on('did-create-window', (popup) => {
+    const pw = popup.webContents;
+    const kennung = (url) => pw.setUserAgent(istGoogleAnmeldung(url) ? FIREFOX_UA : app.userAgentFallback);
+    pw.on('did-start-navigation', (d) => { if (d && d.isMainFrame && !d.isSameDocument) kennung(d.url); });
+    pw.setWindowOpenHandler(({ url }) => {
+      if (erlaubteAdresse(url)) neuerTab(url, { bereich: tab.bereich });
+      return { action: 'deny' };
+    });
   });
 
   wc.on('before-input-event', (ereignis, eingabe) => {
@@ -585,7 +607,8 @@ function zustand() {
     maximiert: fenster ? fenster.isMaximized() : false,
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, design: einst.design, animationen: einst.animationen },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate },
+    update: update.stand(),
     suchmaschinen: Object.keys(SUCHMASCHINEN).map((k) => ({ id: k, name: SUCHMASCHINEN[k].name })),
     downloads: downloads.slice(0, 60),
     downloadOrdner: app.getPath('downloads'),
@@ -646,6 +669,7 @@ function stelleWiederHer() {
   if (daten && daten.einst) {
     if (SUCHMASCHINEN[daten.einst.suche]) einst.suche = daten.einst.suche;
     if (typeof daten.einst.wiederherstellen === 'boolean') einst.wiederherstellen = daten.einst.wiederherstellen;
+    if (typeof daten.einst.autoUpdate === 'boolean') einst.autoUpdate = daten.einst.autoUpdate;
     if (DESIGN_FARBE[daten.einst.design]) einst.design = daten.einst.design;
     if (['immer', 'system', 'aus'].includes(daten.einst.animationen)) einst.animationen = daten.einst.animationen;
     if (fenster) fenster.setBackgroundColor(DESIGN_FARBE[einst.design]);
@@ -945,6 +969,15 @@ function befehl(typ, d) {
       break;
     }
     case 'wiederherstellen': einst.wiederherstellen = !einst.wiederherstellen; meldeZustand(); merke(); break;
+    case 'autoUpdate': einst.autoUpdate = !einst.autoUpdate; update.stelle(einst.autoUpdate); meldeZustand(); merke(); break;
+    case 'updateSuchen': update.pruefe(true); break;
+    case 'updateStarten':
+      update.neuStarten(() => {
+        clearTimeout(speicherTimer);
+        speichere();
+        try { fs.writeFileSync(verlaufDatei(), JSON.stringify(verlaufListe)); } catch (e) { /* egal */ }
+      });
+      break;
     case 'verlaufWeg': {
       if (!d) break;
       verlaufListe = verlaufListe.filter((v) => !(v.zeit === d.zeit && v.url === d.url));
@@ -1026,6 +1059,7 @@ function erstelleFenster() {
   fenster.on('closed', () => { fenster = null; });
 
   stelleWiederHer();
+  update.starte(meldeZustand, einst.autoUpdate);
 
   // Nur für die Entwicklung, siehe test/rauchtest.js
   if (process.env.GLIMM_TEST) require('./test/rauchtest.js')({ fenster: () => fenster, befehl: befehl, zustand: zustand, lade: (u) => tabs.get(aktiv).view.webContents.downloadURL(u) });
