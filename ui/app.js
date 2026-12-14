@@ -115,6 +115,19 @@ function fav(tab) {
   return kachel;
 }
 
+// Echtes Symbol einer festen App nachladen. Solange es nicht da ist (oder der
+// Dienst nur ein winziges Standardbild liefert), bleibt der Buchstabe stehen.
+function ladeAppSymbol(app, ziel, groesse, beiErfolg) {
+  const bild = el('img', { alt: '', width: groesse, height: groesse, draggable: 'false' });
+  bild.addEventListener('load', () => {
+    if (bild.naturalWidth < 32) return;
+    ziel.textContent = '';
+    ziel.append(bild);
+    if (beiErfolg) beiErfolg();
+  });
+  bild.src = 'https://www.google.com/s2/favicons?sz=64&domain=' + encodeURIComponent(host(app.url));
+}
+
 function sende(typ, daten) { window.glimm.sende(typ, daten); }
 function aktiverTab() { return z ? z.tabs.find((t) => t.id === z.aktiv) : null; }
 function imBereich() { return z.tabs.filter((t) => t.bereich === z.bereich); }
@@ -165,6 +178,7 @@ function baue() {
   teile.apps = APPS.slice(0, 5).map((a) => {
     const k = el('button', { klasse: 'app', 'aria-label': a.name, title: a.name, text: a.b, stil: { color: a.farbe }, klick: () => sende('app', { url: a.url }) });
     apps.append(k);
+    ladeAppSymbol(a, k, 22);
     return { knopf: k, app: a };
   });
 
@@ -181,8 +195,10 @@ function baue() {
   teile.startSuche = startSuche;
   const favs = el('div', { klasse: 'favs' });
   APPS.forEach((a) => {
+    const kachel = el('span', { klasse: 'kachel', text: a.b, stil: { background: a.farbe } });
+    ladeAppSymbol(a, kachel, 36, () => { kachel.style.background = 'transparent'; });
     favs.append(el('button', { klasse: 'karte favk', klick: () => sende('app', { url: a.url }) },
-      el('span', { klasse: 'kachel', text: a.b, stil: { background: a.farbe } }),
+      kachel,
       el('span', { text: a.name })));
   });
   const marke = el('div', { klasse: 'marke' }, logo(52), el('span', {}, 'gl', el('i', { text: 'i' }), 'mm'));
