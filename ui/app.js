@@ -552,6 +552,11 @@ function fokusAdresse() {
 
 /* ---------- Zeichnen ---------- */
 
+// Liegt der Fokus in der Webseite (oder einem anderen Programm), pausieren die Deko-Animationen
+// der Oberfläche. Dann rechnet Glimm beim Surfen nichts im Hintergrund.
+window.addEventListener('blur', () => document.body.classList.add('pause'));
+window.addEventListener('focus', () => document.body.classList.remove('pause'));
+
 function zeichne() {
   if (!gebaut) baue();
   const b = z.bereiche.find((x) => x.id === z.bereich);
@@ -573,6 +578,8 @@ function zeichne() {
   const aktTab = z.tabs.find((t) => t.id === z.aktiv);
   const einrichtung = !!(aktTab && aktTab.intern === 'willkommen') && !z.uebersicht;
   document.body.classList.toggle('einrichtung', einrichtung);
+  // Webseite sichtbar: Hintergrund-Animation darunter ist unsichtbar, also anhalten
+  document.body.classList.toggle('webseite', !!(aktTab && !aktTab.intern && !aktTab.fehler && !aktTab.schlafend) && !z.uebersicht);
   zeichneLeiste();
   zeichneZeile();
   zeichneHinweis();

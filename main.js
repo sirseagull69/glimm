@@ -447,7 +447,8 @@ function verdrahte(tab) {
   an('did-stop-loading', () => {
     tab.laedt = false;
     meldeZustand();
-    if (tab.id === aktiv) setTimeout(() => vorschau(tab), 400);
+    // Vorschaubild für die Tab-Übersicht erst holen, wenn der Tab eine Weile ruhig aktiv ist
+    if (tab.id === aktiv) setTimeout(() => { if (tab.id === aktiv && !tab.laedt) vorschau(tab); }, 2500);
   });
   an('did-start-navigation', (details) => {
     if (details && details.isMainFrame && !details.isSameDocument) { tab.geblockt = 0; tab.fehler = null; beantworte(tab, false); }
@@ -570,7 +571,7 @@ function waehle(id) {
   const tab = tabs.get(id);
   if (!tab) return;
   const alt = tabs.get(aktiv);
-  if (alt && alt.id !== id) alt.view.setVisible(false);
+  if (alt && alt.id !== id) { if (alt.intern) alt.view.setVisible(false); else parke(alt); }
   aktiv = id;
   bereich = tab.bereich;
   zuletztAktiv[bereich] = id;
@@ -653,13 +654,31 @@ function rahmen() {
   return { leiste: leiste, y: y, x: l.seite === 'rechts' ? RAND : leiste };
 }
 
+// Ein Tab, der gerade nicht zu sehen sein soll, wird erst ein paar Sekunden aus dem Bild
+// geschoben statt versteckt. So zeichnet Chromium ihn weiter und beim schnellen Hin- und
+// Herwechseln ist er sofort da. Erst danach wird er wirklich versteckt (spart Leistung).
+function parke(tab) {
+  if (!tab || !tab.view) return;
+  const b = tab.view.getBounds();
+  if (b.x > -10000) tab.view.setBounds({ x: -20000, y: b.y, width: Math.max(100, b.width), height: Math.max(100, b.height) });
+  clearTimeout(tab.parkTimer);
+  tab.parkTimer = setTimeout(() => {
+    const f = fensterVon(tab);
+    if (!f || !tabs.has(tab.id)) return;
+    const istAktiv = f === aktuellesF ? aktiv === tab.id : f.aktiv === tab.id;
+    const sichtbar = istAktiv && tab.view.getBounds().x > -10000;
+    if (!sichtbar) tab.view.setVisible(false);
+  }, 6000);
+}
+
 function ordneAn() {
   if (!fenster) return;
   const tab = tabs.get(aktiv);
   if (!tab) return;
   const [breite, hoehe] = fenster.getContentSize();
   const verdeckt = uebersicht || ueberlagert || tab.intern || tab.fehler || tab.schlafend;
-  if (verdeckt) { tab.view.setVisible(false); return; }
+  if (verdeckt) { if (tab.intern || tab.schlafend) tab.view.setVisible(false); else parke(tab); return; }
+  clearTimeout(tab.parkTimer);
   if (vollbildTab === tab.id) {
     if (typeof tab.view.setBorderRadius === 'function') tab.view.setBorderRadius(0);
     tab.view.setBounds({ x: 0, y: 0, width: breite, height: hoehe });
@@ -679,9 +698,11 @@ function ordneAn() {
 
 /* ---------- Vorschaubilder für die Tab-Übersicht ---------- */
 
-async function vorschau(tab) {
+async function vorschau(tab, frisch) {
   const f = fensterVon(tab);
   if (!f) return;
+  // Bild ist noch aktuell: nicht nochmal holen (Bildschirmfoto kostet Zeit)
+  if (!frisch && tab.vorschauZeit && Date.now() - tab.vorschauZeit < 8000 && tab.vorschauUrl === tab.url) return;
   nimm(f);
   if (!fenster || !tab || tab.id !== aktiv || uebersicht || tab.intern || tab.fehler) return;
   const win = fenster;
@@ -690,6 +711,8 @@ async function vorschau(tab) {
     if (bild.isEmpty()) return;
     const klein = bild.resize({ width: 440, quality: 'good' });
     const daten = 'data:image/jpeg;base64,' + klein.toJPEG(72).toString('base64');
+    tab.vorschauZeit = Date.now();
+    tab.vorschauUrl = tab.url;
     if (win && !win.isDestroyed()) win.webContents.send('vorschau', { id: tab.id, bild: daten });
   } catch (e) { /* Vorschau ist nicht wichtig genug für eine Fehlermeldung */ }
 }

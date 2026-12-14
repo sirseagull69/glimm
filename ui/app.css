@@ -892,3 +892,10 @@ body.aufbau #inhalt::after { content: ""; position: absolute; inset: 0; z-index:
 @keyframes baupopp { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
 @keyframes bausetzen { from { opacity: 0; transform: translateY(28px) scale(.95); } to { opacity: 1; transform: none; } }
 @keyframes bauglanz { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+/* =================== Sparsam: Deko-Animationen nur, wenn man sie sieht =================== */
+body.webseite #inhalt::before { animation: none; opacity: 0; }
+body.pause #inhalt::before, body.pause .flamme .fl-k { animation-play-state: paused; }
+/* Flamme in der Leiste flackert nur beim Drüberfahren, die große auf der Startseite immer */
+.heim .flamme .fl-k { animation-play-state: paused; }
+.heim:hover .flamme .fl-k { animation-play-state: running; }
