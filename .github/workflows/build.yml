@@ -10,9 +10,11 @@ on:
 permissions:
   contents: write
 
+# Auf main bricht ein neuer Push den laufenden Build nicht ab (sonst kommt der langsame
+# Mac-Build bei vielen Pushes nie durch); der neueste wartende Push läuft danach.
 concurrency:
   group: build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   windows:
@@ -41,7 +43,7 @@ jobs:
           if-no-files-found: error
 
   mac:
-    runs-on: macos-15
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
