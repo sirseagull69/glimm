@@ -285,7 +285,7 @@ svg { flex: none; }
 /* ---------- Startseite ---------- */
 #start { display: flex; flex-direction: column; align-items: center; padding: 8vh 40px 40px; gap: 22px; }
 .marke { display: flex; align-items: center; gap: 12px; font-size: 44px; font-weight: 700; letter-spacing: -.02em; }
-.marke i { font-style: normal; color: var(--at); background: linear-gradient(180deg, var(--at), var(--a2t)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.marke i { font-style: normal; color: #E8603C; background: linear-gradient(180deg, #FFB347, #E8603C); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 #start h1 { margin: 0; font-size: 52px; font-weight: 700; letter-spacing: -.03em; }
 .such { width: min(660px, 100%); height: 58px; padding: 0 20px; display: flex; align-items: center; gap: 12px; border-radius: 29px; background: var(--flaeche); border: 1px solid var(--linie); transition: border-color .2s, box-shadow .2s; }
 .such:focus-within { border-color: var(--at); box-shadow: 0 0 0 4px color-mix(in srgb, var(--a) 22%, transparent); }
@@ -370,9 +370,11 @@ svg { flex: none; }
 
 /* ---------- Linienflamme: Kontur in Akzentfarbe, flackernder Kern ---------- */
 .flamme { overflow: visible; }
-.flamme .st1 { stop-color: var(--at); }
-.flamme .st2 { stop-color: var(--a2t); }
-.flamme .fl-k { fill: var(--kern); transform-box: fill-box; transform-origin: 50% 100%; animation: flick 1.5s ease-in-out infinite; transition: fill .4s; }
+.flamme { --fl-oben: #FFB347; --fl-unten: #E8603C; --fl-kern: #FFB48A; }
+body.d-hell .flamme, body.d-sand .flamme, body.d-nebel .flamme, body.d-rose .flamme, body.d-eigen.eg-hell .flamme { --fl-oben: #D54A26; --fl-unten: #D54A26; --fl-kern: #F0946A; }
+.flamme .st1 { stop-color: var(--fl-unten); }
+.flamme .st2 { stop-color: var(--fl-oben); }
+.flamme .fl-k { fill: var(--fl-kern); transform-box: fill-box; transform-origin: 50% 100%; animation: flick 1.5s ease-in-out infinite; transition: fill .4s; }
 @keyframes flick {
   0%, 100% { transform: scale(1, 1) skewX(0); }
   25% { transform: scale(.94, 1.07) skewX(-3deg); }
@@ -380,13 +382,13 @@ svg { flex: none; }
   75% { transform: scale(.97, 1.05) skewX(3deg); }
 }
 /* Startseite: Kontur zeichnet sich einmal selbst, Kern zündet, Schriftzug steigt auf */
-.flamme.zeichnen .fl-a { stroke-dasharray: 100; animation: zeichne 1.6s ease-in-out both; }
-.flamme.zeichnen .fl-g { transform-box: fill-box; transform-origin: 50% 100%; animation: zuende .5s .9s ease-out both; }
+.flamme.zeichnen .fl-a { stroke-dasharray: 100; animation: zeichne 1.8s ease-in-out both; }
+.flamme.zeichnen .fl-g { transform-box: fill-box; transform-origin: 50% 100%; animation: zuende .5s 1.8s cubic-bezier(.34, 1.56, .64, 1) both; }
 @keyframes zeichne { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 @keyframes zuende { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
 .marke .wort b, .marke .wort i { display: inline-block; font-weight: inherit; animation: steig .6s ease-out both; }
 .marke .wort { display: inline-flex; }
-@keyframes steig { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes steig { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 
 /* ---------- Seiten-Knöpfe unten in der App-Leiste ---------- */
 .app.sk { color: var(--leise); position: relative; }
@@ -918,3 +920,23 @@ body.pause #inhalt::before, body.pause .flamme .fl-k { animation-play-state: pau
 .kbearb input { height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--linie); background: var(--grund); outline: 0; user-select: text; font-size: 13px; color: var(--text); transition: border-color .2s; }
 .kbearb input:focus { border-color: var(--at); }
 .kknoepfe { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+
+body.d-hell .marke i, body.d-sand .marke i, body.d-nebel .marke i, body.d-rose .marke i, body.d-eigen.eg-hell .marke i { background: none; -webkit-text-fill-color: #D54A26; color: #D54A26; }
+.marke .wort { letter-spacing: -.03em; }
+
+/* =================== Tab-Lader „Orbit“ =================== */
+.orbit { width: 16px; height: 16px; flex: none; display: block; }
+.orbit .o-ring { fill: none; stroke: #352E3B; stroke-width: 2.4; }
+body.d-hell .orbit .o-ring, body.d-sand .orbit .o-ring, body.d-nebel .orbit .o-ring, body.d-rose .orbit .o-ring { stroke: var(--linie); }
+.orbit .o-bogen { fill: none; stroke: #E8603C; stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 6 100; transform-origin: 8px 8px;
+  animation: orbit-dreh 2.6s linear infinite, orbit-atem 3.4s ease-in-out infinite; }
+.orbit .o-flamme { fill: #E8603C; }
+@keyframes orbit-dreh { to { transform: rotate(360deg); } }
+@keyframes orbit-atem { 0%, 100% { stroke-dasharray: 5 100; } 50% { stroke-dasharray: 26 100; } }
+/* Fertig geladen: Favicon blendet weich ein */
+.fav.ueber { animation: favein .35s ease-out both; }
+@keyframes favein { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
+
+.uebermarke { display: flex; align-items: center; gap: 12px; padding: 4px 0 8px; }
+.uebermarke .marke { font-size: 30px; font-weight: 700; display: block; animation: none; }
+.uebermarke .marke i { animation: none; display: inline; }

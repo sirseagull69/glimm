@@ -140,7 +140,7 @@ function logo(groesse, still, einzeichnen) {
   const p = document.createElementNS(ns, 'path');
   p.setAttribute('d', FLAMME);
   p.setAttribute('pathLength', '100');
-  p.setAttribute('stroke-width', groesse <= 18 ? '5' : '3.6');
+  p.setAttribute('stroke-width', groesse <= 18 ? '5' : '3.5');
   p.setAttribute('stroke-linejoin', 'round');
   p.setAttribute('stroke-linecap', 'round');
   p.setAttribute('class', 'fl-a');
@@ -174,6 +174,25 @@ function farbeFuer(text) {
 }
 
 // Seitensymbol: echtes Favicon, sonst Buchstabe auf Farbkachel.
+function orbit() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const s = document.createElementNS(ns, 'svg');
+  s.setAttribute('viewBox', '0 0 16 16');
+  s.setAttribute('class', 'orbit');
+  s.setAttribute('aria-label', 'Lädt');
+  const ring = document.createElementNS(ns, 'circle');
+  ring.setAttribute('cx', '8'); ring.setAttribute('cy', '8'); ring.setAttribute('r', '6.6'); ring.setAttribute('class', 'o-ring');
+  const bogen = document.createElementNS(ns, 'circle');
+  bogen.setAttribute('cx', '8'); bogen.setAttribute('cy', '8'); bogen.setAttribute('r', '6.6'); bogen.setAttribute('class', 'o-bogen');
+  bogen.setAttribute('pathLength', '43');
+  const f = document.createElementNS(ns, 'path');
+  f.setAttribute('d', FLAMME);
+  f.setAttribute('class', 'o-flamme');
+  f.setAttribute('transform', 'translate(4.8 4.8) scale(.1)');
+  s.append(ring, bogen, f);
+  return s;
+}
+
 function fav(tab) {
   if (tab.intern) {
     // Glimm-Seiten: kleine Kachel im Akzent-Verlauf mit passendem Symbol
@@ -323,7 +342,7 @@ function baue() {
   teile.startSuche = startSuche;
   const favs = el('div', { klasse: 'favs' });
   teile.favs = favs;
-  const marke = el('div', { klasse: 'marke' }, logo(64, false, true), el('span', { klasse: 'wort' }, ...['g', 'l', 'i', 'm', 'm'].map((b, n) => el(b === 'i' ? 'i' : 'b', { text: b, stil: { 'animation-delay': (n * 0.07) + 's' } }))));
+  const marke = el('div', { klasse: 'marke' }, logo(64, false, true), el('span', { klasse: 'wort' }, ...['g', 'l', 'i', 'm', 'm'].map((b, n) => el(b === 'i' ? 'i' : 'b', { text: b, stil: { 'animation-delay': (2.15 + n * 0.07).toFixed(2) + 's' } }))));
   document.getElementById('start').append(marke, el('h1', { text: 'Wohin heute?' }), startForm, favs);
 
   // Tab-Übersicht
@@ -755,12 +774,14 @@ function zeichneLeiste() {
     const an = t.id === z.aktiv && !z.uebersicht;
     const sig = [an, t.laedt, t.titel, t.symbol, t.url, t.ton, t.intern, z.bereiche[0] && z.bereiche[0].farbe].join('|');
     if (k.sig !== sig) {
+      k.lud = k.warLaden && !t.laedt;
+      k.warLaden = !!t.laedt;
       k.sig = sig;
       k.el.classList.toggle('an', an);
       k.el.setAttribute('aria-selected', an ? 'true' : 'false');
       k.el.title = t.titel || '';
       k.el.replaceChildren(...[
-        t.laedt ? el('span', { klasse: 'dreh' }) : fav(t),
+        t.laedt ? orbit() : (() => { const f = fav(t); if (k.lud) f.classList.add('ueber'); return f; })(),
         el('span', { klasse: 'el', text: t.titel || 'Neuer Tab', stil: { flex: '1' } }),
         t.ton ? symbol('ton') : null,
         k.zu].filter(Boolean));
@@ -1129,7 +1150,7 @@ function zeichneEinstellungen() {
       aktuell: 'Du hast die neueste Version',
       laedt: 'Lade Version ' + u.neu + ' … ' + (u.prozent || 0) + ' %',
       fehler: u.fehler || 'Update fehlgeschlagen',
-      aus: 'Updates nur in der Glimm.exe',
+      aus: 'Updates nur in der installierten Version',
     };
     if (u.zustand === 'bereit') return el('button', { klasse: 'knopf', klick: () => sende('updateStarten') }, 'Auf ' + u.neu + ' neu starten', symbol('neu'));
     const knopf = el('button', { klasse: 'knopf2', klick: () => sende('updateSuchen') }, 'Jetzt suchen', symbol('neu'));
@@ -1138,7 +1159,7 @@ function zeichneEinstellungen() {
   };
   const schalter = (an, typ, name) => el('button', { klasse: 'tg' + (an ? ' an' : ''), 'aria-label': name, 'aria-pressed': an ? 'true' : 'false', klick: () => sende(typ) });
   const loesch = (was, text) => el('button', { klasse: 'knopf2' + (bestaetigung === was ? ' warn' : ''), text: loeschKnopfText(was, text), klick: () => bestaetige(was) });
-  const kuerzel = [['Strg+T', 'Neuer Tab'], ['Strg+W', 'Tab schließen'], ['Strg+Umschalt+T', 'Tab wieder öffnen'], ['Strg+L', 'Adresszeile'], ['Strg+F', 'Auf der Seite suchen'], ['Strg+D', 'Lesezeichen setzen'], ['Strg+Umschalt+O', 'Lesezeichen'], ['Strg+Umschalt+A', 'Alle Tabs'], ['Strg+Tab', 'Nächster Tab'], ['Strg+H', 'Verlauf'], ['Strg+J', 'Downloads'], ['Strg+,', 'Einstellungen'], ['F5', 'Neu laden'], ['F11', 'Vollbild'], ['F12', 'Entwicklerwerkzeuge']];
+  const kuerzel = [['Strg+T', 'Neuer Tab'], ['Strg+W', 'Tab schließen'], ['Strg+N', 'Neues Fenster'], ['Tab rausziehen', 'Eigenes Fenster'], ['Strg+Umschalt+T', 'Tab wieder öffnen'], ['Strg+L', 'Adresszeile'], ['Strg+F', 'Auf der Seite suchen'], ['Strg+D', 'Lesezeichen setzen'], ['Strg+Umschalt+O', 'Lesezeichen'], ['Strg+Umschalt+A', 'Alle Tabs'], ['Strg+Tab', 'Nächster Tab'], ['Strg+H', 'Verlauf'], ['Strg+J', 'Downloads'], ['Strg+,', 'Einstellungen'], ['F5', 'Neu laden'], ['F11', 'Vollbild'], ['F12', 'Entwicklerwerkzeuge']];
   const tasten = el('div', { klasse: 'tasten' });
   kuerzel.forEach((k) => tasten.append(el('span', { klasse: 'taste', text: k[0] }), el('span', { klasse: 'leise', text: k[1] })));
 
@@ -1159,6 +1180,7 @@ function zeichneEinstellungen() {
     karte('Downloads', zeile('Speicherort', z.downloadOrdner, el('button', { klasse: 'knopf2', klick: () => sende('dl', { was: 'ordnerAuf' }) }, symbol('ordner'), 'Ordner öffnen'))),
     karte('Tastenkürzel', tasten),
     karte('Über Glimm',
+      el('div', { klasse: 'uebermarke' }, logo(46, true), el('span', { klasse: 'marke' }, el('span', { klasse: 'wort' }, 'gl', el('i', { text: 'i' }), 'mm'))),
       zeile('Glimm ' + z.info.version, 'Chromium ' + z.info.chrome + ' · Electron ' + z.info.electron, updateKnopf()),
       zeile('Automatisch aktualisieren', 'Sucht beim Start und alle zwei Stunden nach einer neuen Version und lädt sie im Hintergrund.', schalter(z.einst.autoUpdate !== false, 'autoUpdate', 'Automatisch aktualisieren')))
   );

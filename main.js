@@ -498,7 +498,7 @@ function verdrahte(tab) {
         overrideBrowserWindowOptions: {
           parent: fenster, width: 520, height: 680, autoHideMenuBar: true,
           backgroundColor: '#FFFFFF', title: 'Glimm',
-          icon: path.join(__dirname, 'build', 'icon.png'),
+          icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
         },
       };
     }
@@ -1284,7 +1284,7 @@ function erstelleFenster(opt) {
     show: false,
     backgroundColor: designHintergrund(),
     title: 'Glimm',
-    icon: path.join(__dirname, 'build', 'icon.png'),
+    icon: path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
