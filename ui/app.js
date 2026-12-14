@@ -280,11 +280,21 @@ function ladeAppSymbol(app, ziel, groesse, beiErfolg) {
 // Echte Logos je Seite, gesammelt vom Hauptprozess (logos.js): host -> Daten-URL
 let logoKarte = {};
 let logoStand = 0;
+// Mitgelieferte Logos (ui/logos, aus den freien Icon-Sets „logos“ CC0 und „vscode-icons“ MIT):
+// sofort und offline da, auch beim allerersten Start
+const EINGEBAUT = {
+  'web.whatsapp.com': 'whatsapp', 'whatsapp.com': 'whatsapp', 'outlook.office.com': 'outlook', 'outlook.live.com': 'outlook', 'outlook.office365.com': 'outlook',
+  'teams.microsoft.com': 'teams', 'teams.live.com': 'teams', 'mail.google.com': 'gmail', 'gmail.com': 'gmail', 'drive.google.com': 'drive',
+  'calendar.google.com': 'kalender', 'youtube.com': 'youtube', 'm.youtube.com': 'youtube', 'music.youtube.com': 'youtube',
+  'open.spotify.com': 'spotify', 'spotify.com': 'spotify', 'netflix.com': 'netflix', 'notion.so': 'notion', 'notion.com': 'notion',
+  'github.com': 'github', 'claude.ai': 'claude', 'claude.com': 'claude',
+};
 function logoFuer(url) {
   let h = '';
   try { h = new URL(url).hostname.toLowerCase(); } catch (e) { return ''; }
   if (!h) return '';
   const ohne = h.replace(/^www\./, '');
+  if (EINGEBAUT[ohne]) return 'logos/' + EINGEBAUT[ohne] + '.svg';
   return logoKarte[h] || logoKarte[ohne] || logoKarte['www.' + ohne] || '';
 }
 window.glimm.bei('logos', (d) => {
