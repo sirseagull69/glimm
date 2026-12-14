@@ -1027,7 +1027,7 @@ const ki = erstelleKi({
     if (neuOrdnen && !kiOrdnenTimer) kiOrdnenTimer = setTimeout(() => { kiOrdnenTimer = null; alleFenster(() => ordneAn()); }, 0);
     meldeZustand();
   },
-  testUrl: process.env.GLIMM_TEST ? process.env.GLIMM_KI_URL || '' : ''
+  testUrl: () => (process.env.GLIMM_TEST ? process.env.GLIMM_KI_URL || '' : '')
 });
 
 // Ein Tab, der gerade nicht zu sehen sein soll, wird erst ein paar Sekunden aus dem Bild

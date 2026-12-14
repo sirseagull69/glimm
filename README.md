@@ -78,7 +78,7 @@ Perplexity, Copilot, Grok oder DeepSeek (`ki.js`).
   Findet Glimm kein Eingabefeld (z. B. nicht angemeldet), bleibt der Text in der Zwischenablage.
 - Einstellungen › KI: Standard-KI, welche KIs zur Auswahl stehen, Breite, Rechtsklick-Einträge. Wird mit Sync abgeglichen.
 - Private Fenster haben keine KI-Seite. Glimm gibt nur weiter, was du selbst anklickst.
-- Test: `GLIMM_TEST_DATEI=./test/ki.js GLIMM_KI_URL=http://127.0.0.1:8765/ki.html` (lädt `test/ki-seite.html` statt der echten KIs).
+- Test: `GLIMM_TEST_DATEI=./test/ki.js` (startet selbst einen kleinen Webserver und lädt `test/ki-seite.html` statt der echten KIs).
 
 ## Claude-Konnektor
 

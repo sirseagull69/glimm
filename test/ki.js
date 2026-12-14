@@ -1,12 +1,26 @@
 // KI-Seite testen: öffnen, Seite zusammenfassen, Text erklären, umschalten, Layouts, privat.
 // Statt der echten KIs lädt jede KI test/ki-seite.html (GLIMM_KI_URL), die so tut, als wäre sie eine.
-// Aufruf: python3 -m http.server 8765 in einem Ordner mit artikel.html und ki.html (= test/ki-seite.html), dann
-// GLIMM_TEST=1 GLIMM_TEST_DATEI=./test/ki.js GLIMM_KI_URL=http://127.0.0.1:8765/ki.html GLIMM_TEST_ZIEL=/tmp/kifotos electron .
+// Aufruf: GLIMM_TEST=1 GLIMM_TEST_DATEI=./test/ki.js GLIMM_TEST_ZIEL=/tmp/kifotos electron .
+// Der Test startet selbst einen kleinen Webserver (Port 8767) mit Artikel und Test-KI.
 // Bildschirmfotos macht ein Wächter außerhalb (Markerdateien *.marke, Xvfb + import).
 module.exports = function (g) {
   const fs = require('fs');
   const ziel = process.env.GLIMM_TEST_ZIEL || '/tmp/kifotos';
-  const web = 'http://127.0.0.1:8765/';
+  const path = require('path');
+  const web = 'http://127.0.0.1:8767/';
+  fs.mkdirSync(ziel, { recursive: true });
+  const ARTIKEL = '<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Glut richtig halten – Grillwissen</title><style>body{font:17px/1.65 Georgia,serif;margin:0;background:#fff;color:#222} header{background:#2b2b2b;color:#fff;padding:18px 40px;font:600 18px system-ui} main{max-width:720px;margin:40px auto;padding:0 24px} h1{font-size:38px;line-height:1.15} .leise{color:#777;font:14px system-ui}</style></head><body><header>Grillwissen</header><main><article>' +
+    '<h1>Glut richtig halten: So bleibt die Kohle stundenlang heiß</h1><p class="leise">Von der Redaktion · 8 Minuten Lesezeit</p>' +
+    '<p>Wer langsam grillt, braucht vor allem eines: gleichmäßige Hitze. Das Geheimnis liegt nicht in mehr Kohle, sondern in der richtigen Luftzufuhr. Je mehr Sauerstoff an die Glut kommt, desto heißer und schneller brennt sie ab.</p>' +
+    '<p>Die bewährteste Methode ist die sogenannte Schlangenmethode: Briketts werden in einer Reihe am Rand des Grills ausgelegt und nur an einem Ende angezündet. Die Glut wandert dann über Stunden langsam weiter.</p>' +
+    '<p>Wichtig ist auch der Deckel. Mit geschlossenem Deckel und halb geöffneten Lüftungsschiebern lässt sich die Temperatur auf wenige Grad genau halten. Ein Thermometer im Deckel hilft dabei.</p>' +
+    '<p>Zum Schluss: Asche regelmäßig entfernen. Zu viel Asche erstickt die Glut von unten und lässt die Temperatur plötzlich fallen.</p></article></main></body></html>';
+  const server = require('http').createServer((req, res) => {
+    const ki = req.url.startsWith('/ki.html');
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(ki ? fs.readFileSync(path.join(__dirname, 'ki-seite.html')) : ARTIKEL);
+  }).listen(8767, '127.0.0.1');
+  process.env.GLIMM_KI_URL = web + 'ki.html';
   const w = (ms) => new Promise((r) => setTimeout(r, ms));
   const ui = (c) => g.fenster().webContents.executeJavaScript(c);
   let nr = 0;
@@ -114,6 +128,7 @@ module.exports = function (g) {
       console.log('FERTIG');
     } catch (e) { console.log('TESTFEHLER', e && e.stack || e); }
     fs.writeFileSync(ziel + '/ende', '');
+    server.close();
     await w(800);
     require('electron').app.quit();
   })();

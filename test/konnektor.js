@@ -148,11 +148,11 @@ module.exports = function (g) {
 
     // Einstellungen zeigen
     g.befehl('konnektorKopieren', { was: 'code' }); await w(200);
-    log('Code-Befehl', require('electron').clipboard.readText() && String(require("electron").clipboard.readText()).replace(/Bearer [a-f0-9]+/, 'Bearer …'));
+    log('Code-Befehl', String((await require('electron').clipboard.readText()) || '').replace(/Bearer [a-f0-9]+/, 'Bearer …'));
     g.befehl('konnektorKopieren', { was: 'desktop' }); await w(200);
-    log('Desktop', require('electron').clipboard.readText() && String(require("electron").clipboard.readText()).replace(/\s+/g, ' '));
+    log('Desktop', String((await require('electron').clipboard.readText()) || '').replace(/\s+/g, ' '));
     g.befehl('seite', { name: 'einstellungen' }); await w(1500);
-    await g.fenster().webContents.executeJavaScript("(() => { const k = [...document.querySelectorAll('.ekarte')].find((x) => x.querySelector('.lbl').textContent === 'Claude'); const s = k.closest('.einhalt, .inhalt, main') || document.scrollingElement; k.scrollIntoView({ block: 'start' }); return 1; })()");
+    await g.fenster().webContents.executeJavaScript("(() => { const k = [...document.querySelectorAll('.ekarte')].find((x) => /^Claude/.test(x.querySelector('.lbl').textContent)); const s = k.closest('.einhalt, .inhalt, main') || document.scrollingElement; k.scrollIntoView({ block: 'start' }); return 1; })()");
     await w(700);
     await foto('einstellungen');
 

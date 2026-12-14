@@ -51,10 +51,10 @@ const warte = (ms) => new Promise((r) => setTimeout(r, ms));
 
 module.exports = function erstelleKi(h) {
   // h: einst() -> einst.ki, sitzung(), hintergrund(), kuerzel(f, eingabe), neuerTab(f, url), popup(f),
-  //    menue(f, x, y, punkte), gemeldet(), testUrl (nur für Tests: alle KIs zeigen auf diese Seite)
+  //    menue(f, x, y, punkte), gemeldet(), testUrl() (nur für Tests: alle KIs zeigen auf diese Seite)
 
   function kiVon(id) { return KIS.find((k) => k.id === id) || null; }
-  function adresse(k) { return h.testUrl ? h.testUrl + '?ki=' + k.id : k.url; }
+  function adresse(k) { const t = h.testUrl(); return t ? t + '?ki=' + k.id : k.url; }
   function breite() { return BREITEN[h.einst().breite] || BREITEN.mittel; }
 
   // Stand eines Fensters anlegen
