@@ -2,7 +2,8 @@
 // Tab-Übersicht und Fehlerseite aus dem Zustand, den main.js schickt.
 'use strict';
 
-const FLAMME = 'M50 9C62 27 79 40 79 61A29 29 0 0 1 21 61C21 49 29 40 36 30C38 40 44 45 46 38C48 28 46 18 50 9Z';
+const FLAMME = 'M32 4C36 14 50 22 50 38C50 50 42 60 32 60C22 60 14 50 14 38C14 30 18 25 22 20C23 26 26 28 28 28C27 18 28 10 32 4Z';
+const KERN = 'M32 36C36 41 38.5 44 38.5 48.5C38.5 52.5 35.6 55 32 55C28.4 55 25.5 52.5 25.5 48.5C25.5 44 29 41.5 32 36Z';
 const SYMBOLE = {
   zurueck: 'M15 6l-6 6 6 6',
   vor: 'M9 6l6 6-6 6',
@@ -85,38 +86,31 @@ function symbol(name, klasse) {
   return s;
 }
 
-function logo(groesse, still) {
+function logo(groesse, still, einzeichnen) {
+  // Linienflamme: Kontur in Akzentfarbe, darin ein gefüllter Kern, der flackert
   const ns = 'http://www.w3.org/2000/svg';
   const s = document.createElementNS(ns, 'svg');
-  s.setAttribute('viewBox', '0 0 100 100');
+  s.setAttribute('viewBox', '0 0 64 64');
   s.setAttribute('width', groesse);
   s.setAttribute('height', groesse);
+  s.setAttribute('fill', 'none');
   s.setAttribute('role', 'img');
   s.setAttribute('aria-label', 'Glimm');
-  s.setAttribute('class', still ? 'flamme still' : 'flamme');
+  s.setAttribute('class', 'flamme' + (still ? ' still' : '') + (einzeichnen ? ' zeichnen' : ''));
   const p = document.createElementNS(ns, 'path');
   p.setAttribute('d', FLAMME);
-  p.setAttribute('fill', 'none');
-  p.setAttribute('stroke-width', '8');
+  p.setAttribute('pathLength', '100');
+  p.setAttribute('stroke-width', groesse <= 18 ? '5' : '3.6');
   p.setAttribute('stroke-linejoin', 'round');
+  p.setAttribute('stroke-linecap', 'round');
   p.setAttribute('class', 'fl-a');
-  const c = document.createElementNS(ns, 'circle');
-  c.setAttribute('cx', '50'); c.setAttribute('cy', '68'); c.setAttribute('r', '9');
-  c.setAttribute('class', 'fl-k');
-  if (still) { s.append(p, c); return s; }
-  // Innere Flamme: gefüllt, tanzt versetzt zur äußeren
-  const innen = document.createElementNS(ns, 'path');
-  innen.setAttribute('d', FLAMME);
-  innen.setAttribute('class', 'fl-i');
-  s.append(innen, p, c);
-  // Funken, die aufsteigen und verglühen
-  [[44, 0], [56, .7], [50, 1.4], [40, 2.1], [60, 2.8]].forEach((f) => {
-    const k = document.createElementNS(ns, 'circle');
-    k.setAttribute('cx', f[0]); k.setAttribute('cy', '30'); k.setAttribute('r', '3.2');
-    k.setAttribute('class', 'fl-f');
-    k.style.animationDelay = f[1] + 's';
-    s.append(k);
-  });
+  const g = document.createElementNS(ns, 'g');
+  g.setAttribute('class', 'fl-g');
+  const k = document.createElementNS(ns, 'path');
+  k.setAttribute('d', KERN);
+  k.setAttribute('class', 'fl-k');
+  g.append(k);
+  s.append(p, g);
   return s;
 }
 
@@ -254,7 +248,7 @@ function baue() {
   teile.startSuche = startSuche;
   const favs = el('div', { klasse: 'favs' });
   teile.favs = favs;
-  const marke = el('div', { klasse: 'marke' }, logo(64), el('span', {}, 'gl', el('i', { text: 'i' }), 'mm'));
+  const marke = el('div', { klasse: 'marke' }, logo(64, false, true), el('span', { klasse: 'wort' }, ...['g', 'l', 'i', 'm', 'm'].map((b, n) => el(b === 'i' ? 'i' : 'b', { text: b, stil: { 'animation-delay': (n * 0.07) + 's' } }))));
   document.getElementById('start').append(marke, el('h1', { text: 'Wohin heute?' }), startForm, favs);
 
   // Tab-Übersicht

@@ -246,37 +246,26 @@ svg { flex: none; }
 .knopf:hover { filter: brightness(1.08); transform: translateY(-1px); }
 .knopf:active { transform: scale(.96); }
 
-/* ---------- Flamme im Logo: Farbe aus dem Akzent, flackert ruhig, glimmt, ab und zu ein Funke ---------- */
-.flamme { overflow: visible; animation: schein 3s ease-in-out infinite; }
-.flamme .fl-a { fill: none; stroke: var(--at); transform-box: fill-box; transform-origin: 50% 100%; animation: flacker 2.4s ease-in-out infinite; transition: stroke .4s; }
-.flamme .fl-i { fill: var(--a); opacity: .16; transform-box: fill-box; transform-origin: 50% 100%; animation: lodern 2s ease-in-out infinite; }
-.flamme .fl-k { fill: color-mix(in srgb, var(--a) 40%, #FFFFFF); transform-box: fill-box; transform-origin: center; animation: glut 2s ease-in-out infinite; transition: fill .4s; }
-.flamme .fl-f { fill: color-mix(in srgb, var(--a) 55%, #FFE7A8); opacity: 0; transform-box: fill-box; transform-origin: center; animation: funke 6s ease-out infinite; }
-.flamme .fl-f:nth-of-type(n+3) { display: none; }
-@keyframes flacker {
-  0%, 100% { transform: scale(1, 1) skewX(0deg); }
-  25% { transform: scale(.98, 1.04) skewX(-2deg); }
-  50% { transform: scale(1.01, .98) skewX(1deg); }
-  75% { transform: scale(.99, 1.03) skewX(-1deg); }
+/* ---------- Linienflamme: Kontur in Akzentfarbe, flackernder Kern ---------- */
+.flamme { overflow: visible; }
+.flamme .fl-a { stroke: var(--at); transition: stroke .4s; }
+.flamme .fl-k { fill: color-mix(in srgb, var(--a) 55%, #FFFFFF); transform-box: fill-box; transform-origin: 50% 100%; animation: flick 1.5s ease-in-out infinite; transition: fill .4s; }
+body.d-hell .flamme .fl-k { fill: color-mix(in srgb, var(--a) 70%, #FFFFFF); }
+@keyframes flick {
+  0%, 100% { transform: scale(1, 1) skewX(0); }
+  25% { transform: scale(.94, 1.07) skewX(-3deg); }
+  50% { transform: scale(1.04, .96) skewX(2deg); }
+  75% { transform: scale(.97, 1.05) skewX(3deg); }
 }
-@keyframes lodern {
-  0%, 100% { transform: scale(.6, .7) translateY(18%); opacity: .14; }
-  50% { transform: scale(.58, .78) translateY(14%); opacity: .24; }
-}
-@keyframes funke {
-  0% { opacity: 0; transform: translate(0, 0) scale(.8); }
-  8% { opacity: .7; }
-  45% { opacity: 0; transform: translate(-3px, -30px) scale(.4); }
-  100% { opacity: 0; transform: translate(-3px, -30px) scale(.4); }
-}
-@keyframes schein {
-  0%, 100% { filter: drop-shadow(0 0 1px color-mix(in srgb, var(--a) 30%, transparent)); }
-  50% { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--a) 55%, transparent)); }
-}
-@keyframes glut {
-  0%, 100% { transform: scale(.92); opacity: .85; }
-  50% { transform: scale(1.12); opacity: 1; }
-}
+/* Startseite: Kontur zeichnet sich einmal selbst, Kern zündet, Schriftzug steigt auf */
+.flamme.zeichnen .fl-a { stroke-dasharray: 100; animation: zeichne 1.6s ease-in-out both; }
+.flamme.zeichnen .fl-g { transform-box: fill-box; transform-origin: 50% 100%; animation: zuende .5s .9s ease-out both; }
+@keyframes zeichne { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+@keyframes zuende { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
+.marke .wort b, .marke .wort i { display: inline-block; font-weight: inherit; animation: steig .6s ease-out both; }
+.marke .wort { display: inline-flex; }
+@keyframes steig { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
 /* ---------- Seiten-Knöpfe unten in der App-Leiste ---------- */
 .app.sk { color: var(--leise); position: relative; }
 .app.sk .ic { width: 19px; height: 19px; }
@@ -285,7 +274,7 @@ svg { flex: none; }
 .zahl { position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--a); color: #151214; font-size: 10.5px; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 2px solid var(--flaeche); }
 .app.puls { animation: puls .9s ease-out 2; }
 @keyframes puls { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--a) 70%, transparent); } 100% { box-shadow: 0 0 0 14px transparent; } }
-.flamme.still, .flamme.still .fl-a, .flamme.still .fl-k { animation: none; filter: none; }
+.flamme.still .fl-k { animation: none; }
 
 /* ---------- Einstellungen, Verlauf, Downloads ---------- */
 .blatt { width: min(880px, 100%); margin: 0 auto; padding: 34px 32px 60px; display: flex; flex-direction: column; gap: 18px; }
