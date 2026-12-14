@@ -2037,6 +2037,11 @@ function spieleAufbau() {
   // Ziel der Flamme merken, solange die Leiste noch an ihrem Platz steht
   const heimFlamme = document.querySelector('#apps .heim .flamme');
   const heimZiel = heimFlamme ? heimFlamme.getBoundingClientRect() : null;
+  // Der große Bereich: Lage merken, Überschrift in einzelne Buchstaben zerlegen
+  const inhaltZiel = document.getElementById('inhalt').getBoundingClientRect();
+  const ueberschrift = document.querySelector('#start h1');
+  const ueberText = ueberschrift ? ueberschrift.textContent : '';
+  if (ueberschrift) ueberschrift.replaceChildren(...[...ueberText].map((c, j) => el('span', { klasse: 'bauzeichen', text: c, stil: { '--j': j } })));
   const vorhang = el('div', { id: 'bau' },
     logo(120, false, true),
     el('h2', { text: 'Dein Glimm wird gebaut' }),
@@ -2049,7 +2054,8 @@ function spieleAufbau() {
   const spaeter = (ms, fn) => uhren.push(setTimeout(fn, ms));
   // Statuszeile zum Takt der Teile
   [[2500, 'Rahmen wird aufgestellt'], [3100, 'Leiste wird eingesetzt'], [3700, 'Apps ziehen ein'], [5100, 'Adresszeile wird verlegt'],
-    [6100, 'Tabs werden eingehängt'], [6600, 'Startseite wird eingepasst'], [7300, 'Favoriten rücken ein'], [8100, 'Fertig ✦']].forEach(([ms, t]) => {
+    [6100, 'Tabs werden eingehängt'], [6500, 'Bühne wird aufgezogen'], [7600, 'Begrüßung wird geschrieben'], [8100, 'Suche wird verlegt'],
+    [8500, 'Favoriten rücken ein'], [9600, 'Fertig ✦']].forEach(([ms, t]) => {
     spaeter(ms, () => status.lastChild.replaceWith(el('span', { text: t })));
   });
   // Die große Flamme fliegt in die Leiste und wird dort zum Startknopf
@@ -2086,9 +2092,47 @@ function spieleAufbau() {
   funkenBei('#apps .neutab, #apps .appleiste .app, #apps .unten .app', 3700 + 170, 170, 450, 5);
   funkenBei('#zeile > .adr', 5600 + 110 * 3, 0, 380, 9);
   funkenBei('.tabs .tab', 6100, 160, 420, 6);
-  funkenBei('#start .favk', 7300, 120, 420, 6);
+  funkenBei('#start .favk', 8500, 120, 420, 6);
+  // Bühne: eine glühende Naht zieht sich quer durch, dann öffnet sich der Bereich nach oben und unten
+  if (inhaltZiel.width) {
+    const naht = el('div', { klasse: 'baunaht' });
+    Object.assign(naht.style, { left: inhaltZiel.left + 'px', top: inhaltZiel.top + 'px', width: inhaltZiel.width + 'px', height: inhaltZiel.height + 'px' });
+    const oben = el('i'), unten = el('i');
+    naht.append(oben, unten);
+    spaeter(6450, () => {
+      document.body.append(naht);
+      const h = inhaltZiel.height / 2;
+      const mitte = inhaltZiel.top + h;
+      // Funken laufen mit den Enden der Naht nach außen
+      for (let k = 0; k <= 4; k++) setTimeout(() => {
+        const t = k / 4;
+        const e = 1 - Math.pow(1 - t, 3);
+        funken(inhaltZiel.left + inhaltZiel.width / 2 * (1 - e), mitte, 4, 22);
+        funken(inhaltZiel.left + inhaltZiel.width / 2 * (1 + e), mitte, 4, 22);
+      }, k * 110);
+      [oben, unten].forEach((linie, n) => {
+        linie.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 450, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'forwards' });
+        linie.animate([{ transform: 'scaleX(1) translateY(0)', opacity: 1 }, { transform: 'scaleX(1) translateY(' + (n ? h : -h) + 'px)', opacity: 1, offset: 0.85 }, { transform: 'scaleX(1) translateY(' + (n ? h : -h) + 'px)', opacity: 0 }],
+          { duration: 820, delay: 450, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'forwards' }).onfinish = () => naht.remove();
+      });
+    });
+  }
+  // Startsuche wächst aus der Mitte, ihr Platzhalter tippt sich, an den Enden sprühen Funken
+  const startSuche = document.querySelector('#start .such');
+  if (startSuche) spaeter(8600, () => {
+    const r = startSuche.getBoundingClientRect();
+    funken(r.left + 8, r.top + r.height / 2, 7, 30);
+    funken(r.right - 8, r.top + r.height / 2, 7, 30);
+  });
+  const startEingabe = document.querySelector('#start .such input');
+  if (startEingabe) {
+    const satz2 = startEingabe.placeholder;
+    startEingabe.placeholder = '';
+    [...satz2].forEach((_, i) => spaeter(8500 + i * 26, () => { startEingabe.placeholder = satz2.slice(0, i + 1); }));
+    spaeter(10700, () => { startEingabe.placeholder = satz2; });
+  }
   // Zum Schluss ein kleiner Funkenregen über der Startseite
-  spaeter(8100, () => {
+  spaeter(9600, () => {
     const r = document.getElementById('inhalt').getBoundingClientRect();
     for (let i = 0; i < 6; i++) setTimeout(() => funken(r.left + r.width * (0.2 + Math.random() * 0.6), r.top + r.height * (0.15 + Math.random() * 0.35), 10, 60), i * 90);
   });
@@ -2100,27 +2144,68 @@ function spieleAufbau() {
     [...satz].forEach((_, i) => spaeter(5750 + i * 28, () => { eingabe.placeholder = satz.slice(0, i + 1); }));
     spaeter(9100, () => { eingabe.placeholder = satz; });
   }
-  // Startseite: Flamme und Schriftzug erst zeichnen, wenn die Seite eingesetzt ist
-  spaeter(6900, () => {
+  // Startseite: Flamme und Schriftzug erst zeichnen, wenn die Bühne aufgeht
+  spaeter(6950, () => {
     document.querySelectorAll('#start .marke, #start .marke *').forEach((x) => x.getAnimations().forEach((a) => { a.cancel(); a.play(); }));
   });
-  spaeter(9200, () => { document.body.classList.remove('aufbau'); vorhang.remove(); status.remove(); });
+  spaeter(10700, () => {
+    document.body.classList.remove('aufbau'); vorhang.remove(); status.remove();
+    if (ueberschrift) ueberschrift.textContent = ueberText;
+  });
 }
 
-// Kleine Funken im Flammen-Verlauf, die von einem Punkt wegspringen und verglühen
+// Kleine Funken, die von einem Punkt wegspringen und verglühen. Jedes Design hat seine eigene Sorte:
+// Ozean Blasen, Wald Glühwürmchen, Mitternacht und Pflaume Sterne, Rosé Blütenblätter, Sand Körner, sonst Funken.
+function funkenArt() {
+  const b = document.body.classList;
+  if (b.contains('privat')) return 'funke';
+  if (b.contains('d-ozean')) return 'blase';
+  if (b.contains('d-wald')) return 'gluehwurm';
+  if (b.contains('d-mitternacht') || b.contains('d-pflaume')) return 'sternchen';
+  if (b.contains('d-rose')) return 'bluete';
+  if (b.contains('d-sand')) return 'korn';
+  return 'funke';
+}
 function funken(x, y, anzahl, weite) {
   if (!animiert()) return;
+  const art = funkenArt();
   for (let i = 0; i < anzahl; i++) {
     const w = (Math.PI * 2 * i) / anzahl + Math.random() * 0.6;
     const d = weite * (0.6 + Math.random() * 0.6);
-    const f = el('i', { klasse: 'funke' });
-    const g = 3 + Math.random() * 3;
-    Object.assign(f.style, { left: x - g / 2 + 'px', top: y - g / 2 + 'px', width: g + 'px', height: g + 'px' });
+    const dx = Math.cos(w) * d, dy = Math.sin(w) * d;
+    const f = el('i', { klasse: 'funke ' + art });
+    let g = 3 + Math.random() * 3;
+    let bahn, dauer = 520 + Math.random() * 260;
+    if (art === 'blase') {
+      // steigen langsam auf und wackeln dabei
+      g += 5; dauer += 500;
+      bahn = [{ transform: 'translate(0, 0) scale(.4)', opacity: 0 }, { transform: 'translate(' + dx * 0.5 + 'px, ' + (-d * 0.4) + 'px) scale(1)', opacity: 1, offset: 0.3 },
+        { transform: 'translate(' + (dx * 0.5 + 6) + 'px, ' + (-d * 1.1) + 'px) scale(1.1)', opacity: 0.8, offset: 0.7 }, { transform: 'translate(' + (dx * 0.5 - 4) + 'px, ' + (-d * 1.6) + 'px) scale(1.3)', opacity: 0 }];
+    } else if (art === 'gluehwurm') {
+      // schweben weich, glühen auf und verlöschen
+      g += 2; dauer += 700;
+      bahn = [{ transform: 'translate(0, 0) scale(.3)', opacity: 0 }, { transform: 'translate(' + dx * 0.6 + 'px, ' + dy * 0.6 + 'px) scale(1.2)', opacity: 1, offset: 0.35 },
+        { transform: 'translate(' + (dx * 0.8 + 5) + 'px, ' + (dy * 0.8 - 8) + 'px) scale(.8)', opacity: 0.4, offset: 0.65 }, { transform: 'translate(' + dx + 'px, ' + (dy - 14) + 'px) scale(1)', opacity: 0 }];
+    } else if (art === 'sternchen') {
+      g += 4; dauer += 300;
+      bahn = [{ transform: 'translate(0, 0) scale(0) rotate(0)', opacity: 1 }, { transform: 'translate(' + dx * 0.7 + 'px, ' + dy * 0.7 + 'px) scale(1.2) rotate(90deg)', opacity: 1, offset: 0.5 },
+        { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(0) rotate(180deg)', opacity: 0 }];
+    } else if (art === 'bluete') {
+      // Blütenblätter trudeln nach unten
+      g += 6; dauer += 700;
+      bahn = [{ transform: 'translate(0, 0) rotate(0) scale(.5)', opacity: 0 }, { transform: 'translate(' + dx * 0.6 + 'px, ' + (dy * 0.4 - 6) + 'px) rotate(120deg) scale(1)', opacity: 1, offset: 0.3 },
+        { transform: 'translate(' + (dx + 8) + 'px, ' + (Math.abs(dy) + 30) + 'px) rotate(320deg) scale(.9)', opacity: 0 }];
+    } else if (art === 'korn') {
+      // Sandkörner springen hoch und rieseln herunter
+      bahn = [{ transform: 'translate(0, 0)', opacity: 1 }, { transform: 'translate(' + dx * 0.6 + 'px, ' + (-Math.abs(dy) * 0.6 - 6) + 'px)', opacity: 1, offset: 0.35 },
+        { transform: 'translate(' + dx + 'px, ' + (Math.abs(dy) + 24) + 'px)', opacity: 0 }];
+      dauer += 200;
+    } else {
+      bahn = [{ transform: 'translate(0, 0) scale(1)', opacity: 1 }, { transform: 'translate(' + dx + 'px, ' + (dy + 14) + 'px) scale(.2)', opacity: 0 }];
+    }
+    Object.assign(f.style, { left: x - g / 2 + 'px', top: y - g / 2 + 'px', width: g + 'px', height: (art === 'bluete' ? g * 0.6 : g) + 'px' });
     document.body.append(f);
-    f.animate([
-      { transform: 'translate(0, 0) scale(1)', opacity: 1 },
-      { transform: 'translate(' + Math.cos(w) * d + 'px, ' + (Math.sin(w) * d + 14) + 'px) scale(.2)', opacity: 0 }
-    ], { duration: 520 + Math.random() * 260, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'forwards' }).onfinish = () => f.remove();
+    f.animate(bahn, { duration: dauer, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'forwards' }).onfinish = () => f.remove();
   }
 }
 
