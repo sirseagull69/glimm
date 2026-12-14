@@ -1021,3 +1021,35 @@ button:focus-visible, a:focus-visible, input:focus-visible, [role=button]:focus-
 .fk.rot:hover { background: #E5484D; color: #FFFFFF; }
 
 .kmenue:focus, .kmenue:focus-visible { outline: none; }
+
+/* ---------- Lesezeichen mit Ordnern, Verlauf-Tage ---------- */
+.kopfknoepfe { display: flex; align-items: center; gap: 10px; }
+.vtagkopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.vtagkopf .vtag { margin-top: 0; display: flex; align-items: center; gap: 6px; }
+.vtagkopf .vtag .ic { width: 13px; height: 13px; }
+.vtagkopf .vtag .leise { font-weight: 600; }
+.vknopf.sichtbar { opacity: .75; background: transparent; color: var(--leise); }
+.vknopf.sichtbar:hover { opacity: 1; background: var(--flaeche2); color: var(--text); }
+.vknopf.warn, .vknopf.sichtbar.warn { opacity: 1; background: #E5484D; color: #FFFFFF; }
+.vstift:hover { background: var(--flaeche3); }
+.vleer { padding: 14px 16px; font-size: 13px; transition: background .15s; }
+.lordner .fch .ic { width: 13px; height: 13px; }
+/* Ziehen: Linie über oder unter der Zeile, Ablage leuchtet im Akzent */
+.vzeile { position: relative; }
+.vzeile.zieht { opacity: .35; }
+.vzeile.ziel-o::before, .vzeile.ziel-u::before { content: ""; position: absolute; left: 10px; right: 10px; height: 3px; border-radius: 2px; background: var(--a); box-shadow: 0 0 12px var(--a); animation: auf .15s both; }
+.vzeile.ziel-o::before { top: -1px; }
+.vzeile.ziel-u::before { bottom: -1px; }
+.ordnen .vzeile:hover .vknopf, .ordnen .vzeile:hover .vweg { opacity: 0; }
+.fch.ziel, .vtagkopf.ziel .vtag, .vleer.ziel { box-shadow: inset 0 0 0 2px var(--a); border-radius: 12px; }
+.vleer.ziel { background: var(--flaeche2); }
+/* Feld am Stern: Name und Ordner */
+.sternfeld { width: 340px; }
+.sf-ordner { display: flex; flex-direction: column; gap: 7px; font-size: 12px; color: var(--leise); font-weight: 600; }
+.sf-ordner .filter { gap: 6px; }
+.sf-ordner .fch { height: 28px; font-size: 12px; padding: 0 10px; color: var(--text); }
+.sf-ordner .fch.an { color: #151214; }
+.sf-ordner .fch .ic { width: 12px; height: 12px; }
+.sf-ordner input { height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--linie); background: var(--grund); outline: 0; user-select: text; font-size: 13px; color: var(--text); transition: border-color .2s; }
+.sf-ordner input:focus { border-color: var(--at); }
+.sf-ordner input[hidden] { display: none; }

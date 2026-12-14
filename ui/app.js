@@ -44,6 +44,7 @@ const SYMBOLE = {
   runter: 'M12 4v11M7 11l5 5 5-5M5 20h14',
   zahnrad: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
   ordner: 'M3 7h6l2 2h10v10H3z',
+  wolke: 'M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.6 4.2 4.2 0 0 0 7 18z',
   datei: 'M6 3h9l4 4v14H6zM15 3v4h4',
   pause: 'M8 5v14M16 5v14',
   play: 'M8 5l11 7-11 7z',
@@ -287,7 +288,7 @@ function baue() {
   teile.adrSymbol = el('span', { stil: { display: 'flex' } }, symbol('suche'));
   teile.adresse = el('input', { type: 'text', 'aria-label': 'Adresse oder Suche', placeholder: 'Suchen oder Adresse eingeben', spellcheck: 'false', autocomplete: 'off' });
   teile.chip = el('button', { type: 'button', klasse: 'chip', title: 'Werbeblocker ein- oder ausschalten', klick: () => sende('blocker') });
-  teile.stern = el('button', { type: 'button', klasse: 'stern', 'aria-label': 'Lesezeichen', title: 'Lesezeichen setzen (Strg+D)', klick: () => sende('lesezeichen') }, symbol('stern'));
+  teile.stern = el('button', { type: 'button', klasse: 'stern', 'aria-label': 'Lesezeichen', title: 'Lesezeichen setzen (Strg+D)', klick: (e) => sternFeld(e) }, symbol('stern'));
   teile.vbox = el('div', { klasse: 'vorschl', role: 'listbox', hidden: true });
   const formular = el('form', { klasse: 'adr' }, teile.adrSymbol, teile.adresse, teile.stern, teile.chip, teile.vbox);
   formular.addEventListener('submit', (e) => {
@@ -409,18 +410,23 @@ function baue() {
   document.getElementById('verlauf').append(el('div', { klasse: 'blatt' },
     el('div', { klasse: 'seitenkopf' },
       el('div', {}, el('h1', { text: 'Verlauf' }), teile.vZahl),
-      teile.vLoeschen),
+      el('div', { klasse: 'kopfknoepfe' }, umschalter('verlauf'), teile.vLoeschen)),
     el('label', { klasse: 'suchk breit' }, symbol('suche'), teile.vSuche),
     teile.vListe));
 
-  // Lesezeichen: wie der Verlauf aufgebaut
+  // Lesezeichen: wie der Verlauf aufgebaut, dazu Ordner als Filter-Chips
   teile.lSuche = el('input', { type: 'text', 'aria-label': 'Lesezeichen durchsuchen', placeholder: 'Lesezeichen durchsuchen', spellcheck: 'false' });
   teile.lSuche.addEventListener('input', () => { teile.lSig = ''; zeichneLesezeichen(); });
   teile.lZahl = el('div', { klasse: 'leise unter' });
+  teile.lOrdner = el('div', { klasse: 'filter lordner' });
   teile.lListe = el('div', { klasse: 'vliste' });
+  teile.lWahl = '';
   document.getElementById('lesezeichen').append(el('div', { klasse: 'blatt' },
-    el('div', { klasse: 'seitenkopf' }, el('div', {}, el('h1', { text: 'Lesezeichen' }), teile.lZahl)),
+    el('div', { klasse: 'seitenkopf' }, el('div', {}, el('h1', { text: 'Lesezeichen' }), teile.lZahl),
+      el('div', { klasse: 'kopfknoepfe' }, umschalter('lesezeichen'),
+        el('button', { klasse: 'knopf2', klick: (e) => frageName(e, 'Neuer Ordner', '', 'Anlegen', (n) => sende('ordnerNeu', { name: n })) }, symbol('ordner'), 'Neuer Ordner'))),
     el('label', { klasse: 'suchk breit' }, symbol('suche'), teile.lSuche),
+    teile.lOrdner,
     teile.lListe));
 
   // Suchleiste für Strg+F
@@ -1219,6 +1225,7 @@ function zeichneEinstellungen() {
       zeile('Passwörter speichern', z.pw && z.pw.moeglich ? 'Glimm fragt nach dem Anmelden, ob es das Passwort speichern soll, und füllt es beim nächsten Mal ein. Verschlüsselt mit deinem Windows-Konto.' : 'Auf diesem Gerät ist keine Verschlüsselung verfügbar, deshalb speichert Glimm keine Passwörter.', el('button', { klasse: 'tg' + (z.einst.passwoerter !== false ? ' an' : ''), 'aria-label': 'Passwörter speichern', 'aria-pressed': z.einst.passwoerter !== false ? 'true' : 'false', klick: () => sende('passwoerter') })),
       ...((z.pw && z.pw.liste) || []).map((p, i) => zeile(p.host, p.user || 'ohne Benutzername', el('button', { klasse: 'knopf2', klick: () => sende('pwWeg', { index: i }) }, symbol('muell'), 'Löschen')))),
     karteClaude(schalter),
+    karteSync(),
     karte('Aufbau', zeile('Glimm zusammenbauen', 'Tabs oben oder seitlich, Leiste links oder rechts, eigene Apps, Knöpfe ein- und ausblenden.', el('button', { klasse: 'knopf2', klick: () => sende('seite', { name: 'anpassen' }) }, 'Anpassen', symbol('pfeil')))),
     karte('Suche', zeile('Suchmaschine', 'Wird benutzt, wenn du in die Adresszeile etwas anderes als eine Adresse tippst.', suche)),
     karte('Start', zeile('Letzte Tabs wieder öffnen', 'Beim Start sind deine Tabs wieder da. Sie laden erst, wenn du sie anklickst.', schalter(z.einst.wiederherstellen, 'wiederherstellen', 'Letzte Tabs wieder öffnen'))),
@@ -1242,6 +1249,30 @@ function vorWann(zeit) {
   if (s < 3600) return 'vor ' + Math.round(s / 60) + ' Min.';
   if (s < 86400) return 'vor ' + Math.round(s / 3600) + ' Std.';
   return 'am ' + new Date(zeit).toLocaleDateString('de-DE');
+}
+
+// Karte „Sync“: Abgleich zwischen PCs über einen Cloud-Ordner (OneDrive, Dropbox …)
+function karteSync() {
+  const y = z.sync || {};
+  const was = 'Lesezeichen mit Ordnern, Favoriten, Apps, Design, Akzentfarbe, Aufbau und Suchmaschine. Passwörter und Verlauf bleiben auf jedem PC.';
+  if (!y.an) {
+    return karte('Sync',
+      zeile('Zwischen deinen PCs abgleichen', 'Glimm legt seine Daten in einen Ordner, den OneDrive (oder Dropbox, Google Drive …) zwischen deinen PCs abgleicht. Auf jedem PC einmal einschalten, fertig. Kein Konto nötig.', el('div', { klasse: 'upd' },
+        y.vorschlag ? el('button', { klasse: 'knopf2 voll', klick: () => sende('syncOrdner', { was: 'vorschlag' }) }, symbol('wolke'), 'OneDrive nehmen') : null,
+        el('button', { klasse: 'knopf2', klick: () => sende('syncOrdner') }, symbol('ordner'), y.vorschlag ? 'Anderer Ordner …' : 'Ordner wählen …'))),
+      y.fehler ? el('div', { klasse: 'ezeile' }, el('div', { klasse: 'etext' }, el('span', { klasse: 'kstatus fehl' }, el('i'), y.fehler))) : null,
+      zeile('Was abgeglichen wird', was, null));
+  }
+  const pcs = (y.andere || []).map((a) => a.name);
+  const status = y.fehler ? y.fehler
+    : (y.zuletzt ? 'Abgeglichen ' + vorWann(y.zuletzt) : 'Gleicht ab …') + ' · ' + (pcs.length ? 'mit ' + pcs.join(', ') : 'noch kein anderer PC');
+  return karte('Sync',
+    el('div', { klasse: 'ezeile' }, el('div', { klasse: 'etext' }, el('span', { klasse: 'kstatus' + (y.fehler ? ' fehl' : ' an') }, el('i'), status),
+      pcs.length ? null : el('span', { klasse: 'upd-t', text: 'Auf dem anderen PC: Einstellungen › Sync › denselben Ordner wählen.' }))),
+    zeile('Dieser PC', y.geraet + ' · ' + y.pfad, el('div', { klasse: 'upd' },
+      el('button', { klasse: 'knopf2', klick: () => sende('syncJetzt') }, symbol('neu'), 'Jetzt abgleichen'),
+      el('button', { klasse: 'knopf2', klick: () => sende('syncAus') }, 'Ausschalten'))),
+    zeile('Was abgeglichen wird', was, null));
 }
 
 // Karte „Claude“ in den Einstellungen: Glimm-Konnektor
@@ -1296,7 +1327,13 @@ function zeichneVerlauf() {
     if (name !== tag) {
       tag = name;
       gruppe = el('div', { klasse: 'vgruppe' });
-      teile.vListe.append(el('div', { klasse: 'lbl vtag', text: name }), gruppe);
+      const d = new Date(v.zeit);
+      const von = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+      const bis = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+      const was = 'tag' + von;
+      const tagWeg = el('button', { klasse: 'vknopf sichtbar' + (bestaetigung === was ? ' warn' : ''), title: 'Alle Einträge von diesem Tag löschen',
+        text: bestaetigung === was ? 'Wirklich löschen?' : 'Tag löschen', klick: () => bestaetigeDann(was, () => sende('verlaufTag', { von: von, bis: bis })) });
+      teile.vListe.append(el('div', { klasse: 'vtagkopf' }, el('div', { klasse: 'lbl vtag', text: name }), such ? null : tagWeg), gruppe);
     }
     const zeitText = new Date(v.zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
     const weg = el('span', { klasse: 'vweg', role: 'button', tabindex: '0', 'aria-label': 'Eintrag entfernen', title: 'Eintrag entfernen' }, symbol('x'));
@@ -1308,41 +1345,268 @@ function zeichneVerlauf() {
       el('span', { klasse: 'el leise vhost', text: host(v.url) }),
       weg);
     reihe.addEventListener('auxclick', (e) => { if (e.button === 1) sende('link', { url: v.url }); });
+    reihe.addEventListener('contextmenu', (e) => {
+      const istLz = (z.einst.lesezeichen || []).some((l) => l.url === v.url);
+      zeigeMenue(e, [
+        ['Öffnen', 'pfeil', () => sende('gehe', { text: v.url })],
+        ['In neuem Tab öffnen', 'tabneu', () => sende('link', { url: v.url })],
+        ['In neuem Fenster öffnen', 'fenster2', () => sende('neuesFenster', { url: v.url })],
+        ['Adresse kopieren', 'kopie', () => sende('kopiere', { text: v.url })],
+        '-',
+        [istLz ? 'Lesezeichen entfernen' : 'Lesezeichen setzen', 'stern', () => sende('lesezeichen', { url: v.url, name: v.titel })],
+        '-',
+        ['Eintrag entfernen', 'x', () => sende('verlaufWeg', { zeit: v.zeit, url: v.url })],
+        ['Alles von ' + host(v.url) + ' löschen', 'muell', () => sende('verlaufSeite', { host: hostRoh(v.url) }), true],
+      ]);
+    });
     gruppe.append(reihe);
   });
 }
 
 function zeichneLesezeichen() {
   const liste = z.einst.lesezeichen || [];
+  const ordner = z.einst.ordner || [];
   const such = teile.lSuche.value.trim().toLowerCase();
   const favUrls = new Set(favoriten().map((f) => f.url));
-  const sig = JSON.stringify(liste.map((l) => [l.url, l.name])) + '|' + such + '|' + Array.from(favUrls).join(',');
+  if (teile.lWahl && teile.lWahl !== '-' && !ordner.some((o) => o.id === teile.lWahl)) teile.lWahl = '';
+  const sig = JSON.stringify([liste.map((l) => [l.url, l.name, l.ordner]), ordner]) + '|' + such + '|' + teile.lWahl + '|' + Array.from(favUrls).join(',') + '|' + bestaetigung;
   if (sig === teile.lSig) return;
   teile.lSig = sig;
-  const treffer = such ? liste.filter((l) => ((l.name || '') + ' ' + l.url).toLowerCase().includes(such)) : liste;
-  teile.lZahl.textContent = liste.length ? treffer.length + ' Lesezeichen' : '';
-  teile.lListe.replaceChildren();
-  if (!treffer.length) {
-    teile.lListe.append(liste.length ? el('div', { klasse: 'leer', text: 'Nichts gefunden.' }) : leerZustand('Noch keine Lesezeichen'));
-    return;
+  const ordnerName = (id) => { const o = ordner.find((x) => x.id === id); return o ? o.name : ''; };
+  const treffer = such ? liste.filter((l) => ((l.name || '') + ' ' + l.url + ' ' + ordnerName(l.ordner)).toLowerCase().includes(such)) : liste;
+  teile.lZahl.textContent = liste.length ? (such ? treffer.length + ' von ' + liste.length : liste.length) + ' Lesezeichen' + (ordner.length ? ' · ' + ordner.length + (ordner.length === 1 ? ' Ordner' : ' Ordner') : '') : '';
+
+  // Ordner-Chips: Filter und Ablage beim Ziehen
+  const chip = (wahl, text, zahl, sym) => {
+    const c = el('button', { klasse: 'fch' + (teile.lWahl === wahl ? ' an' : ''), klick: () => { teile.lWahl = wahl; teile.lSig = ''; zeichneLesezeichen(); } },
+      sym ? symbol(sym) : null, text, el('span', { text: String(zahl) }));
+    if (wahl) lzAblage(c, wahl === '-' ? '' : wahl);
+    if (wahl && wahl !== '-') c.addEventListener('contextmenu', (e) => ordnerMenue(e, ordner.find((o) => o.id === wahl)));
+    return c;
+  };
+  teile.lOrdner.replaceChildren();
+  teile.lOrdner.hidden = !ordner.length;
+  if (ordner.length) {
+    teile.lOrdner.append(chip('', 'Alle', liste.length), chip('-', 'Ohne Ordner', liste.filter((l) => !l.ordner).length));
+    ordner.forEach((o) => teile.lOrdner.append(chip(o.id, o.name, liste.filter((l) => l.ordner === o.id).length, 'ordner')));
   }
-  const gruppe = el('div', { klasse: 'vgruppe' });
-  treffer.forEach((l) => {
+
+  teile.lListe.replaceChildren();
+  if (!liste.length && !ordner.length) { teile.lListe.append(leerZustand('Noch keine Lesezeichen')); return; }
+  if (such && !treffer.length) { teile.lListe.append(el('div', { klasse: 'leer', text: 'Nichts gefunden.' })); return; }
+
+  const reihe = (l) => {
     const istFav = favUrls.has(l.url);
     const favK = el('span', { klasse: 'vknopf' + (istFav ? ' aus' : ''), role: 'button', tabindex: '0', title: istFav ? 'Ist schon ein Favorit' : 'Zu den Favoriten auf der Startseite', text: istFav ? 'Favorit' : '+ Favorit' });
     favK.addEventListener('click', (e) => { e.stopPropagation(); if (!istFav) sende('favHinzu', { name: l.name, url: l.url }); });
+    const stift = el('span', { klasse: 'vweg vstift', role: 'button', tabindex: '0', 'aria-label': 'Bearbeiten', title: 'Bearbeiten' }, symbol('stift'));
+    stift.addEventListener('click', (e) => { e.stopPropagation(); lzBearbeiten(e, l); });
     const weg = el('span', { klasse: 'vweg', role: 'button', tabindex: '0', 'aria-label': 'Lesezeichen entfernen', title: 'Entfernen' }, symbol('x'));
     weg.addEventListener('click', (e) => { e.stopPropagation(); sende('lesezeichen', { url: l.url }); });
-    const reihe = el('button', { klasse: 'vzeile', title: l.url, klick: () => sende('gehe', { text: l.url }) },
+    const unter = such && l.ordner ? ordnerName(l.ordner) + ' · ' + host(l.url) : host(l.url);
+    const r = el('button', { klasse: 'vzeile', title: l.url, draggable: 'true', klick: () => sende('gehe', { text: l.url }) },
       fav({ url: l.url, titel: l.name, symbol: '' }),
       el('span', { klasse: 'el vtitel', text: l.name || l.url }),
-      el('span', { klasse: 'el leise vhost', text: host(l.url) }),
-      favK, weg);
-    reihe.addEventListener('auxclick', (e) => { if (e.button === 1) sende('link', { url: l.url }); });
-    gruppe.append(reihe);
+      el('span', { klasse: 'el leise vhost', text: unter }),
+      favK, stift, weg);
+    r.addEventListener('auxclick', (e) => { if (e.button === 1) sende('link', { url: l.url }); });
+    r.addEventListener('contextmenu', (e) => lzMenue(e, l));
+    // Ziehen: sortieren und in Ordner legen
+    r.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/glimm-lz', l.url); e.dataTransfer.effectAllowed = 'move'; requestAnimationFrame(() => r.classList.add('zieht')); teile.lListe.classList.add('ordnen'); });
+    r.addEventListener('dragend', () => { r.classList.remove('zieht'); teile.lListe.classList.remove('ordnen'); document.querySelectorAll('.ziel-o, .ziel-u, .ziel').forEach((x) => x.classList.remove('ziel-o', 'ziel-u', 'ziel')); });
+    const unten = (e) => { const b = r.getBoundingClientRect(); return e.clientY > b.top + b.height / 2; };
+    r.addEventListener('dragover', (e) => {
+      if (!e.dataTransfer.types.includes('text/glimm-lz')) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const u = unten(e);
+      r.classList.toggle('ziel-o', !u);
+      r.classList.toggle('ziel-u', u);
+    });
+    r.addEventListener('dragleave', () => r.classList.remove('ziel-o', 'ziel-u'));
+    r.addEventListener('drop', (e) => {
+      e.preventDefault();
+      r.classList.remove('ziel-o', 'ziel-u');
+      const url = e.dataTransfer.getData('text/glimm-lz');
+      if (!url || url === l.url) return;
+      let vor = l.url;
+      if (unten(e)) {
+        // hinter l: vor das nächste Lesezeichen in der Gesamtliste (das gezogene übersprungen)
+        const rest = liste.filter((x) => x.url !== url);
+        const i = rest.findIndex((x) => x.url === l.url);
+        vor = rest[i + 1] ? rest[i + 1].url : '';
+      }
+      sende('lzVerschieben', { url: url, vor: vor, ordner: l.ordner || '' });
+    });
+    return r;
+  };
+
+  if (such) {
+    const g = el('div', { klasse: 'vgruppe' });
+    treffer.forEach((l) => g.append(reihe(l)));
+    teile.lListe.append(g);
+    return;
+  }
+  // Abschnitte: ohne Ordner, dann jeder Ordner
+  const abschnitte = [];
+  if (teile.lWahl === '' || teile.lWahl === '-') abschnitte.push({ id: '', name: ordner.length ? 'Ohne Ordner' : '' });
+  ordner.forEach((o) => { if (teile.lWahl === '' || teile.lWahl === o.id) abschnitte.push(o); });
+  abschnitte.forEach((a) => {
+    const drin = liste.filter((l) => (l.ordner || '') === a.id);
+    if (!a.id && !drin.length && ordner.length && teile.lWahl === '') return;
+    if (a.name) {
+      const kopf = el('div', { klasse: 'vtagkopf' }, el('div', { klasse: 'lbl vtag' }, a.id ? symbol('ordner') : null, a.name, el('span', { klasse: 'leise', text: drin.length ? ' · ' + drin.length : '' })));
+      if (a.id) {
+        const mehr = el('button', { klasse: 'vknopf sichtbar', title: 'Ordner bearbeiten', text: 'Ordner …', klick: (e) => ordnerMenue(e, a) });
+        kopf.append(mehr);
+        kopf.addEventListener('contextmenu', (e) => ordnerMenue(e, a));
+      }
+      lzAblage(kopf, a.id);
+      teile.lListe.append(kopf);
+    }
+    const g = el('div', { klasse: 'vgruppe' });
+    drin.forEach((l) => g.append(reihe(l)));
+    if (!drin.length) {
+      const leer = el('div', { klasse: 'vleer leise', text: a.id ? 'Leer. Zieh Lesezeichen hierher.' : 'Keine Lesezeichen ohne Ordner.' });
+      lzAblage(leer, a.id);
+      g.append(leer);
+    }
+    teile.lListe.append(g);
   });
-  teile.lListe.append(gruppe);
 }
+
+// Ablage für gezogene Lesezeichen (Ordner-Chip, Ordner-Kopf, leerer Ordner)
+function lzAblage(knoten, ordnerId) {
+  knoten.addEventListener('dragover', (e) => { if (e.dataTransfer.types.includes('text/glimm-lz')) { e.preventDefault(); knoten.classList.add('ziel'); } });
+  knoten.addEventListener('dragleave', () => knoten.classList.remove('ziel'));
+  knoten.addEventListener('drop', (e) => {
+    e.preventDefault();
+    knoten.classList.remove('ziel');
+    const url = e.dataTransfer.getData('text/glimm-lz');
+    if (url) sende('lzAendern', { url: url, ordner: ordnerId });
+  });
+}
+
+function lzBearbeiten(e, l) {
+  bearbeite(e, l.name, l.url, (name, url) => sende('lzAendern', { url: l.url, name: name, neueUrl: url }));
+}
+
+function lzMenue(e, l) {
+  const ordner = z.einst.ordner || [];
+  const istFav = favoriten().some((f) => f.url === l.url);
+  zeigeMenue(e, [
+    ['Öffnen', 'pfeil', () => sende('gehe', { text: l.url })],
+    ['In neuem Tab öffnen', 'tabneu', () => sende('link', { url: l.url })],
+    ['In neuem Fenster öffnen', 'fenster2', () => sende('neuesFenster', { url: l.url })],
+    ['Adresse kopieren', 'kopie', () => sende('kopiere', { text: l.url })],
+    '-',
+    ['Bearbeiten …', 'stift', () => lzBearbeiten(e, l)],
+    istFav ? null : ['Zu den Favoriten', 'stern', () => sende('favHinzu', { name: l.name, url: l.url })],
+    '-',
+    l.ordner ? ['Aus dem Ordner nehmen', 'ordner', () => sende('lzAendern', { url: l.url, ordner: '' })] : null,
+    ...ordner.filter((o) => o.id !== l.ordner).map((o) => ['Nach „' + o.name + '“', 'ordner', () => sende('lzAendern', { url: l.url, ordner: o.id })]),
+    ['In neuen Ordner …', 'plus', () => frageName(e, 'Neuer Ordner', '', 'Anlegen', (n) => sende('ordnerNeu', { name: n, url: l.url }))],
+    '-',
+    ['Entfernen', 'muell', () => sende('lesezeichen', { url: l.url }), true],
+  ]);
+}
+
+function ordnerMenue(e, o) {
+  if (!o) return;
+  const ordner = z.einst.ordner || [];
+  const i = ordner.findIndex((x) => x.id === o.id);
+  zeigeMenue(e, [
+    ['Alle in neuen Tabs öffnen', 'tabneu', () => (z.einst.lesezeichen || []).filter((l) => l.ordner === o.id).slice(0, 20).forEach((l) => sende('link', { url: l.url }))],
+    '-',
+    ['Umbenennen …', 'stift', () => frageName(e, 'Ordner umbenennen', o.name, 'Speichern', (n) => sende('ordnerAendern', { id: o.id, name: n }))],
+    i > 0 ? ['Nach vorne', 'zurueck', () => sende('ordnerVerschieben', { id: o.id, richtung: -1 })] : null,
+    i < ordner.length - 1 ? ['Nach hinten', 'vor', () => sende('ordnerVerschieben', { id: o.id, richtung: 1 })] : null,
+    '-',
+    ['Ordner löschen', 'muell', () => sende('ordnerWeg', { id: o.id }), true],
+  ]);
+}
+
+// Kleines Feld für einen Namen (Ordner anlegen, umbenennen), wie „Bearbeiten“
+function frageName(e, titel, wert, knopfText, fertig) {
+  const n = el('input', { type: 'text', value: wert, spellcheck: 'false', 'aria-label': 'Name', placeholder: 'Name', maxlength: '60' });
+  const form = el('form', { klasse: 'kmenue kbearb' },
+    el('div', { klasse: 'lbl', text: titel }),
+    el('label', {}, el('span', { text: 'Name' }), n),
+    el('div', { klasse: 'kknoepfe' },
+      el('button', { type: 'button', klasse: 'knopf2', text: 'Abbrechen', klick: () => schliesseMenue() }),
+      el('button', { type: 'submit', klasse: 'knopf2 voll', text: knopfText })));
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    if (!n.value.trim()) { n.focus(); return; }
+    schliesseMenue();
+    fertig(n.value.trim());
+  });
+  oeffneSchwebend(e, form);
+  n.focus();
+  n.select();
+}
+
+// Stern in der Adresszeile: setzt das Lesezeichen und zeigt gleich Name und Ordner zum Anpassen
+function sternFeld(e) {
+  const tab = aktiverTab();
+  if (!tab || tab.intern || !/^https?:/i.test(tab.url || '')) return;
+  const url = tab.url;
+  const vorhanden = (z.einst.lesezeichen || []).find((l) => l.url === url);
+  if (!vorhanden) sende('lesezeichen', { url: url, name: tab.titel });
+  let wahl = vorhanden ? vorhanden.ordner || '' : '';
+  const n = el('input', { type: 'text', value: vorhanden ? vorhanden.name : (tab.titel || host(url)), spellcheck: 'false', 'aria-label': 'Name', maxlength: '120' });
+  const neu = el('input', { type: 'text', spellcheck: 'false', placeholder: 'Name des neuen Ordners', 'aria-label': 'Neuer Ordner', maxlength: '60', hidden: true });
+  const chips = el('div', { klasse: 'filter' });
+  const malen = () => {
+    chips.replaceChildren(
+      ...[{ id: '', name: 'Ohne Ordner' }].concat(z.einst.ordner || []).map((o) => el('button', { type: 'button', klasse: 'fch' + (!neu.hidden ? '' : (wahl === o.id ? ' an' : '')), klick: () => { wahl = o.id; neu.hidden = true; malen(); } }, o.id ? symbol('ordner') : null, o.name)),
+      el('button', { type: 'button', klasse: 'fch' + (neu.hidden ? '' : ' an'), klick: () => { neu.hidden = false; malen(); neu.focus(); } }, symbol('plus'), 'Neu'));
+  };
+  malen();
+  const form = el('form', { klasse: 'kmenue kbearb sternfeld' },
+    el('div', { klasse: 'lbl', text: vorhanden ? 'Lesezeichen bearbeiten' : 'Lesezeichen gespeichert' }),
+    el('label', {}, el('span', { text: 'Name' }), n),
+    el('div', { klasse: 'sf-ordner' }, el('span', { text: 'Ordner' }), chips, neu),
+    el('div', { klasse: 'kknoepfe' },
+      el('button', { type: 'button', klasse: 'knopf2', klick: () => { schliesseMenue(); sende('lesezeichen', { url: url }); } }, symbol('muell'), 'Entfernen'),
+      el('button', { type: 'submit', klasse: 'knopf2 voll', text: 'Fertig' })));
+  form.addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    schliesseMenue();
+    if (!neu.hidden && neu.value.trim()) {
+      sende('lzAendern', { url: url, name: n.value.trim() });
+      sende('ordnerNeu', { name: neu.value.trim(), url: url });
+    } else sende('lzAendern', { url: url, name: n.value.trim(), ordner: wahl });
+  });
+  const r = teile.stern.getBoundingClientRect();
+  oeffneSchwebend({ clientX: r.right - 340, clientY: r.bottom + 10, preventDefault() {}, stopPropagation() { if (e) e.stopPropagation(); } }, form);
+  n.focus();
+  n.select();
+}
+
+// Umschalter oben auf Lesezeichen- und Verlaufsseite
+function umschalter(hier) {
+  return el('div', { klasse: 'filter' },
+    ...[['lesezeichen', 'Lesezeichen', 'stern'], ['verlauf', 'Verlauf', 'uhr']].map((x) =>
+      el('button', { klasse: 'fch' + (x[0] === hier ? ' an' : ''), klick: () => { if (x[0] !== hier) sende('seite', { name: x[0] }); } }, symbol(x[2]), x[1])));
+}
+
+// Zwei Klicks zum Löschen, wie bei den großen Löschknöpfen
+function bestaetigeDann(was, tu) {
+  if (bestaetigung === was) {
+    bestaetigung = null;
+    clearTimeout(bestaetigungTimer);
+    tu();
+  } else {
+    bestaetigung = was;
+    clearTimeout(bestaetigungTimer);
+    bestaetigungTimer = setTimeout(() => { bestaetigung = null; teile.vSig = ''; zeichneSeiten(); }, 4000);
+  }
+  teile.vSig = '';
+  zeichneSeiten();
+}
+
+function hostRoh(url) { try { return new URL(url).hostname; } catch (e) { return ''; } }
 
 function groesse(bytes) {
   if (!bytes || bytes < 0) return '';

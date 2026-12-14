@@ -1,12 +1,13 @@
 // Glimm – Hauptprozess
 // Verwaltet das Fenster, die Tabs (je ein WebContentsView), die Bereiche
 // (getrennte Logins), den einfachen Werbeblocker und die Sitzung.
-const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard, shell, screen, safeStorage } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard, shell, screen, safeStorage, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const BLOCKLISTE = require('./blockliste.js');
 const update = require('./aktualisierung.js');
 const erstelleKonnektor = require('./konnektor.js');
+const erstelleSync = require('./sync.js');
 const crypto = require('crypto');
 
 // Maße der Oberfläche in Pixeln. Müssen zu ui/app.css passen.
@@ -61,7 +62,7 @@ const STANDARD_FAVORITEN = [
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false };
+const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false };
 const DESIGN_FARBE = { hell: '#F4F0ED', sand: '#F1E8DA', nebel: '#EEF1F6', daemmerung: '#363034', dunkel: '#1E1A1D', schwarz: '#0E0E10', ozean: '#172234', wald: '#17241D', pflaume: '#24192C' };
 const FARBMUSTER = /^#[0-9a-f]{6}(,#[0-9a-f]{6})?$/i;
 Object.assign(DESIGN_FARBE, { rose: '#FBEFF2', graphit: '#242528', mokka: '#261D18', mitternacht: '#191936', eigen: '#2B3A4A' });
@@ -329,6 +330,26 @@ function freierPfad(name) {
   }
   return ziel;
 }
+
+/* ---------- Lesezeichen und Ordner ---------- */
+
+// Liste aus Datei oder Sync prüfen und aufräumen
+function pruefeOrdner(liste) {
+  const ids = new Set();
+  return (Array.isArray(liste) ? liste : [])
+    .filter((o) => o && typeof o.id === 'string' && /^[a-z0-9]{4,32}$/i.test(o.id) && !ids.has(o.id) && ids.add(o.id))
+    .map((o) => ({ id: o.id, name: String(o.name || 'Ordner').trim().slice(0, 60) || 'Ordner' }))
+    .slice(0, 100);
+}
+function pruefeLesezeichen(liste) {
+  const urls = new Set();
+  const ordner = new Set(einst.ordner.map((o) => o.id));
+  return (Array.isArray(liste) ? liste : [])
+    .filter((l) => l && typeof l.url === 'string' && /^https?:/i.test(l.url) && l.url.length < 4000 && !urls.has(l.url) && urls.add(l.url))
+    .map((l) => ({ name: String(l.name || hostVon(l.url)).slice(0, 120), url: l.url, zeit: Number(l.zeit) || 0, ordner: ordner.has(l.ordner) ? l.ordner : '' }))
+    .slice(0, 5000);
+}
+function lzGeaendert() { meldeZustand(); merke(); }
 
 /* ---------- Verlauf ---------- */
 
@@ -863,8 +884,9 @@ function zustand() {
     laden: (() => { const t = tabs.get(aktiv); return !!(t && t.laedt && !t.intern); })(),
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: einst.apps || [], eigeneFarbe: einst.eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: einst.design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: einst.apps || [], eigeneFarbe: einst.eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor },
     konnektor: konnektorStand(),
+    sync: sync.stand(),
     claudeAktiv: !!(einst.konnektor && aktuellesF && !aktuellesF.privat && Date.now() - (aktuellesF.claudeZeit || 0) < CLAUDE_ANZEIGE),
     pw: { moeglich: pwMoeglich(), liste: pwLaden().map((x) => ({ host: hostVon(x.origin), user: x.user })) },
     update: update.stand(),
@@ -900,6 +922,7 @@ function merke() {
   if (beendet) return;
   clearTimeout(speicherTimer);
   speicherTimer = setTimeout(speichere, 800);
+  sync.anstossen();
 }
 
 function speichere() {
@@ -947,12 +970,8 @@ function ladeSitzung() {
     if (/^#[0-9a-f]{6}$/i.test(String(daten.einst.eigeneFarbe || ''))) einst.eigeneFarbe = daten.einst.eigeneFarbe;
     if (DESIGN_FARBE[daten.einst.design]) einst.design = daten.einst.design;
     if (['immer', 'system', 'aus'].includes(daten.einst.animationen)) einst.animationen = daten.einst.animationen;
-    if (Array.isArray(daten.einst.lesezeichen)) {
-      einst.lesezeichen = daten.einst.lesezeichen
-        .filter((l) => l && typeof l.url === 'string' && /^https?:/i.test(l.url))
-        .map((l) => ({ name: String(l.name || hostVon(l.url)).slice(0, 120), url: l.url, zeit: Number(l.zeit) || 0 }))
-        .slice(0, 1000);
-    }
+    if (Array.isArray(daten.einst.ordner)) einst.ordner = pruefeOrdner(daten.einst.ordner);
+    if (Array.isArray(daten.einst.lesezeichen)) einst.lesezeichen = pruefeLesezeichen(daten.einst.lesezeichen);
     if (Array.isArray(daten.einst.favoriten)) {
       einst.favoriten = daten.einst.favoriten.map((f) => f && favorit(f.name, f.url)).filter(Boolean).slice(0, 24);
     }
@@ -1257,8 +1276,9 @@ function befehl(typ, d) {
       if (i >= 0) einst.lesezeichen.splice(i, 1);
       else {
         const offen = reihenfolge.map((x) => tabs.get(x)).find((x) => x.url === url);
-        einst.lesezeichen.unshift({ name: String((offen && offen.titel) || hostVon(url)).slice(0, 120), url: url, zeit: Date.now() });
-        if (einst.lesezeichen.length > 1000) einst.lesezeichen.length = 1000;
+        const ordner = d && einst.ordner.some((o) => o.id === d.ordner) ? d.ordner : '';
+        einst.lesezeichen.unshift({ name: String((d && d.name) || (offen && offen.titel) || hostVon(url)).slice(0, 120), url: url, zeit: Date.now(), ordner: ordner });
+        if (einst.lesezeichen.length > 5000) einst.lesezeichen.length = 5000;
       }
       meldeZustand();
       merke();
@@ -1397,6 +1417,91 @@ function befehl(typ, d) {
         try { fs.writeFileSync(verlaufDatei(), JSON.stringify(verlaufListe)); } catch (e) { /* egal */ }
       });
       break;
+    case 'lzAendern': {
+      // Name, Adresse oder Ordner eines Lesezeichens ändern
+      const l = d && einst.lesezeichen.find((x) => x.url === String(d.url));
+      if (!l) break;
+      if (typeof d.name === 'string' && d.name.trim()) l.name = d.name.trim().slice(0, 120);
+      if (typeof d.ordner === 'string') l.ordner = einst.ordner.some((o) => o.id === d.ordner) ? d.ordner : '';
+      if (typeof d.neueUrl === 'string' && d.neueUrl.trim() && d.neueUrl.trim() !== l.url) {
+        const f = favorit(l.name, d.neueUrl);
+        if (f && !einst.lesezeichen.some((x) => x.url === f.url)) l.url = f.url;
+      }
+      lzGeaendert();
+      break;
+    }
+    case 'lzVerschieben': {
+      // url vor das Lesezeichen „vor“ schieben (leer = ans Ende), optional in einen anderen Ordner
+      if (!d) break;
+      const i = einst.lesezeichen.findIndex((x) => x.url === String(d.url));
+      if (i < 0 || d.vor === d.url) break;
+      const [l] = einst.lesezeichen.splice(i, 1);
+      if (typeof d.ordner === 'string') l.ordner = einst.ordner.some((o) => o.id === d.ordner) ? d.ordner : '';
+      const j = d.vor ? einst.lesezeichen.findIndex((x) => x.url === String(d.vor)) : -1;
+      einst.lesezeichen.splice(j < 0 ? einst.lesezeichen.length : j, 0, l);
+      lzGeaendert();
+      break;
+    }
+    case 'ordnerNeu': {
+      if (!d || einst.ordner.length >= 100) break;
+      const o = { id: crypto.randomBytes(6).toString('hex'), name: String(d.name || '').trim().slice(0, 60) || 'Neuer Ordner' };
+      einst.ordner.push(o);
+      if (d.url) { const l = einst.lesezeichen.find((x) => x.url === String(d.url)); if (l) l.ordner = o.id; }
+      lzGeaendert();
+      break;
+    }
+    case 'ordnerAendern': {
+      const o = d && einst.ordner.find((x) => x.id === d.id);
+      if (o && typeof d.name === 'string' && d.name.trim()) { o.name = d.name.trim().slice(0, 60); lzGeaendert(); }
+      break;
+    }
+    case 'ordnerWeg': {
+      // Ordner weg, seine Lesezeichen bleiben (ohne Ordner)
+      if (!d || !einst.ordner.some((x) => x.id === d.id)) break;
+      einst.ordner = einst.ordner.filter((x) => x.id !== d.id);
+      einst.lesezeichen.forEach((l) => { if (l.ordner === d.id) l.ordner = ''; });
+      lzGeaendert();
+      break;
+    }
+    case 'ordnerVerschieben': {
+      if (!d) break;
+      const i = einst.ordner.findIndex((x) => x.id === d.id);
+      const ziel = i + (d.richtung < 0 ? -1 : 1);
+      if (i < 0 || ziel < 0 || ziel >= einst.ordner.length) break;
+      const [o] = einst.ordner.splice(i, 1);
+      einst.ordner.splice(ziel, 0, o);
+      lzGeaendert();
+      break;
+    }
+    case 'kopiere': if (d && typeof d.text === 'string') clipboard.writeText(d.text.slice(0, 4000)); break;
+    case 'verlaufTag': {
+      // alle Einträge zwischen von und bis (ein Tag) löschen
+      if (!d || !Number.isFinite(d.von) || !Number.isFinite(d.bis)) break;
+      verlaufListe = verlaufListe.filter((v) => v.zeit < d.von || v.zeit >= d.bis);
+      speichereVerlauf();
+      meldeZustand();
+      break;
+    }
+    case 'verlaufSeite': {
+      // alles von einer Seite (Host) löschen
+      const h = d && String(d.host || '');
+      if (!h) break;
+      verlaufListe = verlaufListe.filter((v) => hostVon(v.url) !== h);
+      speichereVerlauf();
+      meldeZustand();
+      break;
+    }
+    case 'syncOrdner': {
+      // Ordner wählen (OneDrive-Vorschlag direkt oder Auswahl-Fenster)
+      if (d && d.was === 'vorschlag') { const v = sync.stand().vorschlag; if (v) sync.einschalten(v); break; }
+      const f = aktuellesF;
+      dialog.showOpenDialog(fenster, { title: 'Ordner für den Sync wählen', properties: ['openDirectory', 'createDirectory'], defaultPath: sync.stand().vorschlag || app.getPath('home') })
+        .then((r) => { if (!r.canceled && r.filePaths[0]) { if (f && fensterListe.has(f.id)) nimm(f); sync.einschalten(r.filePaths[0]); } })
+        .catch(() => {});
+      break;
+    }
+    case 'syncAus': sync.ausschalten(); break;
+    case 'syncJetzt': sync.abgleich(); break;
     case 'verlaufWeg': {
       if (!d) break;
       verlaufListe = verlaufListe.filter((v) => !(v.zeit === d.zeit && v.url === d.url));
@@ -1732,6 +1837,54 @@ function konnektorStand() {
   };
 }
 
+/* ---------- Sync zwischen PCs (siehe sync.js) ----------
+   Abgeglichen werden Lesezeichen mit Ordnern, Aussehen (Design, Akzent, Baukasten),
+   Startseite (Favoriten, Apps) und Suchmaschine/Werbeblocker. Passwörter, Verlauf,
+   Sitzung und der Claude-Konnektor bleiben auf jedem PC für sich. */
+function syncLies() {
+  return {
+    bloecke: {
+      aussehen: { design: einst.design, eigeneFarbe: einst.eigeneFarbe, farbe: farben.privat, animationen: einst.animationen, layout: einst.layout },
+      start: { favoriten: einst.favoriten, apps: einst.apps || [] },
+      einstellungen: { suche: einst.suche, blockerAn: blockerAn }
+    },
+    lesezeichen: einst.lesezeichen,
+    ordner: einst.ordner
+  };
+}
+function syncUebernimm(r) {
+  const a = r.bloecke.aussehen;
+  if (a && typeof a === 'object') {
+    if (DESIGN_FARBE[a.design]) einst.design = a.design;
+    if (/^#[0-9a-f]{6}$/i.test(String(a.eigeneFarbe || ''))) einst.eigeneFarbe = a.eigeneFarbe;
+    if (FARBMUSTER.test(String(a.farbe || ''))) farben.privat = a.farbe;
+    if (['immer', 'system', 'aus'].includes(a.animationen)) einst.animationen = a.animationen;
+    if (a.layout && typeof a.layout === 'object') Object.keys(LAYOUT_STANDARD).forEach((k) => { if (layoutGueltig(k, a.layout[k])) einst.layout[k] = a.layout[k]; });
+  }
+  const s = r.bloecke.start;
+  if (s && typeof s === 'object') {
+    if (Array.isArray(s.favoriten)) einst.favoriten = s.favoriten.map((f) => f && favorit(f.name, f.url)).filter(Boolean).slice(0, 24);
+    if (Array.isArray(s.apps)) einst.apps = s.apps.map((f) => f && favorit(f.name, f.url)).filter(Boolean).slice(0, 16);
+  }
+  const e = r.bloecke.einstellungen;
+  if (e && typeof e === 'object') {
+    if (SUCHMASCHINEN[e.suche]) einst.suche = e.suche;
+    if (typeof e.blockerAn === 'boolean') blockerAn = e.blockerAn;
+  }
+  if (r.ordner) einst.ordner = pruefeOrdner(r.ordner);
+  if (r.lesezeichen || r.ordner) einst.lesezeichen = pruefeLesezeichen(r.lesezeichen || einst.lesezeichen);
+  alleFenster((f) => { f.win.setBackgroundColor(designHintergrund()); ordneAn(); });
+  meldeZustand();
+  merke();
+}
+const sync = erstelleSync({
+  datei: () => path.join(app.getPath('userData'), 'sync.json'),
+  name: process.env.GLIMM_TEST ? process.env.GLIMM_GERAET : undefined,
+  lies: syncLies,
+  uebernimm: syncUebernimm,
+  gemeldet: meldeZustand
+});
+
 // Normale Fenster, zuletzt benutztes zuerst (private Fenster gibt es für Claude nicht)
 function claudeFenster() {
   sichere();
@@ -1797,6 +1950,7 @@ function starteGlimm() {
   stelleWiederHer(daten);
   update.starte(meldeZustand, einst.autoUpdate);
   if (einst.konnektor) konnektorSchalten(true);
+  sync.starte();
 
   // Nur für die Entwicklung, siehe test/rauchtest.js
   if (process.env.GLIMM_TEST) {
@@ -1808,6 +1962,7 @@ function starteGlimm() {
       zustand: () => { sichere(); return zustand(); },
       verschiebeTab: verschiebeTab,
       lade: (u) => tabs.get(aktiv).view.webContents.downloadURL(u),
+      sync: sync,
       tabWc: (f) => { if (f) nimm(f); sichere(); const t = tabs.get(aktiv); return t ? t.view.webContents : null; }
     });
   }
@@ -1837,5 +1992,5 @@ if (!einzige) {
   });
   app.whenReady().then(starteGlimm);
   app.on('window-all-closed', () => app.quit());
-  app.on('will-quit', () => konnektor.stoppe());
+  app.on('will-quit', () => { konnektor.stoppe(); sync.abgleich(); sync.stoppe(); });
 }

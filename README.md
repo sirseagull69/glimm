@@ -16,17 +16,30 @@ Die Datei ist nicht signiert. Windows zeigt deshalb beim ersten Start eine Smart
 - Tabs mit Titel, Seitensymbol, Lade- und Ton-Anzeige
 - Adresszeile mit Vorschlägen beim Tippen (offene Tabs, Lesezeichen, Favoriten, Verlauf), Pfeiltasten zum Auswählen
 - Suche auf der Seite mit Strg+F, Trefferzähler und Springen mit Enter
-- Lesezeichen mit dem Stern in der Adresszeile oder Strg+D, eigene Lesezeichen-Seite mit Suche
+- Lesezeichen mit dem Stern in der Adresszeile (Name und Ordner gleich anpassen) oder Strg+D
+- Lesezeichen-Seite mit Suche, Ordnern als Filter, Sortieren und Einsortieren per Ziehen, Bearbeiten und Rechtsklick-Menü
 - Tabs per Ziehen sortieren
 - Startseite mit Favoriten, die du hinzufügen, entfernen und verschieben kannst (sie stehen auch in der Leiste links)
 - Tab-Übersicht mit Vorschaubildern, Gruppen nach Seite, Filtern und Suche
 - Einstellungen: Akzentfarbe, Suchmaschine, Tabs beim Start wiederherstellen, Werbeblocker, Verlauf, Cookies und Cache löschen
-- Verlauf mit Suche, nach Tagen sortiert
+- Verlauf mit Suche, nach Tagen sortiert, ganze Tage oder alles von einer Seite löschen (private Fenster landen nie im Verlauf)
+- Sync zwischen deinen PCs über OneDrive & Co. (siehe unten)
 - Downloads mit Fortschritt, Pause, Abbrechen, Öffnen und Im-Ordner-zeigen
 - Erlaubnis-Fragen (Standort, Kamera ...) als Leiste im Browser statt als Windows-Fenster
 - Einfacher Werbeblocker mit kleiner eingebauter Liste und Zähler je Tab
 - Sitzung wird gespeichert, Tabs sind nach dem Neustart wieder da (laden erst beim Anklicken)
 - Eigene Fehlerseite, Rechtsklick-Menü, Vollbild für Videos
+
+## Sync zwischen PCs
+
+Unter **Einstellungen › Sync** auf jedem PC einmal „OneDrive nehmen“ (oder einen anderen Ordner, den Dropbox, Google Drive o. ä. abgleicht) – fertig, kein Konto nötig.
+
+- Abgeglichen werden Lesezeichen mit Ordnern, Favoriten, Apps, Design, Akzentfarbe, Aufbau, Suchmaschine und Werbeblocker.
+  Passwörter, Verlauf, offene Tabs und der Claude-Konnektor bleiben auf jedem PC für sich.
+- Glimm legt dafür den Unterordner `Glimm Sync` an. Jeder PC schreibt nur seine eigene Datei (`geraet-<id>.json`) und liest die der anderen,
+  deshalb entstehen keine Konfliktkopien. Zusammengeführt wird Stück für Stück: das zuletzt Geänderte gewinnt, Gelöschtes bleibt gelöscht (`sync.js`).
+- Kommt ein PC neu dazu, übernimmt er Aussehen und Einstellungen der anderen; seine Lesezeichen werden dazugelegt.
+- Abgleich beim Start, kurz nach jeder Änderung, alle 30 Sekunden und beim Beenden.
 
 ## Claude-Konnektor
 
