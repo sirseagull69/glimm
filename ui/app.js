@@ -22,8 +22,6 @@ const SYMBOLE = {
 };
 const PALETTE = ['#FF7557', '#8FB8FF', '#8EDDB0', '#F5C451', '#C9A7FF'];
 const APPS = [
-  { name: 'LootKurs', url: 'https://lootkurs.de', b: 'L', farbe: '#FF7557' },
-  { name: 'Kickbase', url: 'https://www.kickbase.com', b: 'K', farbe: '#8EDDB0' },
   { name: 'GitHub', url: 'https://github.com', b: 'G', farbe: '#8FB8FF' },
   { name: 'YouTube', url: 'https://www.youtube.com', b: 'Y', farbe: '#FF9C8A' },
   { name: 'Notion', url: 'https://www.notion.so', b: 'N', farbe: '#F5C451' },
@@ -79,15 +77,18 @@ function logo(groesse) {
   s.setAttribute('height', groesse);
   s.setAttribute('role', 'img');
   s.setAttribute('aria-label', 'Glimm');
+  s.setAttribute('class', 'flamme');
   const p = document.createElementNS(ns, 'path');
   p.setAttribute('d', FLAMME);
   p.setAttribute('fill', 'none');
   p.setAttribute('stroke', '#FF7557');
   p.setAttribute('stroke-width', '8');
   p.setAttribute('stroke-linejoin', 'round');
+  p.setAttribute('class', 'fl-a');
   const c = document.createElementNS(ns, 'circle');
   c.setAttribute('cx', '50'); c.setAttribute('cy', '68'); c.setAttribute('r', '9');
   c.setAttribute('fill', '#FFD2C6');
+  c.setAttribute('class', 'fl-k');
   s.append(p, c);
   return s;
 }
