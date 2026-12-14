@@ -3,9 +3,8 @@
 // Ablauf: Glimm fragt beim Start und danach alle zwei Stunden die Datei version.json
 // aus dem GitHub-Release "aktuell" ab. Ist dort eine neuere Version, lädt Glimm die
 // neue exe still neben die alte (Glimm-neu.exe) und prüft ihre SHA-256-Prüfsumme.
-// Erst wenn alles stimmt, erscheint oben "Neu starten". Beim Klick wird die laufende
-// exe umbenannt (das erlaubt Windows auch während sie läuft), die neue nimmt ihren
-// Platz ein und startet. Die alte Datei wird beim nächsten Start aufgeräumt.
+// Erst wenn alles stimmt, erscheint oben "Neu starten". Beim Klick beendet sich Glimm,
+// ein kleines Hilfsskript setzt die neue exe an die Stelle der alten und startet sie.
 
 const { app, net } = require('electron');
 const path = require('path');
@@ -107,19 +106,35 @@ async function pruefe(vonHand) {
 
 function neuStarten(vorher) {
   if (stand.zustand !== 'bereit') return false;
+  // Die laufende exe ist unter Windows gesperrt, solange Glimm läuft. Deshalb übernimmt
+  // ein kleines Hilfsskript: Es wartet, bis Glimm beendet ist, ersetzt dann die exe
+  // und startet sie neu. Klappt das nach einer Minute nicht, startet es die alte Version.
   const exe = exePfad();
+  const neu = neuPfad();
+  const skript = path.join(app.getPath('temp'), 'glimm-update-' + Date.now() + '.cmd');
+  const zeilen = [
+    '@echo off',
+    'chcp 65001 >nul',
+    'set versuche=0',
+    ':warte',
+    'ping -n 2 127.0.0.1 >nul',
+    'move /y "' + neu + '" "' + exe + '" >nul 2>&1',
+    'if not errorlevel 1 goto fertig',
+    'set /a versuche+=1',
+    'if %versuche% lss 60 goto warte',
+    ':fertig',
+    'start "" "' + exe + '"',
+    'del "%~f0"',
+  ];
   try {
-    try { fs.unlinkSync(altPfad()); } catch (e) { /* nicht da */ }
-    fs.renameSync(exe, altPfad());
-    fs.renameSync(neuPfad(), exe);
+    if (/[%"^&|<>]/.test(exe + neu)) throw new Error('Ungewöhnliche Zeichen im Ordnernamen');
+    fs.writeFileSync(skript, zeilen.join('\r\n') + '\r\n', 'utf8');
   } catch (e) {
-    // Umbenennen ging nicht: alte exe zurück, Fehler zeigen
-    try { if (!fs.existsSync(exe) && fs.existsSync(altPfad())) fs.renameSync(altPfad(), exe); } catch (x) { /* egal */ }
-    setze({ zustand: 'fehler', fehler: 'Konnte die neue Version nicht einsetzen: ' + e.message });
+    setze({ zustand: 'fehler', fehler: 'Konnte das Update nicht vorbereiten: ' + e.message });
     return false;
   }
   if (vorher) vorher();
-  spawn(exe, [], { detached: true, stdio: 'ignore', cwd: path.dirname(exe) }).unref();
+  spawn(process.env.ComSpec || 'cmd.exe', ['/d', '/c', skript], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
   app.exit(0);
   return true;
 }
