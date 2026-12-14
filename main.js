@@ -1,7 +1,7 @@
 // Glimm – Hauptprozess
 // Verwaltet das Fenster, die Tabs (je ein WebContentsView), die Bereiche
 // (getrennte Logins), den einfachen Werbeblocker und die Sitzung.
-const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard, shell, screen, safeStorage, dialog } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard, shell, screen, safeStorage, dialog, webContents } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const BLOCKLISTE = require('./blockliste.js');
@@ -289,6 +289,35 @@ function sitzungFuer(bereichId) {
     kopf['User-Agent'] = FIREFOX_UA;
     Object.keys(kopf).forEach((k) => { if (/^sec-ch-ua/i.test(k)) delete kopf[k]; });
     weiter({ requestHeaders: kopf });
+  });
+
+  // Passkey ohne Namen (z. B. „Mit Passkey anmelden“): Electron fragt uns, welches Konto.
+  // Ohne Antwort bricht die Anmeldung sofort ab. Ein Konto -> direkt nehmen, mehrere ->
+  // der Reihe nach über der Seite fragen.
+  ses.on('select-webauthn-account', (_e, details, waehle) => {
+    const konten = (details && details.accounts) || [];
+    if (konten.length <= 1) return waehle(konten[0] ? konten[0].credentialId : undefined);
+    let wc = null;
+    try { wc = details.frame ? webContents.fromFrame(details.frame) : null; } catch (x) { wc = null; }
+    const tab = wc ? tabVonInhalt(wc.id) : null;
+    if (!tab || !imFensterVon(tab)) return waehle(konten[0].credentialId);
+    let erledigt = false;
+    const fertig = (id) => { if (!erledigt) { erledigt = true; waehle(id); } };
+    const frag = (i) => {
+      if (i >= konten.length) return fertig();
+      const k = konten[i];
+      if (tab.frage) beantworte(tab, false);
+      tab.frage = {
+        art: 'schluessel',
+        text: 'Mit dem Passkey von ' + (k.name || k.displayName || 'Konto ' + (i + 1)) + ' bei ' + (details.relyingPartyId || 'dieser Seite') + ' anmelden?' + (i < konten.length - 1 ? ' (' + (konten.length - i - 1) + ' weitere)' : ''),
+        ja: 'Anmelden',
+        nein: i < konten.length - 1 ? 'Anderes Konto' : 'Abbrechen',
+        antwort: (ja) => { if (ja) fertig(k.credentialId); else setTimeout(() => frag(i + 1), 0); }
+      };
+      ordneAn();
+      meldeZustand();
+    };
+    frag(0);
   });
 
   ses.setPermissionRequestHandler((wc, erlaubnis, antwort, details) => {
@@ -746,6 +775,45 @@ ipcMain.handle('pw-hole', (ereignis) => {
   if (!e) return null;
   const pass = pwKlar(e);
   return pass === null ? null : { user: e.user, pass: pass };
+});
+
+/* ---------- Passkeys ----------
+   Glimm reicht Passkey-Abfragen an das System weiter (Windows Hello, Sicherheitsschlüssel).
+   Scheitert eine, schreiben wir den Fehler in userData/passkey.log (zum Nachsehen) und zeigen
+   eine kurze Hilfe über der Seite. */
+const PASSKEY_FEHLER = ['NotAllowedError', 'NotSupportedError', 'UnknownError', 'SecurityError', 'NotReadableError'];
+function passkeyLog(zeile) {
+  try {
+    const datei = path.join(app.getPath('userData'), 'passkey.log');
+    let alt = '';
+    try { alt = fs.readFileSync(datei, 'utf8'); } catch (e) { /* neu */ }
+    const zeilen = (alt + zeile + '\n').split('\n').filter(Boolean).slice(-50);
+    fs.writeFileSync(datei, zeilen.join('\n') + '\n');
+  } catch (e) { /* Log ist nur eine Hilfe */ }
+}
+function passkeyHilfeText(host, art) {
+  if (MAC) return 'Der Passkey für ' + host + ' hat nicht geklappt. Glimm kommt auf dem Mac noch nicht an die iCloud-Passkeys. Nimm einen Sicherheitsschlüssel oder „Andere Optionen“ auf der Seite.';
+  if (art === 'create') return 'Windows Hello konnte für ' + host + ' keinen Passkey anlegen. Ist Windows Hello (PIN oder Gesicht) eingerichtet? Sonst geht auch ein Sicherheitsschlüssel.';
+  return 'Der Passkey für ' + host + ' hat nicht geklappt. Liegt er in Chrome (Google-Passwortmanager) oder auf dem Handy ohne Bluetooth am PC, kommt Windows Hello nicht ran. Tipp: anders anmelden („More options“) und danach in Glimm einen neuen Passkey anlegen.';
+}
+ipcMain.on('passkey-ergebnis', (ereignis, d) => {
+  const tab = tabVonInhalt(ereignis.sender.id);
+  if (!tab || !d || !ereignis.senderFrame || ereignis.senderFrame.parent) return;
+  const host = hostVon(ereignis.senderFrame.url) || 'diese Seite';
+  const art = d.art === 'create' ? 'create' : 'get';
+  passkeyLog(new Date().toISOString() + ' ' + host + ' ' + art + ' ' + (d.ok ? 'ok' : (String(d.name).slice(0, 40) + ' nach ' + (Number(d.ms) || 0) + ' ms: ' + String(d.msg).slice(0, 300).replace(/\s+/g, ' '))));
+  if (d.ok || !PASSKEY_FEHLER.includes(d.name) || !imFensterVon(tab)) return;
+  if (tab.frage) return;   // eine andere Frage ist wichtiger
+  const url = ereignis.senderFrame.url;
+  tab.frage = {
+    art: 'schluessel',
+    text: passkeyHilfeText(host, art),
+    ja: 'Im Standardbrowser öffnen',
+    nein: 'Okay',
+    antwort: (ja) => { if (ja && /^https:/i.test(url)) shell.openExternal(url).catch(() => {}); }
+  };
+  ordneAn();
+  meldeZustand();
 });
 
 function waehle(id) {

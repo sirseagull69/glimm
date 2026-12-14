@@ -66,3 +66,39 @@ if (window.top === window) {
     setTimeout(() => beob.disconnect(), 15000);
   });
 }
+
+// Passkeys (WebAuthn): Glimm reicht sie an Windows Hello bzw. den Sicherheitsschlüssel durch.
+// Damit wir merken, wenn das scheitert, schaut ein kleiner Mithörer im Hauptteil der Seite
+// zu und meldet nur „geklappt“ oder den Fehlernamen – nie Schlüssel oder Inhalte.
+if (window.top === window) {
+  const { contextBridge } = require('electron');
+  window.addEventListener('glimm-passkey', (e) => {
+    try {
+      const d = JSON.parse(String(e.detail || ''));
+      ipcRenderer.send('passkey-ergebnis', { art: String(d.art || ''), ok: !!d.ok, name: String(d.name || ''), msg: String(d.msg || ''), ms: Number(d.ms) || 0 });
+    } catch (x) { /* kaputte Meldung ignorieren */ }
+  });
+  try {
+    contextBridge.executeInMainWorld({
+      func: () => {
+        const proto = window.CredentialsContainer && CredentialsContainer.prototype;
+        if (!proto || !window.PublicKeyCredential) return;
+        const melde = (d) => { try { window.dispatchEvent(new CustomEvent('glimm-passkey', { detail: JSON.stringify(d) })); } catch (e) { /* egal */ } };
+        ['get', 'create'].forEach((art) => {
+          const alt = Object.getOwnPropertyDescriptor(proto, art);
+          if (!alt || typeof alt.value !== 'function') return;
+          const orig = alt.value;
+          const neu = { [art](opts) {
+            const p = orig.apply(this, arguments);
+            // Nur echte Passkey-Abfragen; Autofill (conditional) bricht ständig still ab
+            if (!opts || !opts.publicKey || opts.mediation === 'conditional') return p;
+            const start = Date.now();
+            p.then(() => melde({ art: art, ok: true }), (f) => melde({ art: art, ok: false, name: f && f.name, msg: String((f && f.message) || '').slice(0, 300), ms: Date.now() - start }));
+            return p;
+          } }[art];
+          Object.defineProperty(proto, art, { value: neu, writable: alt.writable, enumerable: alt.enumerable, configurable: alt.configurable });
+        });
+      }
+    });
+  } catch (e) { /* ältere Umgebung: dann eben ohne Hilfe */ }
+}
