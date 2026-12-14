@@ -1574,16 +1574,23 @@ function spieleAufbau() {
   nummeriere('.tabs .tab');
   nummeriere('#zeile > *');
   const vorhang = el('div', { id: 'bau' },
-    logo(110, false, true),
+    logo(120, false, true),
     el('h2', { text: 'Dein Glimm wird gebaut' }),
     el('div', { klasse: 'baubalken' }, el('i')));
-  document.body.append(vorhang);
+  const text = el('span', { text: 'Rahmen wird aufgestellt' });
+  const status = el('div', { id: 'baustatus' }, el('i'), text);
+  document.body.append(vorhang, status);
   document.body.classList.add('aufbau');
-  // Startseite: Flamme und Schriftzug erst zeichnen, wenn die Seite sichtbar wird
+  // Statuszeile zum Takt der Teile
+  [[2500, 'Rahmen wird aufgestellt'], [3100, 'Leiste wird eingesetzt'], [3700, 'Apps ziehen ein'], [5100, 'Adresszeile wird verlegt'],
+    [6100, 'Tabs werden eingehängt'], [6600, 'Startseite wird eingepasst'], [7500, 'Fertig ✦']].forEach(([ms, t]) => {
+    setTimeout(() => status.lastChild.replaceWith(el('span', { text: t })), ms);
+  });
+  // Startseite: Flamme und Schriftzug erst zeichnen, wenn die Seite eingesetzt ist
   setTimeout(() => {
     document.querySelectorAll('#start .marke, #start .marke *').forEach((x) => x.getAnimations().forEach((a) => { a.cancel(); a.play(); }));
-  }, 1750);
-  setTimeout(() => { document.body.classList.remove('aufbau'); vorhang.remove(); }, 3400);
+  }, 6900);
+  setTimeout(() => { document.body.classList.remove('aufbau'); vorhang.remove(); status.remove(); }, 9000);
 }
 
 

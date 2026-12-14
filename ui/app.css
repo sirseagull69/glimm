@@ -862,37 +862,60 @@ body.einrichtung #leiste { display: flex !important; }
 body.einrichtung #leiste .tabs, body.einrichtung #leiste .plus { visibility: hidden; }
 body.einrichtung #inhalt { margin: 0 10px 10px 10px !important; }
 
-/* =================== Bau-Animation =================== */
-#bau { position: fixed; inset: 0; z-index: 200; background: var(--grund); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px;
-  animation: bauweg .55s 1.15s cubic-bezier(.4, 0, .2, 1) forwards; }
+/* =================== Bau-Animation (gut 8 Sekunden) ===================
+   1. Flamme zeichnet sich groß in der Mitte, Balken füllt sich
+   2. Rahmen fällt von oben ein
+   3. Leiste fährt herein, Apps fallen nacheinander an ihren Platz und glühen kurz auf
+   4. Adresszeile zieht sich auf, Knöpfe ploppen hinein
+   5. Tabs werden eingesetzt
+   6. Startseite senkt sich ein, ein Lichtschein läuft darüber */
+#bau { position: fixed; inset: 0; z-index: 200; background: var(--grund); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  animation: bauweg .8s 2.3s cubic-bezier(.4, 0, .2, 1) forwards; }
 #bau::before { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(40% 40% at 50% 45%, color-mix(in srgb, var(--a) 22%, transparent), transparent 70%);
-  animation: baupuls 1.2s ease-in-out both; }
-#bau h2 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.02em; position: relative; animation: steig .6s .25s cubic-bezier(.22, 1, .36, 1) both; }
+  background: radial-gradient(40% 40% at 50% 45%, color-mix(in srgb, var(--a) 24%, transparent), transparent 70%);
+  animation: baupuls 2s ease-in-out both; }
+#bau h2 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.02em; position: relative; animation: steig .7s .5s cubic-bezier(.22, 1, .36, 1) both; }
 #bau .flamme { position: relative; }
-.baubalken { width: 220px; height: 4px; border-radius: 2px; background: var(--flaeche2); overflow: hidden; position: relative; animation: steig .6s .35s cubic-bezier(.22, 1, .36, 1) both; }
-.baubalken i { position: absolute; inset: 0; background: var(--verlauf); transform-origin: left; animation: baufuell 1s .2s cubic-bezier(.65, 0, .35, 1) both; }
+.baubalken { width: 240px; height: 4px; border-radius: 2px; background: var(--flaeche2); overflow: hidden; position: relative; animation: steig .7s .7s cubic-bezier(.22, 1, .36, 1) both; }
+.baubalken i { position: absolute; inset: 0; background: var(--verlauf); transform-origin: left; animation: baufuell 1.6s .6s cubic-bezier(.65, 0, .35, 1) both; }
 @keyframes baufuell { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@keyframes baupuls { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
-@keyframes bauweg { to { opacity: 0; transform: scale(1.06); visibility: hidden; } }
+@keyframes baupuls { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes bauweg { to { opacity: 0; transform: scale(1.08); visibility: hidden; } }
 
-body.aufbau #leiste { animation: bauoben .6s 1.25s cubic-bezier(.22, 1, .36, 1) both; }
-body.aufbau .tabs .tab { animation: baupopp .45s calc(1.5s + var(--i, 0) * 70ms) cubic-bezier(.34, 1.56, .64, 1) both; }
-body.aufbau #zeile { animation: bauzeile .6s 1.35s cubic-bezier(.22, 1, .36, 1) both; }
-body.aufbau #zeile > * { animation: baupopp .4s calc(1.55s + var(--i, 0) * 45ms) cubic-bezier(.34, 1.56, .64, 1) both; }
-body.aufbau #apps { animation: baulinks .6s 1.3s cubic-bezier(.22, 1, .36, 1) both; }
+/* Statuszeile unten: was gerade eingebaut wird */
+#baustatus { position: fixed; left: 50%; bottom: 34px; z-index: 210; transform: translateX(-50%); height: 36px; padding: 0 16px; border-radius: 18px;
+  display: flex; align-items: center; gap: 10px; background: var(--flaeche); border: 1px solid var(--linie); box-shadow: 0 14px 40px var(--schatten);
+  font-size: 13px; font-weight: 600; animation: statusauf .5s 2.4s cubic-bezier(.22, 1, .36, 1) both, statusweg .5s 8.2s ease-in forwards; }
+#baustatus i { width: 8px; height: 8px; border-radius: 50%; background: var(--verlauf); animation: statuspunkt .9s ease-in-out infinite; }
+#baustatus span { display: inline-block; animation: statustext .35s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes statusauf { from { opacity: 0; transform: translate(-50%, 20px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes statusweg { to { opacity: 0; transform: translate(-50%, 12px); } }
+@keyframes statuspunkt { 50% { transform: scale(.5); opacity: .5; } }
+@keyframes statustext { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+body.aufbau #leiste { animation: bauoben .9s 2.5s cubic-bezier(.22, 1.2, .36, 1) both; }
+body.aufbau #apps { animation: baulinks 1s 3.1s cubic-bezier(.22, 1.15, .36, 1) both; }
 body.aufbau.l-rechts #apps { animation-name: baurechts; }
-body.aufbau #apps .heim, body.aufbau #apps .neutab, body.aufbau #apps .app { animation: baupopp .45s calc(1.6s + var(--i, 0) * 60ms) cubic-bezier(.34, 1.56, .64, 1) both; }
-body.aufbau #inhalt { animation: bausetzen .75s 1.55s cubic-bezier(.22, 1, .36, 1) both; }
+body.aufbau #apps .heim, body.aufbau #apps .neutab, body.aufbau #apps .app { animation: baufall .75s calc(3.7s + var(--i, 0) * 170ms) cubic-bezier(.34, 1.4, .64, 1) both; }
+body.aufbau #zeile { animation: bauzeile 1s 5.1s cubic-bezier(.22, 1, .36, 1) both; }
+body.aufbau #zeile > * { animation: baupopp .6s calc(5.6s + var(--i, 0) * 110ms) cubic-bezier(.34, 1.56, .64, 1) both; }
+body.aufbau .tabs .tab { animation: baufall .7s calc(6.1s + var(--i, 0) * 160ms) cubic-bezier(.34, 1.4, .64, 1) both; }
+body.aufbau #inhalt { animation: bausetzen 1.1s 6.5s cubic-bezier(.22, 1, .36, 1) both; }
 body.aufbau #inhalt::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
-  background: linear-gradient(110deg, transparent 35%, color-mix(in srgb, var(--a) 22%, transparent) 50%, transparent 65%);
-  animation: bauglanz 1.1s 2.15s ease-in-out both; }
-@keyframes bauoben { from { opacity: 0; transform: translateY(-22px); } to { opacity: 1; transform: none; } }
-@keyframes bauzeile { from { opacity: 0; transform: scaleX(.6); } to { opacity: 1; transform: none; } }
-@keyframes baulinks { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
-@keyframes baurechts { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
-@keyframes baupopp { from { opacity: 0; transform: scale(.4); } to { opacity: 1; transform: none; } }
-@keyframes bausetzen { from { opacity: 0; transform: translateY(28px) scale(.95); } to { opacity: 1; transform: none; } }
+  background: linear-gradient(110deg, transparent 35%, color-mix(in srgb, var(--a) 26%, transparent) 50%, transparent 65%);
+  animation: bauglanz 1.5s 7.4s ease-in-out both; }
+@keyframes bauoben { from { opacity: 0; transform: translateY(-60px); } to { opacity: 1; transform: none; } }
+@keyframes bauzeile { from { opacity: 0; transform: scaleX(.4); } to { opacity: 1; transform: none; } }
+@keyframes baulinks { from { opacity: 0; transform: translateX(-140px); } to { opacity: 1; transform: none; } }
+@keyframes baurechts { from { opacity: 0; transform: translateX(140px); } to { opacity: 1; transform: none; } }
+@keyframes baupopp { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
+/* Teil fällt von oben an seinen Platz und glüht beim Aufsetzen kurz auf */
+@keyframes baufall {
+  0% { opacity: 0; transform: translateY(-46px) scale(.5) rotate(-8deg); box-shadow: 0 0 0 0 transparent; }
+  60% { opacity: 1; transform: translateY(3px) scale(1.06) rotate(1deg); box-shadow: 0 0 0 0 color-mix(in srgb, var(--a) 55%, transparent); }
+  100% { opacity: 1; transform: none; box-shadow: 0 0 0 10px transparent; }
+}
+@keyframes bausetzen { from { opacity: 0; transform: translateY(70px) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes bauglanz { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
 /* =================== Sparsam: Deko-Animationen nur, wenn man sie sieht =================== */
