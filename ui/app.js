@@ -163,7 +163,17 @@ function farbeFuer(text) {
 
 // Seitensymbol: echtes Favicon, sonst Buchstabe auf Farbkachel.
 function fav(tab) {
-  if (tab.intern) return el('span', { klasse: 'fav' }, logo(16, true));
+  if (tab.intern) {
+    // Glimm-Seiten: kleine Kachel im Akzent-Verlauf mit passendem Symbol
+    const sym = { einstellungen: 'zahnrad', verlauf: 'uhr', downloads: 'runter', lesezeichen: 'stern', anpassen: 'regler' }[tab.intern];
+    if (sym) return el('span', { klasse: 'fav gk' }, symbol(sym));
+    const f = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    f.setAttribute('viewBox', '0 0 64 64'); f.setAttribute('class', 'ic');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    p.setAttribute('d', FLAMME); p.setAttribute('style', 'stroke-width: 7');
+    f.append(p);
+    return el('span', { klasse: 'fav gk' }, f);
+  }
   const h = host(tab.url);
   const app = appFuer(h);
   const buchstabe = (app ? app.b : (h || tab.titel || 'N').charAt(0)).toUpperCase();

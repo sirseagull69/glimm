@@ -694,3 +694,7 @@ body.d-hell.bg-an #inhalt::before, body.d-sand.bg-an #inhalt::before, body.d-neb
 .aform input { height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--linie); background: var(--grund); outline: 0; user-select: text; transition: border-color .2s; }
 .aform input:focus { border-color: var(--at); }
 .aform .knopf2 { height: 36px; }
+
+/* Glimm-Seiten im Tab: Kachel im Akzent-Verlauf mit dunklem Symbol */
+.fav.gk { background: var(--verlauf); color: #151214; display: flex; align-items: center; justify-content: center; }
+.fav.gk .ic { width: 11px; height: 11px; stroke-width: 2.6; }
