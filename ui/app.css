@@ -1163,3 +1163,30 @@ body.d-graphit #leiste .tab:not(.an)::before, body.d-mokka #leiste .tab:not(.an)
 #leiste .tab .zu:hover { opacity: 1; }
 /* Tabs nehmen sich ihre volle Breite (wie Chrome) und werden erst schmaler, wenn es eng wird */
 #leiste .tab { width: 210px; flex: 0 1 210px; max-width: 210px; }
+
+/* =================== Bau-Animation: neue Teile und Spielereien =================== */
+.funke { position: fixed; z-index: 220; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, #FFE2B8, #FFB347 45%, #E8603C);
+  box-shadow: 0 0 6px color-mix(in srgb, #FF9A4D 80%, transparent); }
+body.privat .funke { background: radial-gradient(circle, #FFFFFF, #B4C3D4 50%, #8EA3BC); box-shadow: 0 0 6px #B4C3D4; }
+.flamme.flieger .fl-k { animation: none; }
+/* Die Flamme in der Leiste wartet, bis die große hineingeflogen ist */
+body.aufbau #apps .heim { animation: bauheim .35s 3.45s ease-out both; }
+@keyframes bauheim { from { opacity: 0; } to { opacity: 1; } }
+body.aufbau #apps .heim .heimwort { animation: steig .5s 3.6s var(--weich) both; }
+/* Überschrift „Apps“ und Trennlinie unten erscheinen mit den Apps */
+body.aufbau .aueber { animation: steig .5s 3.6s var(--weich) both; }
+body.aufbau.l-breit .unten { animation: baulinie .6s 4.4s var(--weich) both; }
+@keyframes baulinie { from { border-top-color: transparent; } }
+/* Tabs werden „eingehängt“: sie schwingen an ihrer Oberkante aus */
+body.aufbau .tabs .tab { transform-origin: 50% 0; animation: bauhaengen 1s calc(6.1s + var(--i, 0) * 160ms) var(--weich) both; }
+@keyframes bauhaengen {
+  0% { opacity: 0; transform: translateY(-38px) rotate(-16deg); }
+  40% { opacity: 1; transform: translateY(2px) rotate(9deg); }
+  62% { transform: rotate(-5deg); }
+  80% { transform: rotate(2deg); }
+  100% { opacity: 1; transform: none; }
+}
+/* Favoriten auf der Startseite fallen einzeln an ihren Platz */
+body.aufbau #start .favk { animation: baufall .7s calc(7.3s + var(--i, 0) * 120ms) cubic-bezier(.34, 1.4, .64, 1) both; }
+/* Stern und Erweiterungs-Knöpfe springen nach der Adresszeile hinein */
+body.aufbau .adr .stern, body.aufbau .erwleiste > * { animation: baupopp .5s 6.0s cubic-bezier(.34, 1.56, .64, 1) both; }

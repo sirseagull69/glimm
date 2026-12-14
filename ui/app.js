@@ -2033,6 +2033,10 @@ function spieleAufbau() {
   nummeriere('#apps .heim, #apps .neutab, #apps .appleiste .app, #apps .unten .app');
   nummeriere('.tabs .tab');
   nummeriere('#zeile > *');
+  nummeriere('#start .favk');
+  // Ziel der Flamme merken, solange die Leiste noch an ihrem Platz steht
+  const heimFlamme = document.querySelector('#apps .heim .flamme');
+  const heimZiel = heimFlamme ? heimFlamme.getBoundingClientRect() : null;
   const vorhang = el('div', { id: 'bau' },
     logo(120, false, true),
     el('h2', { text: 'Dein Glimm wird gebaut' }),
@@ -2041,16 +2045,83 @@ function spieleAufbau() {
   const status = el('div', { id: 'baustatus' }, el('i'), text);
   document.body.append(vorhang, status);
   document.body.classList.add('aufbau');
+  const uhren = [];
+  const spaeter = (ms, fn) => uhren.push(setTimeout(fn, ms));
   // Statuszeile zum Takt der Teile
   [[2500, 'Rahmen wird aufgestellt'], [3100, 'Leiste wird eingesetzt'], [3700, 'Apps ziehen ein'], [5100, 'Adresszeile wird verlegt'],
-    [6100, 'Tabs werden eingehängt'], [6600, 'Startseite wird eingepasst'], [7500, 'Fertig ✦']].forEach(([ms, t]) => {
-    setTimeout(() => status.lastChild.replaceWith(el('span', { text: t })), ms);
+    [6100, 'Tabs werden eingehängt'], [6600, 'Startseite wird eingepasst'], [7300, 'Favoriten rücken ein'], [8100, 'Fertig ✦']].forEach(([ms, t]) => {
+    spaeter(ms, () => status.lastChild.replaceWith(el('span', { text: t })));
   });
+  // Die große Flamme fliegt in die Leiste und wird dort zum Startknopf
+  const grosse = vorhang.querySelector('.flamme');
+  if (grosse && heimZiel && heimZiel.width) {
+    spaeter(2150, () => {
+      const von = grosse.getBoundingClientRect();
+      const flieger = grosse.cloneNode(true);
+      flieger.classList.remove('zeichnen');
+      flieger.classList.add('flieger');
+      Object.assign(flieger.style, { position: 'fixed', left: von.left + 'px', top: von.top + 'px', width: von.width + 'px', height: von.height + 'px', zIndex: '215', margin: '0', pointerEvents: 'none' });
+      document.body.append(flieger);
+      grosse.style.visibility = 'hidden';
+      const dx = heimZiel.left + heimZiel.width / 2 - (von.left + von.width / 2);
+      const dy = heimZiel.top + heimZiel.height / 2 - (von.top + von.height / 2);
+      const k = heimZiel.width / von.width;
+      flieger.animate([
+        { transform: 'none', opacity: 1 },
+        { transform: 'translate(' + dx * 0.45 + 'px, ' + (dy * 0.45 - 90) + 'px) scale(' + (0.55 + k * 0.45) + ') rotate(-12deg)', opacity: 1, offset: 0.45 },
+        { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(' + k + ')', opacity: 1 }
+      ], { duration: 1350, easing: 'cubic-bezier(.45, 0, .2, 1)', fill: 'forwards' }).onfinish = () => {
+        funken(heimZiel.left + heimZiel.width / 2, heimZiel.top + heimZiel.height / 2, 12, 46);
+        flieger.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }).onfinish = () => flieger.remove();
+      };
+    });
+  }
+  // Funken, wenn ein Teil aufsetzt (Zeitpunkt passend zu den Verzögerungen in app.css)
+  const funkenBei = (auswahl, start, schritt, aufsetzen, anzahl) => {
+    document.querySelectorAll(auswahl).forEach((e, i) => spaeter(start + i * schritt + aufsetzen, () => {
+      const r = e.getBoundingClientRect();
+      if (r.width) funken(r.left + r.width / 2, r.top + r.height / 2, anzahl, 26);
+    }));
+  };
+  funkenBei('#apps .neutab, #apps .appleiste .app, #apps .unten .app', 3700 + 170, 170, 450, 5);
+  funkenBei('#zeile > .adr', 5600 + 110 * 3, 0, 380, 9);
+  funkenBei('.tabs .tab', 6100, 160, 420, 6);
+  funkenBei('#start .favk', 7300, 120, 420, 6);
+  // Zum Schluss ein kleiner Funkenregen über der Startseite
+  spaeter(8100, () => {
+    const r = document.getElementById('inhalt').getBoundingClientRect();
+    for (let i = 0; i < 6; i++) setTimeout(() => funken(r.left + r.width * (0.2 + Math.random() * 0.6), r.top + r.height * (0.15 + Math.random() * 0.35), 10, 60), i * 90);
+  });
+  // Adresszeile: der Platzhalter tippt sich selbst
+  const eingabe = document.querySelector('.adr input');
+  if (eingabe) {
+    const satz = eingabe.placeholder;
+    eingabe.placeholder = '';
+    [...satz].forEach((_, i) => spaeter(5750 + i * 28, () => { eingabe.placeholder = satz.slice(0, i + 1); }));
+    spaeter(9100, () => { eingabe.placeholder = satz; });
+  }
   // Startseite: Flamme und Schriftzug erst zeichnen, wenn die Seite eingesetzt ist
-  setTimeout(() => {
+  spaeter(6900, () => {
     document.querySelectorAll('#start .marke, #start .marke *').forEach((x) => x.getAnimations().forEach((a) => { a.cancel(); a.play(); }));
-  }, 6900);
-  setTimeout(() => { document.body.classList.remove('aufbau'); vorhang.remove(); status.remove(); }, 9000);
+  });
+  spaeter(9200, () => { document.body.classList.remove('aufbau'); vorhang.remove(); status.remove(); });
+}
+
+// Kleine Funken im Flammen-Verlauf, die von einem Punkt wegspringen und verglühen
+function funken(x, y, anzahl, weite) {
+  if (!animiert()) return;
+  for (let i = 0; i < anzahl; i++) {
+    const w = (Math.PI * 2 * i) / anzahl + Math.random() * 0.6;
+    const d = weite * (0.6 + Math.random() * 0.6);
+    const f = el('i', { klasse: 'funke' });
+    const g = 3 + Math.random() * 3;
+    Object.assign(f.style, { left: x - g / 2 + 'px', top: y - g / 2 + 'px', width: g + 'px', height: g + 'px' });
+    document.body.append(f);
+    f.animate([
+      { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+      { transform: 'translate(' + Math.cos(w) * d + 'px, ' + (Math.sin(w) * d + 14) + 'px) scale(.2)', opacity: 0 }
+    ], { duration: 520 + Math.random() * 260, easing: 'cubic-bezier(.2, .7, .3, 1)', fill: 'forwards' }).onfinish = () => f.remove();
+  }
 }
 
 
