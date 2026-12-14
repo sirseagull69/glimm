@@ -103,7 +103,20 @@ function logo(groesse, still) {
   const c = document.createElementNS(ns, 'circle');
   c.setAttribute('cx', '50'); c.setAttribute('cy', '68'); c.setAttribute('r', '9');
   c.setAttribute('class', 'fl-k');
-  s.append(p, c);
+  if (still) { s.append(p, c); return s; }
+  // Innere Flamme: gefüllt, tanzt versetzt zur äußeren
+  const innen = document.createElementNS(ns, 'path');
+  innen.setAttribute('d', FLAMME);
+  innen.setAttribute('class', 'fl-i');
+  s.append(innen, p, c);
+  // Funken, die aufsteigen und verglühen
+  [[44, 0], [56, .7], [50, 1.4], [40, 2.1], [60, 2.8]].forEach((f) => {
+    const k = document.createElementNS(ns, 'circle');
+    k.setAttribute('cx', f[0]); k.setAttribute('cy', '30'); k.setAttribute('r', '3.2');
+    k.setAttribute('class', 'fl-f');
+    k.style.animationDelay = f[1] + 's';
+    s.append(k);
+  });
   return s;
 }
 
@@ -240,7 +253,7 @@ function baue() {
   teile.startSuche = startSuche;
   const favs = el('div', { klasse: 'favs' });
   teile.favs = favs;
-  const marke = el('div', { klasse: 'marke' }, logo(52), el('span', {}, 'gl', el('i', { text: 'i' }), 'mm'));
+  const marke = el('div', { klasse: 'marke' }, logo(64), el('span', {}, 'gl', el('i', { text: 'i' }), 'mm'));
   document.getElementById('start').append(marke, el('h1', { text: 'Wohin heute?' }), startForm, favs);
 
   // Tab-Übersicht
