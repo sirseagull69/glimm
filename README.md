@@ -4,12 +4,33 @@ Ein eigener Browser auf Chromium-Basis (Electron), im Glimm-Look: warmes Schwarz
 
 ## Herunterladen
 
-Unter [Releases › aktuell](../../releases/tag/aktuell) liegt immer die neueste Version für Windows.
+Unter [Releases › aktuell](../../releases/tag/aktuell) liegt immer die neueste Version für Windows und Mac.
+
+### Windows
+
 `Glimm-Setup.exe` installiert Glimm ohne Admin-Rechte nach `%LOCALAPPDATA%\Programs\Glimm`, legt Verknüpfungen an
 und aktualisiert sich danach selbst. `Glimm.exe` ist die portable Variante (zieht beim ersten Update in die Installation um).
 
 Die Datei ist nicht signiert. Windows zeigt deshalb beim ersten Start eine SmartScreen-Warnung
 („Weitere Informationen“ › „Trotzdem ausführen“).
+
+### Mac
+
+`Glimm-Mac.dmg` öffnen und Glimm in den Ordner „Programme“ ziehen. Die App läuft auf Apple Silicon und Intel (macOS 12 oder neuer).
+
+Glimm ist nicht bei Apple notarisiert (dafür bräuchte es ein bezahltes Apple-Entwicklerkonto). macOS blockt deshalb den ersten Start:
+
+1. Glimm einmal per Doppelklick öffnen, die Meldung mit „Fertig“ schließen.
+2. **Systemeinstellungen › Datenschutz & Sicherheit**, ganz nach unten scrollen, bei „Glimm wurde blockiert“ auf **„Dennoch öffnen“** klicken und mit dem Mac-Passwort bestätigen.
+
+Oder im Terminal: `xattr -dr com.apple.quarantine /Applications/Glimm.app`. Das ist nur einmal nötig.
+Danach aktualisiert sich Glimm selbst (lädt die Zip für deinen Prozessor, prüft die SHA-256-Summe und tauscht die App beim Neustart aus).
+Das klappt nur, wenn Glimm in „Programme“ liegt und nicht direkt aus dem DMG läuft.
+
+Auf dem Mac gibt es die echten Ampelknöpfe oben links, ein richtiges App-Menü und Kürzel mit ⌘ (siehe unten).
+Gespeicherte Passwörter liegen verschlüsselt mit einem Schlüssel aus dem Mac-Schlüsselbund. Weil Glimm nicht fest signiert ist,
+kann macOS nach einem Update einmal fragen, ob Glimm an den Schlüssel darf: „Immer erlauben“ klicken.
+Beim Sync schlägt Glimm auf dem Mac OneDrive vor (dann treffen sich Mac und Windows-PCs), sonst Dropbox, Google Drive oder iCloud Drive.
 
 ## Was Glimm kann
 
@@ -74,25 +95,28 @@ Glimm kann Chrome-Erweiterungen (Manifest V3) aus dem Chrome Web Store installie
 
 ## Tastenkürzel
 
-| Kürzel | Aktion |
-| --- | --- |
-| Strg+T | Neuer Tab |
-| Strg+W | Tab schließen |
-| Strg+Umschalt+T | Geschlossenen Tab wieder öffnen |
-| Strg+L | Adresszeile |
-| Strg+F | Auf der Seite suchen |
-| Strg+D | Lesezeichen setzen oder entfernen |
-| Strg+Umschalt+O | Lesezeichen |
-| Strg+Umschalt+A | Tab-Übersicht |
-| Strg+Tab | Nächster Tab |
-| Strg+H | Verlauf |
-| Strg+J | Downloads |
-| Strg+, | Einstellungen |
-| F5 oder Strg+R | Neu laden |
-| Alt+← / Alt+→ | Zurück / Vorwärts |
-| Strg + / − / 0 | Zoom |
-| F11 | Vollbild |
-| F12 | Entwicklerwerkzeuge |
+| Windows | Mac | Aktion |
+| --- | --- | --- |
+| Strg+T | ⌘T | Neuer Tab |
+| Strg+W | ⌘W | Tab schließen |
+| Strg+N / Strg+Umschalt+N | ⌘N / ⇧⌘N | Neues / privates Fenster |
+| Strg+Umschalt+T | ⇧⌘T | Geschlossenen Tab wieder öffnen |
+| Strg+L | ⌘L | Adresszeile |
+| Strg+F | ⌘F | Auf der Seite suchen |
+| Strg+D | ⌘D | Lesezeichen setzen oder entfernen |
+| Strg+Umschalt+O | ⇧⌘O | Lesezeichen |
+| Strg+Umschalt+A | ⇧⌘A | Tab-Übersicht |
+| Strg+Tab | ⌃Tab, ⇧⌘] oder ⌥⌘→ | Nächster Tab |
+| – | ⌘1 … ⌘9 | Tab 1 … 8, letzter Tab |
+| Strg+H | ⌘Y | Verlauf |
+| Strg+J | ⌘J | Downloads |
+| Strg+, | ⌘, | Einstellungen |
+| F5 oder Strg+R | ⌘R | Neu laden |
+| Alt+← / Alt+→ | ⌘[ / ⌘] | Zurück / Vorwärts |
+| Strg + / − / 0 | ⌘ + / − / 0 | Zoom |
+| F11 | ⌃⌘F | Vollbild |
+| F12 | ⌥⌘I | Entwicklerwerkzeuge |
+| – | ⌘H, ⌘M, ⌘Q | Ausblenden, Im Dock ablegen, Beenden |
 
 ## Was noch fehlt
 
@@ -105,8 +129,10 @@ Der Werbeblocker ist bewusst simpel und kein Ersatz für eine richtige Filterlis
 npm install
 npm start        # startet Glimm zum Entwickeln
 npm run build    # baut dist/Glimm-Setup.exe und dist/Glimm.exe (unter Windows)
+npm run build:mac  # baut dist/Glimm-Mac.dmg und die Update-Zips (auf einem Mac)
 ```
 
-Jeder Push auf `main` baut die EXE automatisch über GitHub Actions und erneuert das Release „aktuell“.
+Jeder Push auf `main` baut Windows und Mac automatisch über GitHub Actions und erneuert das Release „aktuell“.
+Ein Push auf einen Zweig `probe/…` baut nur und macht auf einem Mac-Runner einen Probelauf mit Bildschirmfotos (`test/mac.js`), ohne Release.
 
 Schrift: Outfit (SIL Open Font License, siehe `ui/fonts/OFL-LIZENZ.txt`).

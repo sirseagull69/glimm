@@ -10,7 +10,8 @@
   "scripts": {
     "start": "electron .",
     "check": "node --check main.js && node --check aktualisierung.js && node --check preload.js && node --check seite-preload.js && node --check ui/schwebe.js && node --check blockliste.js && node --check konnektor.js && node --check konnektor-bruecke.js && node --check sync.js && node --check erweiterungen.js && node --check ui/app.js && node --check logos.js",
-    "build": "electron-builder --win nsis portable --publish never"
+    "build": "electron-builder --win nsis portable --publish never",
+    "build:mac": "electron-builder --mac dir --arm64 --x64 --publish never && bash build/mac-packen.sh"
   },
   "devDependencies": {
     "electron": "45.7.0",
@@ -50,6 +51,30 @@
         }
       ],
       "icon": "build/icon.ico"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.icns",
+      "category": "public.app-category.productivity",
+      "identity": null,
+      "hardenedRuntime": false,
+      "darkModeSupport": true,
+      "minimumSystemVersion": "12.0",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Eine Webseite in Glimm möchte die Kamera benutzen.",
+        "NSMicrophoneUsageDescription": "Eine Webseite in Glimm möchte das Mikrofon benutzen.",
+        "NSLocationUsageDescription": "Eine Webseite in Glimm möchte deinen Standort wissen.",
+        "NSLocationWhenInUseUsageDescription": "Eine Webseite in Glimm möchte deinen Standort wissen.",
+        "NSBluetoothAlwaysUsageDescription": "Eine Webseite in Glimm möchte ein Bluetooth-Gerät benutzen."
+      }
     },
     "portable": {
       "artifactName": "Glimm.exe"

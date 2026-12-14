@@ -1,15 +1,17 @@
-name: Windows-Build
+name: Build
 
+# main: Windows + Mac bauen und das Release „aktuell“ erneuern (= Update für alle installierten Glimms).
+# probe/…: nur bauen und auf dem Mac einen Probelauf mit Bildschirmfotos machen, kein Release.
 on:
   push:
-    branches: [main]
+    branches: [main, 'probe/**']
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: build
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,27 +30,96 @@ jobs:
       - name: Versionsnummer setzen
         shell: bash
         run: npm pkg set version="0.2.${{ github.run_number }}"
-      - name: Portable EXE bauen
+      - name: Setup und portable EXE bauen
         run: npx electron-builder --win nsis portable --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: Glimm
+          name: windows
           path: |
             dist/Glimm-Setup.exe
             dist/Glimm.exe
           if-no-files-found: error
+
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Abhaengigkeiten installieren
+        run: npm ci
+      - name: Code pruefen
+        run: npm run check
+      - name: Versionsnummer setzen
+        run: npm pkg set version="0.2.${{ github.run_number }}"
+      - name: Apps bauen (Apple Silicon + Intel)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: npx electron-builder --mac dir --arm64 --x64 --publish never
+      - name: Universal-App, signieren, DMG und Zips
+        run: bash build/mac-packen.sh
+      - name: Gebaute App startet
+        run: |
+          dist/mac-universal/Glimm.app/Contents/MacOS/Glimm > start.log 2>&1 &
+          PID=$!
+          sleep 20
+          if kill -0 $PID 2>/dev/null; then echo "Glimm laeuft"; kill $PID; else echo "Glimm ist abgestuerzt"; cat start.log; exit 1; fi
+          codesign -dv dist/mac-universal/Glimm.app 2>&1 | head -5
+          lipo -archs dist/mac-universal/Glimm.app/Contents/MacOS/Glimm
+      - name: Probelauf mit Bildschirmfotos (nur probe/…)
+        if: startsWith(github.ref, 'refs/heads/probe/')
+        run: |
+          mkdir -p bilder
+          GLIMM_TEST=1 GLIMM_TEST_DATEI=./test/mac.js GLIMM_TEST_ZIEL="$PWD/bilder" npx electron . 2>&1 | grep -E '^MAC' || true
+          ls -la bilder
+          for f in bilder/*.png; do
+            sips -s format jpeg -s formatOptions 75 --resampleWidth 1400 "$f" --out "${f%.png}.jpg" >/dev/null
+            echo "BILD-ANFANG $(basename "${f%.png}")"; base64 -i "${f%.png}.jpg" | fold -w 4000; echo "BILD-ENDE"
+          done
+          test "$(cat bilder/ergebnis.txt)" = "0"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac
+          path: |
+            dist/Glimm-Mac.dmg
+            dist/Glimm-Mac-AppleSilicon.zip
+            dist/Glimm-Mac-Intel.zip
+          if-no-files-found: error
+
+  release:
+    # Windows-Updates sollen nicht an einem kaputten Mac-Build hängen: Mac kommt dazu, wenn er klappt
+    needs: [windows, mac]
+    if: always() && github.ref == 'refs/heads/main' && needs.windows.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
       - name: Release "aktuell" erneuern
-        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION=$(node -p "require('./package.json').version")
-          SHA=$(sha256sum dist/Glimm.exe | cut -d' ' -f1)
-          SETUP=$(sha256sum dist/Glimm-Setup.exe | cut -d' ' -f1)
-          printf '{"version":"%s","sha256":"%s","setup_sha256":"%s","commit":"%s"}\n' "$VERSION" "$SHA" "$SETUP" "${GITHUB_SHA::7}" > dist/version.json
-          cat dist/version.json
-          gh release delete aktuell --yes --cleanup-tag || true
-          gh release create aktuell dist/Glimm-Setup.exe dist/Glimm.exe dist/version.json \
+          cd dist
+          VERSION="0.2.${{ github.run_number }}"
+          SHA=$(sha256sum Glimm.exe | cut -d' ' -f1)
+          SETUP=$(sha256sum Glimm-Setup.exe | cut -d' ' -f1)
+          DATEIEN="Glimm-Setup.exe Glimm.exe"
+          MAC='null'
+          if [ -f Glimm-Mac.dmg ] && [ -f Glimm-Mac-AppleSilicon.zip ] && [ -f Glimm-Mac-Intel.zip ]; then
+            ARM=$(sha256sum Glimm-Mac-AppleSilicon.zip | cut -d' ' -f1)
+            INTEL=$(sha256sum Glimm-Mac-Intel.zip | cut -d' ' -f1)
+            MAC=$(printf '{"arm64":{"datei":"Glimm-Mac-AppleSilicon.zip","sha256":"%s"},"x64":{"datei":"Glimm-Mac-Intel.zip","sha256":"%s"}}' "$ARM" "$INTEL")
+            DATEIEN="$DATEIEN Glimm-Mac.dmg Glimm-Mac-AppleSilicon.zip Glimm-Mac-Intel.zip"
+          else
+            echo "::warning::Mac-Build fehlt, Release nur mit Windows"
+          fi
+          printf '{"version":"%s","sha256":"%s","setup_sha256":"%s","mac":%s,"commit":"%s"}\n' "$VERSION" "$SHA" "$SETUP" "$MAC" "${GITHUB_SHA::7}" > version.json
+          cat version.json
+          gh release delete aktuell --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag || true
+          gh release create aktuell $DATEIEN version.json --repo "$GITHUB_REPOSITORY" \
             --title "Glimm – aktueller Stand" \
-            --notes "Automatisch gebaut aus Commit ${GITHUB_SHA::7}. Glimm-Setup.exe herunterladen und starten: installiert ohne Adminrechte und aktualisiert sich danach selbst. Glimm.exe ist die portable Variante." \
+            --notes "Automatisch gebaut aus Commit ${GITHUB_SHA::7}. Windows: Glimm-Setup.exe herunterladen und starten (installiert ohne Adminrechte, Glimm.exe ist die portable Variante). Mac: Glimm-Mac.dmg öffnen und Glimm in „Programme“ ziehen, beim ersten Start einmal in Systemeinstellungen › Datenschutz & Sicherheit „Dennoch öffnen“ (Anleitung im README). Danach aktualisiert sich Glimm selbst." \
             --target "$GITHUB_SHA"

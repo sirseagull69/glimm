@@ -1255,3 +1255,13 @@ body.aufbau.t-seitlich .tabs .tab { transform-origin: 0 50%; animation: bauseite
 body.aufbau.t-seitlich.l-rechts .tabs .tab { transform-origin: 100% 50%; animation-name: bauseiter; }
 @keyframes bauseite { from { opacity: 0; transform: translateX(-46px) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes bauseiter { from { opacity: 0; transform: translateX(46px) scale(.9); } to { opacity: 1; transform: none; } }
+
+/* ---------- Mac ----------
+   Statt eigener Fensterknöpfe sitzen oben links die Ampelknöpfe von macOS (main.js legt
+   sie mittig in die oberste Zeile). Hier nur Platz dafür lassen. */
+html.mac .fk, html.mac .zieh2 { display: none; }
+html.mac #leiste { padding-left: 84px; }
+html.mac body.t-seitlich #zeile { padding-left: 84px; }
+html.mac body.mac-voll #leiste { padding-left: 12px; }
+html.mac body.mac-voll.t-seitlich #zeile { padding-left: 12px; }
+html.mac #leiste .zieh { min-width: 24px; }

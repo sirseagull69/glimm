@@ -10,12 +10,18 @@
 // dann erscheint oben "Neu starten". Beim Klick startet das Setup unsichtbar
 // (/S), installiert über die alte Version und startet Glimm danach selbst neu.
 // Die alte portable Glimm.exe zieht auf demselben Weg in die Installation um.
+//
+// Mac: version.json nennt je Prozessor (arm64 = Apple Silicon, x64 = Intel) eine Zip-Datei
+// mit Prüfsumme. Glimm lädt sie, prüft sie und packt sie mit ditto aus. Bei „Neu starten“
+// wartet ein kleines Shell-Skript, bis Glimm zu ist, tauscht Glimm.app aus und öffnet es neu.
+// Geht nur, wenn Glimm.app in einem beschreibbaren Ordner liegt (normal: /Applications).
 
 const { app, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
+const MAC = process.platform === 'darwin';
 
 const QUELLE = 'https://github.com/sirseagull69/glimm/releases/download/aktuell/';
 const ALLE_ZWEI_STUNDEN = 2 * 60 * 60 * 1000;
@@ -26,8 +32,24 @@ let laeuft = false;
 const stand = { zustand: 'ruhe', neu: '', prozent: 0, fehler: '', geprueft: 0, portabel: !!process.env.PORTABLE_EXECUTABLE_FILE };
 // zustand: ruhe | suche | aktuell | laedt | bereit | fehler | aus (nur bei Entwicklung)
 let setupDatei = '';
+let neueApp = '';   // Mac: ausgepackte neue Glimm.app
 
-function aktiv() { return app.isPackaged && process.platform === 'win32'; }
+function aktiv() { return app.isPackaged && (process.platform === 'win32' || MAC); }
+
+// Mac: Ort von Glimm.app (…/Glimm.app/Contents/MacOS/Glimm → …/Glimm.app)
+function appOrdner() { return path.resolve(process.execPath, '..', '..', '..'); }
+// Warum ein Mac-Update hier nicht geht ('' = geht)
+function macHindernis() {
+  const ort = appOrdner();
+  if (!/\.app$/i.test(ort)) return 'Glimm.app nicht gefunden.';
+  if (/\/AppTranslocation\//.test(ort)) return 'Zieh Glimm in den Ordner „Programme“ und starte es von dort, dann klappen Updates.';
+  try { fs.accessSync(path.dirname(ort), fs.constants.W_OK); fs.accessSync(ort, fs.constants.W_OK); } catch (e) { return 'Glimm darf seinen Ordner nicht ändern. Lade die neue Version von GitHub und ersetze Glimm von Hand.'; }
+  return '';
+}
+function macTeil(info) {
+  const teil = info && info.mac && info.mac[process.arch];
+  return teil && typeof teil.datei === 'string' && /^[\w.-]+\.zip$/.test(teil.datei) && /^[0-9a-f]{64}$/i.test(String(teil.sha256)) ? teil : null;
+}
 function ordner() { return path.join(app.getPath('temp'), 'glimm-update'); }
 
 function istNeuer(a, b) {
@@ -60,14 +82,18 @@ async function holeInfo() {
   const antwort = await net.fetch(QUELLE + 'version.json?t=' + Date.now(), { cache: 'no-store' });
   if (!antwort.ok) throw new Error('Keine Versionsinfo (' + antwort.status + ')');
   const info = await antwort.json();
-  if (!info || typeof info.version !== 'string' || !/^[0-9a-f]{64}$/i.test(String(info.setup_sha256))) throw new Error('Versionsinfo unvollständig');
+  if (!info || typeof info.version !== 'string') throw new Error('Versionsinfo unvollständig');
+  if (MAC ? !macTeil(info) : !/^[0-9a-f]{64}$/i.test(String(info.setup_sha256))) throw new Error('Versionsinfo unvollständig');
   return info;
 }
 
 async function lade(info) {
   fs.mkdirSync(ordner(), { recursive: true });
-  const ziel = path.join(ordner(), 'Glimm-Setup-' + String(info.version).replace(/[^0-9.]/g, '') + '.exe');
-  const antwort = await net.fetch(QUELLE + 'Glimm-Setup.exe?t=' + Date.now(), { cache: 'no-store' });
+  const ver = String(info.version).replace(/[^0-9.]/g, '');
+  const teil = MAC ? macTeil(info) : null;
+  const ziel = path.join(ordner(), MAC ? 'Glimm-' + ver + '.zip' : 'Glimm-Setup-' + ver + '.exe');
+  const soll = MAC ? teil.sha256 : info.setup_sha256;
+  const antwort = await net.fetch(QUELLE + (MAC ? teil.datei : 'Glimm-Setup.exe') + '?t=' + Date.now(), { cache: 'no-store' });
   if (!antwort.ok || !antwort.body) throw new Error('Download fehlgeschlagen (' + antwort.status + ')');
   const gesamt = Number(antwort.headers.get('content-length')) || 0;
   const hash = crypto.createHash('sha256');
@@ -89,16 +115,25 @@ async function lade(info) {
   } finally {
     await new Promise((r) => datei.end(r));
   }
-  if (hash.digest('hex').toLowerCase() !== info.setup_sha256.toLowerCase()) {
+  if (hash.digest('hex').toLowerCase() !== soll.toLowerCase()) {
     try { fs.unlinkSync(ziel); } catch (e) { /* egal */ }
     throw new Error('Prüfsumme stimmt nicht, Update verworfen');
   }
-  setupDatei = ziel;
+  if (!MAC) { setupDatei = ziel; return; }
+  // Mac: auspacken (ditto behält Rechte, Symlinks und Signatur der App)
+  const aus = path.join(ordner(), 'neu-' + ver);
+  fs.rmSync(aus, { recursive: true, force: true });
+  await new Promise((ok, nein) => execFile('/usr/bin/ditto', ['-x', '-k', ziel, aus], (f) => (f ? nein(new Error('Update ließ sich nicht auspacken')) : ok())));
+  try { fs.unlinkSync(ziel); } catch (e) { /* egal */ }
+  const neu = path.join(aus, 'Glimm.app');
+  if (!fs.existsSync(path.join(neu, 'Contents', 'MacOS', 'Glimm'))) throw new Error('Update ist unvollständig');
+  neueApp = neu;
 }
 
 async function pruefe(vonHand) {
   if (!aktiv()) { setze({ zustand: 'aus' }); return; }
   if (laeuft || stand.zustand === 'bereit') return;
+  if (MAC && macHindernis()) { setze({ zustand: vonHand ? 'fehler' : 'ruhe', fehler: macHindernis() }); return; }
   laeuft = true;
   try {
     setze({ zustand: 'suche', fehler: '' });
@@ -117,7 +152,36 @@ async function pruefe(vonHand) {
   }
 }
 
+// Mac: Skript wartet, bis Glimm beendet ist, tauscht die App aus und startet sie neu.
+// Klappt der Tausch nicht, kommt die alte App zurück.
+function macNeuStarten(vorher) {
+  if (!neueApp || !fs.existsSync(neueApp)) return false;
+  const ort = appOrdner();
+  const skript = path.join(ordner(), 'tausch.sh');
+  const q = (t) => "'" + String(t).replace(/'/g, "'\\''") + "'";
+  fs.writeFileSync(skript, [
+    '#!/bin/sh',
+    'while kill -0 ' + process.pid + ' 2>/dev/null; do sleep 0.2; done',
+    'ALT=' + q(ort), 'NEU=' + q(neueApp),
+    'rm -rf "$ALT.alt"',
+    'if mv "$ALT" "$ALT.alt" && mv "$NEU" "$ALT"; then rm -rf "$ALT.alt"; else [ -d "$ALT" ] || mv "$ALT.alt" "$ALT"; fi',
+    'xattr -dr com.apple.quarantine "$ALT" 2>/dev/null',
+    'open "$ALT"',
+    ''
+  ].join('\n'), { mode: 0o755 });
+  if (vorher) vorher();
+  try {
+    spawn('/bin/sh', [skript], { detached: true, stdio: 'ignore' }).unref();
+  } catch (e) {
+    setze({ zustand: 'fehler', fehler: 'Konnte das Update nicht starten: ' + e.message });
+    return false;
+  }
+  app.exit(0);
+  return true;
+}
+
 function neuStarten(vorher) {
+  if (MAC) return stand.zustand === 'bereit' && macNeuStarten(vorher);
   if (stand.zustand !== 'bereit' || !setupDatei || !fs.existsSync(setupDatei)) return false;
   if (vorher) vorher();
   try {

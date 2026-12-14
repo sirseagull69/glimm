@@ -110,6 +110,22 @@ const teile = {};
 
 /* ---------- kleine Bauhelfer ---------- */
 
+// Mac: Ampelknöpfe statt eigener Fensterknöpfe, Kürzel mit ⌘ statt Strg
+const MAC = window.glimm && window.glimm.plattform === 'darwin';
+if (MAC) document.documentElement.classList.add('mac');
+// Gleiche Regeln wie tastenText() in main.js
+function tastenText(t) {
+  if (!MAC || typeof t !== 'string') return t;
+  return t
+    .replace(/Strg\+Umschalt\+Entf/g, '⇧⌘⌫')
+    .replace(/Strg\+H\b/g, '⌘Y')
+    .replace(/Strg\+Tab/g, '⌃Tab')
+    .replace(/Strg\+Umschalt\+(\S)/g, '⇧⌘$1')
+    .replace(/Strg\+/g, '⌘')
+    .replace(/Alt\+←/g, '⌘[').replace(/Alt\+→/g, '⌘]')
+    .replace(/\bF5\b/g, '⌘R').replace(/\bF11\b/g, '⌃⌘F').replace(/\bF12\b/g, '⌥⌘I');
+}
+
 function el(tag, eigenschaften) {
   const e = document.createElement(tag);
   const p = eigenschaften || {};
@@ -117,11 +133,11 @@ function el(tag, eigenschaften) {
     const v = p[k];
     if (v === undefined || v === null || v === false) return;
     if (k === 'klasse') e.className = v;
-    else if (k === 'text') e.textContent = v;
+    else if (k === 'text') e.textContent = tastenText(v);
     else if (k === 'klick') e.addEventListener('click', v);
     else if (k === 'stil') Object.keys(v).forEach((s) => { e.style.setProperty(s, v[s]); });
     else if (k === 'aus') e.disabled = true;
-    else e.setAttribute(k, v === true ? '' : v);
+    else e.setAttribute(k, v === true ? '' : (k === 'title' || k === 'aria-label' ? tastenText(v) : v));
   });
   for (let i = 2; i < arguments.length; i++) {
     const kind = arguments[i];
@@ -686,6 +702,8 @@ function zeichne() {
   const anim = z.einst.animationen || 'immer';
   document.body.classList.toggle('ruhig', anim === 'aus' || (anim === 'system' && window.matchMedia('(prefers-reduced-motion: reduce)').matches));
   document.body.classList.toggle('vollbild', z.vollbild);
+  // Mac im Vollbild: keine Ampelknöpfe, also auch kein Platz dafür
+  document.body.classList.toggle('mac-voll', !!z.fensterVoll);
   // Privates Fenster: kühles Grau-Blau statt Koralle, Hinweis neben der Adresszeile
   document.body.classList.toggle('privat', !!z.privat);
   teile.privatHinweis.hidden = !z.privat;
@@ -894,7 +912,7 @@ function zeichneZeile() {
   teile.chip.hidden = layout().blocker === false;
   teile.stern.classList.toggle('voll', istLz);
   teile.stern.setAttribute('aria-pressed', istLz ? 'true' : 'false');
-  teile.stern.title = istLz ? 'Lesezeichen entfernen (Strg+D)' : 'Lesezeichen setzen (Strg+D)';
+  teile.stern.title = tastenText(istLz ? 'Lesezeichen entfernen (Strg+D)' : 'Lesezeichen setzen (Strg+D)');
 
   teile.alle.className = 'pille' + (z.uebersicht ? ' an' : '');
   const u = z.update || {};
@@ -1217,7 +1235,7 @@ function zeichneEinstellungen() {
   egWahl.addEventListener('click', (e) => e.stopPropagation());
   designs.append(el('label', { klasse: 'dk eigen' + (z.einst.design === 'eigen' ? ' an' : ''), title: 'Eigenes Design: Grundfarbe wählen' }, egVorschau, el('span', { text: 'Eigenes' }), egWahl));
   const animationen = el('div', { klasse: 'filter' });
-  [['immer', 'Immer'], ['system', 'Wie Windows'], ['aus', 'Aus']].forEach((a) => {
+  [['immer', 'Immer'], ['system', MAC ? 'Wie macOS' : 'Wie Windows'], ['aus', 'Aus']].forEach((a) => {
     animationen.append(el('button', { klasse: 'fch' + ((z.einst.animationen || 'immer') === a[0] ? ' an' : ''), text: a[1], klick: () => sende('animationen', { wert: a[0] }) }));
   });
   const suche = el('div', { klasse: 'filter' });
@@ -1249,9 +1267,9 @@ function zeichneEinstellungen() {
     karte('Aussehen',
       zeile('Design', 'Fertige Designs oder „Eigenes“: Grundfarbe wählen, Glimm baut daraus das ganze Design.', designs),
       zeile('Akzentfarbe', 'Färbt Knöpfe, Markierungen und die Flamme. Zweifarbige Akzente laufen als Verlauf.', farben),
-      zeile('Animationen', '„Wie Windows“ schaltet sie ab, wenn Windows-Animationen aus sind, wie oft auf Firmenrechnern.', animationen)),
+      zeile('Animationen', (MAC ? '„Wie macOS“ schaltet sie ab, wenn in den Systemeinstellungen „Bewegung reduzieren“ an ist.' : '„Wie Windows“ schaltet sie ab, wenn Windows-Animationen aus sind, wie oft auf Firmenrechnern.'), animationen)),
     karte('Passwörter',
-      zeile('Passwörter speichern', z.pw && z.pw.moeglich ? 'Glimm fragt nach dem Anmelden, ob es das Passwort speichern soll, und füllt es beim nächsten Mal ein. Verschlüsselt mit deinem Windows-Konto.' : 'Auf diesem Gerät ist keine Verschlüsselung verfügbar, deshalb speichert Glimm keine Passwörter.', el('button', { klasse: 'tg' + (z.einst.passwoerter !== false ? ' an' : ''), 'aria-label': 'Passwörter speichern', 'aria-pressed': z.einst.passwoerter !== false ? 'true' : 'false', klick: () => sende('passwoerter') })),
+      zeile('Passwörter speichern', z.pw && z.pw.moeglich ? 'Glimm fragt nach dem Anmelden, ob es das Passwort speichern soll, und füllt es beim nächsten Mal ein. ' + (MAC ? 'Verschlüsselt, der Schlüssel liegt im Mac-Schlüsselbund.' : 'Verschlüsselt mit deinem Windows-Konto.') : 'Auf diesem Gerät ist keine Verschlüsselung verfügbar, deshalb speichert Glimm keine Passwörter.', el('button', { klasse: 'tg' + (z.einst.passwoerter !== false ? ' an' : ''), 'aria-label': 'Passwörter speichern', 'aria-pressed': z.einst.passwoerter !== false ? 'true' : 'false', klick: () => sende('passwoerter') })),
       ...((z.pw && z.pw.liste) || []).map((p, i) => zeile(p.host, p.user || 'ohne Benutzername', el('button', { klasse: 'knopf2', klick: () => sende('pwWeg', { index: i }) }, symbol('muell'), 'Löschen')))),
     karteClaude(schalter),
     karteSync(),
@@ -1287,8 +1305,8 @@ function karteSync() {
   const was = 'Lesezeichen mit Ordnern, Favoriten, Apps, Design, Akzentfarbe, Aufbau und Suchmaschine. Passwörter und Verlauf bleiben auf jedem PC.';
   if (!y.an) {
     return karte('Sync',
-      zeile('Zwischen deinen PCs abgleichen', 'Glimm legt seine Daten in einen Ordner, den OneDrive (oder Dropbox, Google Drive …) zwischen deinen PCs abgleicht. Auf jedem PC einmal einschalten, fertig. Kein Konto nötig.', el('div', { klasse: 'upd' },
-        y.vorschlag ? el('button', { klasse: 'knopf2 voll', klick: () => sende('syncOrdner', { was: 'vorschlag' }) }, symbol('wolke'), 'OneDrive nehmen') : null,
+      zeile('Zwischen deinen PCs abgleichen', MAC ? 'Glimm legt seine Daten in einen Ordner, den OneDrive, iCloud Drive oder Dropbox zwischen deinen Geräten abgleicht. Zusammen mit Windows-PCs am besten OneDrive nehmen. Auf jedem Gerät einmal einschalten, kein Konto nötig.' : 'Glimm legt seine Daten in einen Ordner, den OneDrive (oder Dropbox, Google Drive …) zwischen deinen PCs abgleicht. Auf jedem PC einmal einschalten, fertig. Kein Konto nötig.', el('div', { klasse: 'upd' },
+        y.vorschlag ? el('button', { klasse: 'knopf2 voll', klick: () => sende('syncOrdner', { was: 'vorschlag' }) }, symbol('wolke'), (y.vorschlagName || 'OneDrive') + ' nehmen') : null,
         el('button', { klasse: 'knopf2', klick: () => sende('syncOrdner') }, symbol('ordner'), y.vorschlag ? 'Anderer Ordner …' : 'Ordner wählen …'))),
       y.fehler ? el('div', { klasse: 'ezeile' }, el('div', { klasse: 'etext' }, el('span', { klasse: 'kstatus fehl' }, el('i'), y.fehler))) : null,
       zeile('Was abgeglichen wird', was, null));
@@ -1313,7 +1331,7 @@ function karteClaude(schalter) {
     const status = k.fehler ? k.fehler : (k.laeuft ? 'Bereit unter ' + k.adresse + (k.zuletzt ? ' · zuletzt benutzt ' + vorWann(k.zuletzt) : ' · noch nicht benutzt') : 'Startet …');
     zeilen.push(
       el('div', { klasse: 'ezeile' }, el('div', { klasse: 'etext' }, el('span', { klasse: 'kstatus' + (k.fehler ? ' fehl' : (k.laeuft ? ' an' : '')) }, el('i'), status), k.meldung ? el('span', { klasse: 'upd-t', text: k.meldung }) : null)),
-      zeile('Claude Desktop', k.portabel ? 'Dafür muss Glimm installiert sein (Glimm-Setup.exe). Die portable Version taugt nicht.' : (k.desktopDa ? 'Glimm trägt sich selbst ein. Danach Claude Desktop einmal ganz beenden und neu starten.' : 'Claude Desktop nicht gefunden. Eintrag kopieren und in claude_desktop_config.json einfügen.'),
+      zeile('Claude Desktop', k.portabel ? (MAC ? 'Dafür muss Glimm im Ordner „Programme“ liegen. Zieh es dorthin und starte es neu.' : 'Dafür muss Glimm installiert sein (Glimm-Setup.exe). Die portable Version taugt nicht.') : (k.desktopDa ? 'Glimm trägt sich selbst ein. Danach Claude Desktop einmal ganz beenden und neu starten.' : 'Claude Desktop nicht gefunden. Eintrag kopieren und in claude_desktop_config.json einfügen.'),
         el('div', { klasse: 'upd' },
           k.desktopDa && !k.portabel ? el('button', { klasse: 'knopf2 voll', klick: () => sende('konnektorEintragen') }, symbol('haken'), 'Eintragen') : null,
           el('button', { klasse: 'knopf2', klick: () => sende('konnektorKopieren', { was: 'desktop' }) }, symbol('kopie'), 'Eintrag kopieren'))),

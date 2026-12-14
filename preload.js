@@ -5,6 +5,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 const KANAELE = ['zustand', 'vorschau', 'adresse-fokus', 'vorschlaege', 'suche-fokus', 'schwebe', 'schwebe-versatz', 'menue-wahl', 'logos'];
 
 contextBridge.exposeInMainWorld('glimm', {
+  // 'darwin' auf dem Mac, 'win32' unter Windows (für Ampelknöpfe und Cmd-Kürzel)
+  plattform: process.platform,
   // Befehl an den Hauptprozess schicken, z. B. sende('neuerTab', { url })
   sende(typ, daten) {
     ipcRenderer.send('befehl', String(typ), daten === undefined ? null : daten);

@@ -12,6 +12,21 @@ const erstelleErweiterungen = require('./erweiterungen.js');
 const erstelleLogos = require('./logos.js');
 const crypto = require('crypto');
 
+// Mac: Ampelknöpfe statt eigener Fensterknöpfe, Cmd statt Strg, richtiges App-Menü
+const MAC = process.platform === 'darwin';
+// Kürzel-Texte wie „Strg+D“ für den Mac umschreiben (⌘D). Gleiche Regeln wie in ui/app.js.
+function tastenText(t) {
+  if (!MAC) return t;
+  return String(t)
+    .replace(/Strg\+Umschalt\+Entf/g, '⇧⌘⌫')
+    .replace(/Strg\+H\b/g, '⌘Y')
+    .replace(/Strg\+Tab/g, '⌃Tab')
+    .replace(/Strg\+Umschalt\+(\S)/g, '⇧⌘$1')
+    .replace(/Strg\+/g, '⌘')
+    .replace(/Alt\+←/g, '⌘[').replace(/Alt\+→/g, '⌘]')
+    .replace(/\bF5\b/g, '⌘R').replace(/\bF11\b/g, '⌃⌘F').replace(/\bF12\b/g, '⌥⌘I');
+}
+
 // Maße der Oberfläche in Pixeln. Müssen zu ui/app.css passen.
 const OBEN = 98;   // Tableiste (46) + Adresszeile (52)
 const LINKS = 60;  // App-Leiste
@@ -601,6 +616,7 @@ function beantworte(tab, ja) {
 
 // Menü im aktuellen Fenster öffnen. punkte: [{ text, sym, aus, gefahr, tu }] oder '-'
 function oeffneMenue(x, y, punkte) {
+  if (MAC) punkte = punkte.map((p) => (p && p !== '-' && p.kuerzel ? Object.assign({}, p, { kuerzel: tastenText(p.kuerzel) }) : p));
   const aktionen = new Map();
   let n = 0;
   const liste = [];
@@ -680,7 +696,9 @@ function pwLaden() {
   return pwListe;
 }
 function pwSichern() { try { fs.writeFileSync(pwDatei(), JSON.stringify(pwListe)); } catch (e) { /* egal */ } }
-function pwMoeglich() { try { return safeStorage.isEncryptionAvailable(); } catch (e) { return false; } }
+// Mac: der Schlüssel liegt im Schlüsselbund. isEncryptionAvailable() würde ihn schon beim Start
+// anfassen (und macOS nach jedem Update fragen lassen), deshalb dort erst beim echten Ver-/Entschlüsseln.
+function pwMoeglich() { if (MAC) return true; try { return safeStorage.isEncryptionAvailable(); } catch (e) { return false; } }
 function pwKlar(eintrag) { try { return safeStorage.decryptString(Buffer.from(eintrag.geheim, 'base64')); } catch (e) { return null; } }
 function herkunft(url) { try { const u = new URL(url); return /^https?:$/.test(u.protocol) ? u.origin : ''; } catch (e) { return ''; } }
 
@@ -695,7 +713,8 @@ function fragePasswort(tab, p) {
     antwort: (ja) => {
       if (!ja || !pwMoeglich()) return;
       const liste = pwLaden();
-      const geheim = safeStorage.encryptString(p.pass).toString('base64');
+      let geheim;
+      try { geheim = safeStorage.encryptString(p.pass).toString('base64'); } catch (e) { return; }
       const alt = liste.find((x) => x.origin === p.origin && x.user === p.user);
       if (alt) { alt.geheim = geheim; alt.zeit = Date.now(); } else liste.push({ origin: p.origin, user: p.user, geheim: geheim, zeit: Date.now() });
       pwSichern();
@@ -836,6 +855,7 @@ function parke(tab) {
 
 function ordneAn() {
   if (!fenster) return;
+  stelleAmpel(fenster);
   const tab = tabs.get(aktiv);
   if (!tab) return;
   const [breite, hoehe] = fenster.getContentSize();
@@ -902,6 +922,8 @@ function zustand() {
     ueberlagert: ueberlagert,
     vollbild: vollbildTab !== null,
     maximiert: fenster ? fenster.isMaximized() : false,
+    mac: MAC,
+    fensterVoll: fenster ? fenster.isFullScreen() : false,
     privat: !!(aktuellesF && aktuellesF.privat),
     laden: (() => { const t = tabs.get(aktiv); return !!(t && t.laedt && !t.intern); })(),
     blockerAn: blockerAn,
@@ -1153,17 +1175,39 @@ function loescheDaten(was) {
 function kuerzel(e) {
   if (!e || e.type !== 'keyDown') return false;
   const taste = String(e.key || '').toLowerCase();
-  const strg = e.control || e.meta;
+  // Mac: Cmd ist „Strg“; Ctrl+Tab bleibt Tab-Wechsel wie überall
+  const strg = MAC ? e.meta : (e.control || e.meta);
   const tab = tabs.get(aktiv);
   const wc = tab ? tab.view.webContents : null;
+  if (MAC && e.control && !e.meta && taste === 'tab') { nachbar(e.shift ? -1 : 1); return true; }
+  if (MAC && strg) {
+    // Mac-Kürzel wie in Safari/Chrome. Cmd+H (Ausblenden), Cmd+M, Cmd+Q, Cmd+C/V … erledigt das App-Menü.
+    if (taste === 'h' || taste === 'm' || taste === 'q') return false;
+    if (taste === 'y') { oeffneSeite('verlauf'); return true; }
+    if (!e.shift && !e.alt && taste === '[') { if (wc && verlauf(wc).zurueck) wc.navigationHistory.goBack(); return true; }
+    if (!e.shift && !e.alt && taste === ']') { if (wc && verlauf(wc).vor) wc.navigationHistory.goForward(); return true; }
+    if (e.shift && (taste === '[' || taste === '{')) { nachbar(-1); return true; }
+    if (e.shift && (taste === ']' || taste === '}')) { nachbar(1); return true; }
+    if (e.alt && taste === 'arrowleft') { nachbar(-1); return true; }
+    if (e.alt && taste === 'arrowright') { nachbar(1); return true; }
+    if (e.alt && (taste === 'i' || e.code === 'KeyI')) { if (wc && !tab.intern) wc.toggleDevTools(); return true; }
+    if (e.control && taste === 'f') { fenster.setFullScreen(!fenster.isFullScreen()); return true; }
+    if (/^[1-9]$/.test(taste)) {
+      const liste = reihenfolge.filter((t) => tabs.get(t).bereich === bereich);
+      const ziel = taste === '9' ? liste[liste.length - 1] : liste[Number(taste) - 1];
+      if (ziel) waehle(ziel);
+      return true;
+    }
+  }
 
   if (taste === 'f5' || (strg && taste === 'r')) { if (tab && !tab.intern) (tab.fehler ? lade(tab, tab.fehler.url || tab.url) : wc.reload()); return true; }
   if (taste === 'f11') { fenster.setFullScreen(!fenster.isFullScreen()); return true; }
   if (taste === 'f12' || (strg && e.shift && taste === 'i')) { if (wc && !tab.intern) wc.toggleDevTools(); return true; }
   if (taste === 'escape' && uebersicht) { zeigeUebersicht(false); return true; }
   if (taste === 'escape' && tab && tab.suche) { schliesseSuche(tab); return true; }
-  if (e.alt && taste === 'arrowleft') { if (wc && verlauf(wc).zurueck) wc.navigationHistory.goBack(); return true; }
-  if (e.alt && taste === 'arrowright') { if (wc && verlauf(wc).vor) wc.navigationHistory.goForward(); return true; }
+  // Mac: Wahl+Pfeil springt in Textfeldern wortweise, also nicht abfangen
+  if (!MAC && e.alt && taste === 'arrowleft') { if (wc && verlauf(wc).zurueck) wc.navigationHistory.goBack(); return true; }
+  if (!MAC && e.alt && taste === 'arrowright') { if (wc && verlauf(wc).vor) wc.navigationHistory.goForward(); return true; }
   if (!strg) return false;
 
   if (e.shift && taste === 'a') { zeigeUebersicht(!uebersicht); return true; }
@@ -1607,7 +1651,8 @@ function erstelleFenster(opt) {
     y: Number.isFinite(b.y) ? b.y : undefined,
     minWidth: 940,
     minHeight: 620,
-    frame: false,
+    // Mac: Fenster ohne Titelzeile, aber mit den echten Ampelknöpfen oben links
+    ...(MAC ? { titleBarStyle: 'hidden', trafficLightPosition: ampelPunkt() } : { frame: false }),
     show: false,
     backgroundColor: designHintergrund(),
     title: o.privat ? 'Glimm – Privat' : 'Glimm',
@@ -1664,6 +1709,16 @@ function erstelleFenster(opt) {
     if (fensterListe.size) merke();
   });
   return f;
+}
+
+// Ampelknöpfe mittig in der obersten Zeile (Tableiste 46 px, bei seitlichen Tabs Adresszeile 52 px)
+function ampelPunkt() { return { x: 16, y: einst.layout && einst.layout.tabs === 'seitlich' ? 19 : 16 }; }
+function stelleAmpel(win) {
+  if (!MAC || !win || win.isDestroyed()) return;
+  const p = ampelPunkt();
+  if (win.glimmAmpel === p.y) return;
+  win.glimmAmpel = p.y;
+  try { win.setWindowButtonPosition(p); } catch (e) { /* egal */ }
 }
 
 function privatesFenster(adresse) {
@@ -1848,6 +1903,8 @@ function konnektorSchreiben() {
 
 // Das Programm, das Claude Desktop für die Brücke startet: die installierte Glimm.exe
 function glimmProgramm() {
+  // Mac: solange Glimm nicht in „Programme“ liegt, startet macOS es aus einem wechselnden Zufallsordner
+  if (MAC) return /\/AppTranslocation\//.test(process.execPath) ? '' : process.execPath;
   if (!process.env.PORTABLE_EXECUTABLE_FILE) return process.execPath;
   const installiert = path.join(process.env.LOCALAPPDATA || '', 'Programs', 'Glimm', 'Glimm.exe');
   return fs.existsSync(installiert) ? installiert : '';
@@ -1870,7 +1927,7 @@ function claudeDesktopDateien() {
 function inClaudeDesktopEintragen() {
   const dateien = claudeDesktopDateien();
   if (!dateien.length) return 'Claude Desktop ist hier nicht installiert. Kopier den Eintrag und füg ihn von Hand ein.';
-  if (!glimmProgramm()) return 'Bitte zuerst Glimm installieren (Glimm-Setup.exe), die portable Version taugt dafür nicht.';
+  if (!glimmProgramm()) return MAC ? 'Zieh Glimm zuerst in den Ordner „Programme“ und starte es von dort.' : 'Bitte zuerst Glimm installieren (Glimm-Setup.exe), die portable Version taugt dafür nicht.';
   let ok = 0;
   for (const datei of dateien) {
     let cfg = {};
@@ -2084,8 +2141,98 @@ const konnektor = erstelleKonnektor({
   gemeldet() { meldeZustand(); }
 });
 
+/* ---------- Mac: App-Menü oben in der Menüleiste ----------
+   Unter Windows gibt es kein Menü (Glimm zeichnet alles selbst). Auf dem Mac gehört eins dazu,
+   und ohne „Bearbeiten“ gingen Cmd+C/V/X/A in Textfeldern nicht. Die Glimm-Kürzel selbst
+   erledigt kuerzel(); im Menü stehen sie nur zum Nachsehen (registerAccelerator: false). */
+function imFenster(fn) {
+  return () => {
+    const win = BrowserWindow.getFocusedWindow();
+    const f = [...fensterListe.values()].find((x) => x.win === win) || ersteF();
+    if (!f) { neuesFenster(); return; }
+    nimm(f);
+    fn(f);
+  };
+}
+function stelleMenue() {
+  if (!MAC) { Menu.setApplicationMenu(null); return; }
+  const p = (label, accelerator, fn) => ({ label: label, accelerator: accelerator, registerAccelerator: false, click: imFenster(fn) });
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: 'Glimm', submenu: [
+      { role: 'about', label: 'Über Glimm' },
+      { type: 'separator' },
+      p('Einstellungen …', 'Cmd+,', () => oeffneSeite('einstellungen')),
+      { type: 'separator' },
+      { role: 'services', label: 'Dienste' },
+      { type: 'separator' },
+      { role: 'hide', label: 'Glimm ausblenden' },
+      { role: 'hideOthers', label: 'Andere ausblenden' },
+      { role: 'unhide', label: 'Alle einblenden' },
+      { type: 'separator' },
+      { role: 'quit', label: 'Glimm beenden' }
+    ] },
+    { label: 'Ablage', submenu: [
+      p('Neuer Tab', 'Cmd+T', () => { neuerTab(START); fokusAdresse(); }),
+      p('Neues Fenster', 'Cmd+N', () => neuesFenster()),
+      p('Neues privates Fenster', 'Shift+Cmd+N', () => privatesFenster()),
+      p('Adresse öffnen …', 'Cmd+L', () => fokusAdresse()),
+      { type: 'separator' },
+      p('Geschlossenen Tab öffnen', 'Shift+Cmd+T', () => oeffneGeschlossen(0)),
+      p('Tab schließen', 'Cmd+W', () => { if (aktiv) schliesse(aktiv); }),
+      { role: 'close', label: 'Fenster schließen', accelerator: 'Shift+Cmd+W' },
+      { type: 'separator' },
+      p('Drucken …', 'Cmd+P', () => { const t = tabs.get(aktiv); if (t && !t.intern) t.view.webContents.print(); })
+    ] },
+    { label: 'Bearbeiten', submenu: [
+      { role: 'undo', label: 'Widerrufen' },
+      { role: 'redo', label: 'Wiederholen' },
+      { type: 'separator' },
+      { role: 'cut', label: 'Ausschneiden' },
+      { role: 'copy', label: 'Kopieren' },
+      { role: 'paste', label: 'Einsetzen' },
+      { role: 'pasteAndMatchStyle', label: 'Einsetzen und Stil anpassen' },
+      { role: 'selectAll', label: 'Alles auswählen' },
+      { type: 'separator' },
+      p('Auf der Seite suchen …', 'Cmd+F', () => oeffneSuche())
+    ] },
+    { label: 'Darstellung', submenu: [
+      p('Neu laden', 'Cmd+R', () => { const t = tabs.get(aktiv); if (t && !t.intern) t.view.webContents.reload(); }),
+      p('Alle Tabs', 'Shift+Cmd+A', () => zeigeUebersicht(!uebersicht)),
+      { type: 'separator' },
+      p('Vergrößern', 'Cmd+Plus', () => { const t = tabs.get(aktiv); if (t && !t.intern) t.view.webContents.setZoomLevel(Math.min(t.view.webContents.getZoomLevel() + 0.5, 4)); }),
+      p('Verkleinern', 'Cmd+-', () => { const t = tabs.get(aktiv); if (t && !t.intern) t.view.webContents.setZoomLevel(Math.max(t.view.webContents.getZoomLevel() - 0.5, -3)); }),
+      p('Originalgröße', 'Cmd+0', () => { const t = tabs.get(aktiv); if (t && !t.intern) t.view.webContents.setZoomLevel(0); }),
+      { type: 'separator' },
+      p('Vollbild', 'Ctrl+Cmd+F', (f) => f.win.setFullScreen(!f.win.isFullScreen())),
+      p('Entwicklerwerkzeuge', 'Alt+Cmd+I', () => { const t = tabs.get(aktiv); if (t && !t.intern) t.view.webContents.toggleDevTools(); })
+    ] },
+    { label: 'Verlauf', submenu: [
+      p('Zurück', 'Cmd+[', () => { const t = tabs.get(aktiv); if (t && verlauf(t.view.webContents).zurueck) t.view.webContents.navigationHistory.goBack(); }),
+      p('Vorwärts', 'Cmd+]', () => { const t = tabs.get(aktiv); if (t && verlauf(t.view.webContents).vor) t.view.webContents.navigationHistory.goForward(); }),
+      { type: 'separator' },
+      p('Ganzen Verlauf zeigen', 'Cmd+Y', () => oeffneSeite('verlauf')),
+      p('Downloads', 'Cmd+J', () => oeffneSeite('downloads'))
+    ] },
+    { label: 'Lesezeichen', submenu: [
+      p('Lesezeichen setzen', 'Cmd+D', () => befehl('lesezeichen', null)),
+      p('Alle Lesezeichen', 'Shift+Cmd+O', () => oeffneSeite('lesezeichen'))
+    ] },
+    { label: 'Fenster', role: 'windowMenu', submenu: [
+      { role: 'minimize', label: 'Im Dock ablegen' },
+      { role: 'zoom', label: 'Zoomen' },
+      { type: 'separator' },
+      p('Nächster Tab', 'Ctrl+Tab', () => nachbar(1)),
+      p('Vorheriger Tab', 'Ctrl+Shift+Tab', () => nachbar(-1)),
+      { type: 'separator' },
+      { role: 'front', label: 'Alle nach vorne bringen' }
+    ] }
+  ]));
+}
+
 function starteGlimm() {
-  Menu.setApplicationMenu(null);
+  stelleMenue();
+  if (MAC) app.setAboutPanelOptions({ applicationName: 'Glimm', applicationVersion: app.getVersion(), copyright: 'Glimm – dein eigener Browser' });
+  if (MAC && !app.isPackaged && app.dock) { try { app.dock.setIcon(path.join(__dirname, 'build', 'icon.png')); } catch (e) { /* egal */ } }
   const daten = ladeSitzung();
   appsVorbereiten();
   try { erw.starte(); } catch (e) { console.error('Erweiterungen nicht gestartet:', e); }

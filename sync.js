@@ -66,6 +66,13 @@ module.exports = function erstelleSync(o) {
     let namen = [];
     try { namen = fs.readdirSync(ordnerPfad()); } catch (e) { return []; }
     const docs = [];
+    // iCloud Drive (Mac) lagert selten benutzte Dateien aus: dann liegt nur „.geraet-….json.icloud“ da.
+    // Glimm bittet macOS, sie zurückzuholen; beim nächsten Abgleich sind sie dann da.
+    if (process.platform === 'darwin') {
+      namen.filter((n) => /^\.geraet-[a-z0-9-]{6,64}\.json\.icloud$/i.test(n)).slice(0, 20).forEach((n) => {
+        try { require('child_process').execFile('/usr/bin/brctl', ['download', path.join(ordnerPfad(), n.slice(1, -7))], () => {}); } catch (e) { /* egal */ }
+      });
+    }
     namen.filter((n) => /^geraet-[a-z0-9-]{6,64}\.json$/i.test(n) && n !== 'geraet-' + meta.id + '.json').slice(0, 20).forEach((n) => {
       try {
         const p = path.join(ordnerPfad(), n);
@@ -252,15 +259,34 @@ module.exports = function erstelleSync(o) {
     o.gemeldet();
   }
 
-  // Vorschlag: OneDrive-Ordner (Windows setzt die Umgebungsvariable)
+  // Vorschlag: Windows → OneDrive (Windows setzt die Umgebungsvariable),
+  // Mac → OneDrive (wie auf den Windows-PCs), sonst Dropbox/Google Drive, sonst iCloud Drive
+  function vorschlaege() {
+    const liste = [];
+    if (process.platform === 'darwin') {
+      const home = os.homedir();
+      let wolken = [];
+      try { wolken = fs.readdirSync(path.join(home, 'Library', 'CloudStorage')); } catch (e) { /* keiner */ }
+      wolken.forEach((n) => {
+        const name = /^OneDrive/i.test(n) ? 'OneDrive' : /^Dropbox/i.test(n) ? 'Dropbox' : /^GoogleDrive/i.test(n) ? 'Google Drive' : '';
+        if (name) liste.push({ pfad: path.join(home, 'Library', 'CloudStorage', n), name: name });
+      });
+      // OneDrive zuerst: dann treffen sich Mac und Windows-PCs im selben Ordner
+      liste.sort((x, y) => (y.name === 'OneDrive') - (x.name === 'OneDrive'));
+      liste.push({ pfad: path.join(home, 'Library', 'Mobile Documents', 'com~apple~CloudDocs'), name: 'iCloud Drive' });
+    } else {
+      [process.env.OneDrive, process.env.OneDriveConsumer, process.env.OneDriveCommercial].filter(Boolean).forEach((k) => liste.push({ pfad: k, name: 'OneDrive' }));
+    }
+    return liste;
+  }
   function vorschlag() {
-    const kandidaten = [process.env.OneDrive, process.env.OneDriveConsumer, process.env.OneDriveCommercial].filter(Boolean);
-    for (const k of kandidaten) { try { if (fs.statSync(k).isDirectory()) return k; } catch (e) { /* weiter */ } }
-    return '';
+    for (const k of vorschlaege()) { try { if (fs.statSync(k.pfad).isDirectory()) return k; } catch (e) { /* weiter */ } }
+    return null;
   }
 
   function stand() {
-    return { an: !!meta.an, pfad: meta.an ? ordnerPfad() : '', geraet: geraetName(), andere: andere, zuletzt: zuletzt, fehler: fehler, vorschlag: vorschlag() };
+    const v = vorschlag();
+    return { an: !!meta.an, pfad: meta.an ? ordnerPfad() : '', geraet: geraetName(), andere: andere, zuletzt: zuletzt, fehler: fehler, vorschlag: v ? v.pfad : '', vorschlagName: v ? v.name : '' };
   }
 
   function starte() {
