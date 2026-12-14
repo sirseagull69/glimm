@@ -10,13 +10,16 @@ Sie ist portabel: herunterladen, starten, fertig. Eine Installation oder Admin-R
 Die Datei ist nicht signiert. Windows zeigt deshalb beim ersten Start eine SmartScreen-Warnung
 („Weitere Informationen“ › „Trotzdem ausführen“).
 
-## Was Version 0.1 kann
+## Was Glimm kann
 
 - Tabs mit Titel, Seitensymbol, Lade- und Ton-Anzeige
 - Adresszeile mit Suche (Google), Zurück, Vorwärts, Neu laden
 - Startseite mit Favoriten
 - Tab-Übersicht mit Vorschaubildern, Gruppen nach Seite, Filtern und Suche
-- Drei Bereiche (Privat, Arbeit, Basteln) mit getrennten Logins und eigener Farbe
+- Einstellungen: Akzentfarbe, Suchmaschine, Tabs beim Start wiederherstellen, Werbeblocker, Verlauf, Cookies und Cache löschen
+- Verlauf mit Suche, nach Tagen sortiert
+- Downloads mit Fortschritt, Pause, Abbrechen, Öffnen und Im-Ordner-zeigen
+- Erlaubnis-Fragen (Standort, Kamera ...) als Leiste im Browser statt als Windows-Fenster
 - Einfacher Werbeblocker mit kleiner eingebauter Liste und Zähler je Tab
 - Sitzung wird gespeichert, Tabs sind nach dem Neustart wieder da (laden erst beim Anklicken)
 - Eigene Fehlerseite, Rechtsklick-Menü, Vollbild für Videos
@@ -31,6 +34,9 @@ Die Datei ist nicht signiert. Windows zeigt deshalb beim ersten Start eine Smart
 | Strg+L | Adresszeile |
 | Strg+Umschalt+A | Tab-Übersicht |
 | Strg+Tab | Nächster Tab |
+| Strg+H | Verlauf |
+| Strg+J | Downloads |
+| Strg+, | Einstellungen |
 | F5 oder Strg+R | Neu laden |
 | Alt+← / Alt+→ | Zurück / Vorwärts |
 | Strg + / − / 0 | Zoom |
@@ -39,7 +45,7 @@ Die Datei ist nicht signiert. Windows zeigt deshalb beim ersten Start eine Smart
 
 ## Was noch fehlt
 
-Lesezeichen, Verlauf, Downloads-Seite, Passwörter, Einstellungen, Chrome-Erweiterungen, automatische Updates.
+Lesezeichen, Passwörter, Chrome-Erweiterungen, automatische Updates.
 Der Werbeblocker ist bewusst simpel und kein Ersatz für eine richtige Filterliste.
 
 ## Selbst bauen

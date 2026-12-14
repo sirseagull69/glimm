@@ -1,7 +1,7 @@
 // Glimm – Hauptprozess
 // Verwaltet das Fenster, die Tabs (je ein WebContentsView), die Bereiche
 // (getrennte Logins), den einfachen Werbeblocker und die Sitzung.
-const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const BLOCKLISTE = require('./blockliste.js');
@@ -18,7 +18,21 @@ const BEREICHE = [
 ];
 const HINWEIS = 44; // Höhe der Hinweisleiste für Erlaubnis-Fragen
 const START = 'glimm://start';
-const SUCHE = 'https://www.google.com/search?q=';
+// Eigene Seiten von Glimm, erreichbar unter glimm://name
+const SEITEN = { start: 'Neuer Tab', einstellungen: 'Einstellungen', verlauf: 'Verlauf', downloads: 'Downloads' };
+const SUCHMASCHINEN = {
+  google: { name: 'Google', url: 'https://www.google.com/search?q=' },
+  duckduckgo: { name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=' },
+  bing: { name: 'Bing', url: 'https://www.bing.com/search?q=' },
+  ecosia: { name: 'Ecosia', url: 'https://www.ecosia.org/search?q=' },
+  startpage: { name: 'Startpage', url: 'https://www.startpage.com/do/search?q=' }
+};
+const einst = { suche: 'google', wiederherstellen: true };
+let verlaufListe = [];       // [{ url, titel, zeit }], neueste zuerst
+let verlaufTimer = null;
+const downloads = [];        // [{ id, name, pfad, url, empfangen, gesamt, zustand, zeit }]
+const dlItems = new Map();   // Download-ID -> DownloadItem von Electron
+let naechsteDl = 1;
 
 let fenster = null;
 const tabs = new Map();      // id -> Tab
@@ -49,6 +63,22 @@ function sitzungsDatei() {
   return path.join(app.getPath('userData'), 'sitzung.json');
 }
 
+function verlaufDatei() {
+  return path.join(app.getPath('userData'), 'verlauf.json');
+}
+
+function suchAdresse(text) {
+  const m = SUCHMASCHINEN[einst.suche] || SUCHMASCHINEN.google;
+  return m.url + encodeURIComponent(String(text || '').trim());
+}
+
+function seiteVon(url) {
+  const m = /^glimm:\/\/([a-z]*)/i.exec(String(url || ''));
+  if (!m) return null;
+  const name = m[1].toLowerCase();
+  return SEITEN[name] ? name : 'start';
+}
+
 function hostVon(url) {
   try { return new URL(url).hostname; } catch (e) { return ''; }
 }
@@ -57,11 +87,11 @@ function hostVon(url) {
 function zuAdresse(text) {
   const t = String(text || '').trim();
   if (!t) return START;
-  if (/^glimm:\/\//i.test(t)) return START;
+  if (/^glimm:\/\//i.test(t)) return 'glimm://' + seiteVon(t);
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) return t;
   if (/^(localhost|\d{1,3}(\.\d{1,3}){3})(:\d+)?(\/.*)?$/i.test(t)) return 'http://' + t;
   if (!/\s/.test(t) && /^[^\s/]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(t)) return 'https://' + t;
-  return SUCHE + encodeURIComponent(t);
+  return suchAdresse(t);
 }
 
 function erlaubteAdresse(url) {
@@ -122,7 +152,78 @@ function sitzungFuer(bereichId) {
     meldeZustand();
   });
 
+  ses.on('will-download', (_e, item) => {
+    const name = item.getFilename() || 'download';
+    const pfad = freierPfad(name);
+    item.setSavePath(pfad);
+    const dl = { id: naechsteDl++, name: path.basename(pfad), pfad: pfad, url: item.getURL(), empfangen: 0, gesamt: item.getTotalBytes(), zustand: 'laeuft', zeit: Date.now() };
+    downloads.unshift(dl);
+    if (downloads.length > 60) downloads.splice(60).forEach((alt) => dlItems.delete(alt.id));
+    dlItems.set(dl.id, item);
+    item.on('updated', (_ev, stand) => {
+      dl.empfangen = item.getReceivedBytes();
+      dl.gesamt = item.getTotalBytes();
+      dl.zustand = stand === 'interrupted' ? 'haengt' : (item.isPaused() ? 'pause' : 'laeuft');
+      meldeZustand();
+    });
+    item.once('done', (_ev, stand) => {
+      dl.empfangen = item.getReceivedBytes();
+      dl.zustand = stand === 'completed' ? 'fertig' : (stand === 'cancelled' ? 'abgebrochen' : 'fehler');
+      dlItems.delete(dl.id);
+      meldeZustand();
+    });
+    meldeZustand();
+  });
+
   return ses;
+}
+
+// Dateiname im Download-Ordner, der noch nicht belegt ist: bild.png, bild (1).png ...
+function freierPfad(name) {
+  const ordner = app.getPath('downloads');
+  const sauber = String(name).replace(/[\\/:*?"<>|]+/g, '_').slice(0, 180) || 'download';
+  const endung = path.extname(sauber);
+  const stamm = sauber.slice(0, sauber.length - endung.length);
+  let ziel = path.join(ordner, sauber);
+  let n = 1;
+  while (fs.existsSync(ziel) || downloads.some((d) => d.pfad === ziel && d.zustand === 'laeuft')) {
+    ziel = path.join(ordner, stamm + ' (' + n + ')' + endung);
+    n += 1;
+  }
+  return ziel;
+}
+
+/* ---------- Verlauf ---------- */
+
+function merkeVerlauf(tab, url) {
+  if (!/^https?:/i.test(url)) return;
+  const jetzt = Date.now();
+  const letzter = verlaufListe[0];
+  if (letzter && letzter.url === url && jetzt - letzter.zeit < 60000) { letzter.zeit = jetzt; return; }
+  verlaufListe.unshift({ url: url, titel: hostVon(url), zeit: jetzt });
+  if (verlaufListe.length > 2000) verlaufListe.length = 2000;
+  speichereVerlauf();
+  meldeZustand();
+}
+
+function verlaufTitel(url, titel) {
+  for (let i = 0; i < Math.min(5, verlaufListe.length); i++) {
+    if (verlaufListe[i].url === url) { verlaufListe[i].titel = titel; speichereVerlauf(); return; }
+  }
+}
+
+function speichereVerlauf() {
+  clearTimeout(verlaufTimer);
+  verlaufTimer = setTimeout(() => {
+    try { fs.writeFileSync(verlaufDatei(), JSON.stringify(verlaufListe)); } catch (e) { /* nächstes Mal */ }
+  }, 1500);
+}
+
+function ladeVerlauf() {
+  try {
+    const d = JSON.parse(fs.readFileSync(verlaufDatei(), 'utf8'));
+    if (Array.isArray(d)) verlaufListe = d.filter((v) => v && typeof v.url === 'string' && typeof v.zeit === 'number').slice(0, 2000);
+  } catch (e) { verlaufListe = []; }
 }
 
 function tabVonInhalt(wcId) {
@@ -136,7 +237,8 @@ function tabVonInhalt(wcId) {
 
 function neuerTab(adresse, opt) {
   const o = Object.assign({ bereich: bereich, aktivieren: true, schlafend: false, titel: '' }, opt || {});
-  const ziel = adresse && adresse !== START ? adresse : START;
+  const ziel = adresse || START;
+  const seite = seiteVon(ziel);
   const view = new WebContentsView({
     webPreferences: {
       session: sitzungFuer(o.bereich),
@@ -154,13 +256,13 @@ function neuerTab(adresse, opt) {
     id: naechsteId++,
     view: view,
     bereich: o.bereich,
-    titel: o.titel || (ziel === START ? 'Neuer Tab' : hostVon(ziel) || ziel),
-    url: ziel,
+    titel: o.titel || (seite ? SEITEN[seite] : hostVon(ziel) || ziel),
+    url: seite ? 'glimm://' + seite : ziel,
     symbol: '',
     laedt: false,
     ton: false,
     geblockt: 0,
-    intern: ziel === START,      // Startseite wird von der Oberfläche gezeichnet
+    intern: seite || false,      // eigene Seite (start, einstellungen ...), von der Oberfläche gezeichnet
     frage: null,                 // offene Erlaubnis-Frage dieser Seite
     schlafend: false,            // noch nicht geladen (nach Neustart)
     fehler: null
@@ -169,7 +271,7 @@ function neuerTab(adresse, opt) {
   reihenfolge.push(tab.id);
   verdrahte(tab);
 
-  if (ziel !== START) {
+  if (!seite) {
     if (o.schlafend) tab.schlafend = true;
     else lade(tab, ziel);
   }
@@ -180,6 +282,21 @@ function neuerTab(adresse, opt) {
 }
 
 function lade(tab, adresse) {
+  const seite = seiteVon(adresse);
+  if (seite) {
+    beantworte(tab, false);
+    tab.intern = seite;
+    tab.url = 'glimm://' + seite;
+    tab.titel = SEITEN[seite];
+    tab.symbol = '';
+    tab.fehler = null;
+    tab.schlafend = false;
+    tab.laedt = false;
+    ordneAn();
+    meldeZustand();
+    merke();
+    return;
+  }
   if (!erlaubteAdresse(adresse)) return;
   tab.intern = false;
   tab.schlafend = false;
@@ -194,7 +311,7 @@ function lade(tab, adresse) {
 function verdrahte(tab) {
   const wc = tab.view.webContents;
 
-  wc.on('page-title-updated', (_e, titel) => { tab.titel = titel; meldeZustand(); merke(); });
+  wc.on('page-title-updated', (_e, titel) => { tab.titel = titel; verlaufTitel(tab.url, titel); meldeZustand(); merke(); });
   wc.on('page-favicon-updated', (_e, symbole) => {
     tab.symbol = (symbole || []).find((s) => /^https?:/i.test(s)) || '';
     meldeZustand();
@@ -214,7 +331,7 @@ function verdrahte(tab) {
     meldeZustand();
     merke();
   };
-  wc.on('did-navigate', neueAdresse);
+  wc.on('did-navigate', (e, url) => { neueAdresse(e, url); if (!tab.intern) merkeVerlauf(tab, url); });
   wc.on('did-navigate-in-page', (e, url, hauptrahmen) => { if (hauptrahmen) neueAdresse(e, url); });
   wc.on('did-fail-load', (_e, code, text, url, hauptrahmen) => {
     if (!hauptrahmen || code === -3) return;   // -3 = abgebrochen, kein echter Fehler
@@ -271,7 +388,7 @@ function zeigeMenue(tab, p) {
   } else if (p.selectionText) {
     punkte.push({ label: 'Kopieren', role: 'copy' });
     const kurz = p.selectionText.trim().slice(0, 30);
-    punkte.push({ label: 'Nach „' + kurz + '“ suchen', click: () => neuerTab(SUCHE + encodeURIComponent(p.selectionText.trim()), { bereich: tab.bereich }) });
+    punkte.push({ label: 'Nach „' + kurz + '“ suchen', click: () => neuerTab(suchAdresse(p.selectionText), { bereich: tab.bereich }) });
     punkte.push({ type: 'separator' });
   }
   punkte.push({ label: 'Zurück', enabled: v.zurueck, click: () => wc.navigationHistory.goBack() });
@@ -412,11 +529,17 @@ function zustand() {
     maximiert: fenster ? fenster.isMaximized() : false,
     blockerAn: blockerAn,
     geschlossen: geschlossen,
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen },
+    suchmaschinen: Object.keys(SUCHMASCHINEN).map((k) => ({ id: k, name: SUCHMASCHINEN[k].name })),
+    downloads: downloads.slice(0, 60),
+    downloadOrdner: app.getPath('downloads'),
+    verlauf: reihenfolge.some((id) => tabs.get(id).intern === 'verlauf') ? verlaufListe.slice(0, 500) : null,
+    info: { version: app.getVersion(), chrome: process.versions.chrome, electron: process.versions.electron },
     tabs: reihenfolge.map((id) => {
       const t = tabs.get(id);
       const v = t.intern || t.schlafend ? { zurueck: false, vor: false } : verlauf(t.view.webContents);
       return {
-        id: t.id, bereich: t.bereich, titel: t.titel, url: t.intern ? '' : t.url, symbol: t.symbol,
+        id: t.id, bereich: t.bereich, titel: t.titel, url: t.intern === 'start' ? '' : t.url, symbol: t.symbol,
         laedt: t.laedt, ton: t.ton, geblockt: t.geblockt, intern: t.intern, schlafend: t.schlafend,
         fehler: t.fehler, frage: t.frage ? t.frage.text : '', zurueck: v.zurueck, vor: v.vor
       };
@@ -445,11 +568,12 @@ function speichere() {
     bereich: bereich,
     farben: farben,
     blockerAn: blockerAn,
+    einst: einst,
     geschlossen: geschlossen,
     aktiv: reihenfolge.indexOf(aktiv),
     tabs: reihenfolge.map((id) => {
       const t = tabs.get(id);
-      return { url: t.intern ? START : t.url, titel: t.titel, bereich: t.bereich };
+      return { url: t.url, titel: t.titel, bereich: t.bereich };
     })
   };
   try {
@@ -458,26 +582,57 @@ function speichere() {
 }
 
 function stelleWiederHer() {
+  ladeVerlauf();
   let daten = null;
   try { daten = JSON.parse(fs.readFileSync(sitzungsDatei(), 'utf8')); } catch (e) { daten = null; }
-  if (!daten || !Array.isArray(daten.tabs) || !daten.tabs.length) {
+  if (daten && daten.farben) BEREICHE.forEach((b) => { if (/^#[0-9a-f]{6}$/i.test(daten.farben[b.id] || '')) farben[b.id] = daten.farben[b.id]; });
+  if (daten && typeof daten.blockerAn === 'boolean') blockerAn = daten.blockerAn;
+  if (daten && daten.einst) {
+    if (SUCHMASCHINEN[daten.einst.suche]) einst.suche = daten.einst.suche;
+    if (typeof daten.einst.wiederherstellen === 'boolean') einst.wiederherstellen = daten.einst.wiederherstellen;
+  }
+  if (daten && Array.isArray(daten.geschlossen)) geschlossen = daten.geschlossen.filter((g) => g && typeof g.url === 'string').slice(0, 12);
+  if (!daten || !einst.wiederherstellen || !Array.isArray(daten.tabs) || !daten.tabs.length) {
     neuerTab(START, { bereich: 'privat' });
     return;
   }
-  if (daten.farben) BEREICHE.forEach((b) => { if (/^#[0-9a-f]{6}$/i.test(daten.farben[b.id] || '')) farben[b.id] = daten.farben[b.id]; });
-  if (typeof daten.blockerAn === 'boolean') blockerAn = daten.blockerAn;
-  if (Array.isArray(daten.geschlossen)) geschlossen = daten.geschlossen.filter((g) => g && typeof g.url === 'string').slice(0, 12);
   const ids = [];
   daten.tabs.forEach((t) => {
     if (!t || typeof t.url !== 'string') return;
     const b = BEREICHE.some((x) => x.id === t.bereich) ? t.bereich : 'privat';
-    const ok = t.url === START || erlaubteAdresse(t.url);
+    const ok = seiteVon(t.url) || erlaubteAdresse(t.url);
     const tab = neuerTab(ok ? t.url : START, { bereich: b, aktivieren: false, schlafend: true, titel: String(t.titel || '') });
     ids.push(tab.id);
   });
   const ziel = ids[daten.aktiv] || ids[0];
   if (ziel) waehle(ziel);
   else neuerTab(START, { bereich: 'privat' });
+}
+
+// Eigene Seite öffnen: vorhandenen Tab nehmen, sonst neuen aufmachen.
+function oeffneSeite(name) {
+  if (!SEITEN[name]) return;
+  const da = reihenfolge.find((id) => tabs.get(id).bereich === bereich && tabs.get(id).intern === name);
+  if (da) { waehle(da); return; }
+  const tab = tabs.get(aktiv);
+  if (tab && tab.intern === 'start') { lade(tab, 'glimm://' + name); uebersicht = false; ordneAn(); meldeZustand(); }
+  else neuerTab('glimm://' + name);
+}
+
+function loescheDaten(was) {
+  if (was === 'verlauf' || was === 'alles') {
+    verlaufListe = [];
+    clearTimeout(verlaufTimer);
+    try { fs.writeFileSync(verlaufDatei(), '[]'); } catch (e) { /* egal */ }
+    geschlossen = [];
+  }
+  const aufgaben = [];
+  BEREICHE.forEach((b) => {
+    const ses = sitzungFuer(b.id);
+    if (was === 'cookies' || was === 'alles') aufgaben.push(ses.clearStorageData());
+    if (was === 'cache' || was === 'alles') aufgaben.push(ses.clearCache());
+  });
+  Promise.all(aufgaben).catch(() => {}).then(() => { meldeZustand(); merke(); });
 }
 
 /* ---------- Tastenkürzel ---------- */
@@ -500,6 +655,9 @@ function kuerzel(e) {
   if (e.shift && taste === 'a') { zeigeUebersicht(!uebersicht); return true; }
   if (e.shift && taste === 't') { oeffneGeschlossen(0); return true; }
   if (taste === 't') { neuerTab(START); fokusAdresse(); return true; }
+  if (taste === 'h') { oeffneSeite('verlauf'); return true; }
+  if (taste === 'j') { oeffneSeite('downloads'); return true; }
+  if (taste === ',') { oeffneSeite('einstellungen'); return true; }
   if (taste === 'w') { if (aktiv) schliesse(aktiv); return true; }
   if (taste === 'l') { fokusAdresse(); return true; }
   if (taste === 'tab') { nachbar(e.shift ? -1 : 1); return true; }
@@ -535,13 +693,11 @@ function befehl(typ, d) {
     case 'waehle': if (d && tabs.has(d.id)) waehle(d.id); break;
     case 'gehe': {
       if (!tab || !d) break;
-      const ziel = zuAdresse(d.text);
-      if (ziel === START) break;
-      lade(tab, ziel);
+      lade(tab, zuAdresse(d.text));
       uebersicht = false;
       ordneAn();
       meldeZustand();
-      tab.view.webContents.focus();
+      if (!tab.intern) tab.view.webContents.focus();
       break;
     }
     case 'zurueck': if (wc && verlauf(wc).zurueck) wc.navigationHistory.goBack(); break;
@@ -567,12 +723,40 @@ function befehl(typ, d) {
         return t.bereich === bereich && !t.intern && hostVon(t.url).replace(/^www\./, '').endsWith(host);
       });
       if (da) waehle(da);
-      else if (tab && tab.intern) { lade(tab, d.url); uebersicht = false; ordneAn(); meldeZustand(); }
+      else if (tab && tab.intern === 'start') { lade(tab, d.url); uebersicht = false; ordneAn(); meldeZustand(); }
       else neuerTab(d.url);
       break;
     }
     case 'wiederOeffnen': if (d) oeffneGeschlossen(Number(d.index) || 0); break;
     case 'blocker': blockerAn = !blockerAn; meldeZustand(); merke(); break;
+    case 'seite': if (d) { uebersicht = false; oeffneSeite(String(d.name)); } break;
+    case 'link': if (d && /^https?:/i.test(String(d.url))) neuerTab(String(d.url)); break;
+    case 'suche': if (d && SUCHMASCHINEN[d.id]) { einst.suche = d.id; meldeZustand(); merke(); } break;
+    case 'wiederherstellen': einst.wiederherstellen = !einst.wiederherstellen; meldeZustand(); merke(); break;
+    case 'verlaufWeg': {
+      if (!d) break;
+      verlaufListe = verlaufListe.filter((v) => !(v.zeit === d.zeit && v.url === d.url));
+      speichereVerlauf();
+      meldeZustand();
+      break;
+    }
+    case 'datenLoeschen': if (d && ['verlauf', 'cookies', 'cache', 'alles'].includes(d.was)) loescheDaten(d.was); break;
+    case 'dl': {
+      if (!d) break;
+      if (d.was === 'ordnerAuf') { shell.openPath(app.getPath('downloads')); break; }
+      const dl = downloads.find((x) => x.id === d.id);
+      if (!dl) break;
+      const item = dlItems.get(dl.id);
+      if (d.was === 'oeffnen' && dl.zustand === 'fertig') shell.openPath(dl.pfad);
+      else if (d.was === 'zeigen' && dl.zustand === 'fertig') shell.showItemInFolder(dl.pfad);
+      else if (d.was === 'abbrechen' && item) item.cancel();
+      else if (d.was === 'pause' && item) { if (item.isPaused()) item.resume(); else item.pause(); dl.zustand = item.isPaused() ? 'pause' : 'laeuft'; meldeZustand(); }
+      break;
+    }
+    case 'dlLeeren':
+      for (let i = downloads.length - 1; i >= 0; i--) if (!dlItems.has(downloads[i].id)) downloads.splice(i, 1);
+      meldeZustand();
+      break;
     case 'erlaubnis': if (d && tabs.has(d.id)) beantworte(tabs.get(d.id), !!d.ja); break;
     case 'fenster':
       if (!d) break;
@@ -621,13 +805,18 @@ function erstelleFenster() {
   ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'].forEach((name) => {
     fenster.on(name, () => { ordneAn(); meldeZustand(); });
   });
-  fenster.on('close', () => { clearTimeout(speicherTimer); speichere(); });
+  fenster.on('close', () => {
+    clearTimeout(speicherTimer);
+    speichere();
+    clearTimeout(verlaufTimer);
+    try { fs.writeFileSync(verlaufDatei(), JSON.stringify(verlaufListe)); } catch (e) { /* egal */ }
+  });
   fenster.on('closed', () => { fenster = null; });
 
   stelleWiederHer();
 
   // Nur für die Entwicklung, siehe test/rauchtest.js
-  if (process.env.GLIMM_TEST) require('./test/rauchtest.js')({ fenster: () => fenster, befehl: befehl, zustand: zustand });
+  if (process.env.GLIMM_TEST) require('./test/rauchtest.js')({ fenster: () => fenster, befehl: befehl, zustand: zustand, lade: (u) => tabs.get(aktiv).view.webContents.downloadURL(u) });
 }
 
 ipcMain.on('befehl', (ereignis, typ, daten) => {

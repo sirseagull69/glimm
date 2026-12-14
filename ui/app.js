@@ -18,7 +18,16 @@ const SYMBOLE = {
   raster: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   ton: 'M4 10v4h3l5 4V6l-5 4zM16 9a4 4 0 0 1 0 6',
   mond: 'M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z',
-  netz: 'M2 9c6-6 14-6 20 0M5.5 12.5c4-4 9-4 13 0M9 16c2-2 4-2 6 0M3 3l18 18'
+  netz: 'M2 9c6-6 14-6 20 0M5.5 12.5c4-4 9-4 13 0M9 16c2-2 4-2 6 0M3 3l18 18',
+  uhr: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  runter: 'M12 4v11M7 11l5 5 5-5M5 20h14',
+  zahnrad: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+  ordner: 'M3 7h6l2 2h10v10H3z',
+  datei: 'M6 3h9l4 4v14H6zM15 3v4h4',
+  pause: 'M8 5v14M16 5v14',
+  play: 'M8 5l11 7-11 7z',
+  muell: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
+  pfeil: 'M5 12h14M13 6l6 6-6 6'
 };
 const PALETTE = ['#FF7557', '#8FB8FF', '#8EDDB0', '#F5C451', '#C9A7FF'];
 const APPS = [
@@ -69,7 +78,7 @@ function symbol(name, klasse) {
   return s;
 }
 
-function logo(groesse) {
+function logo(groesse, still) {
   const ns = 'http://www.w3.org/2000/svg';
   const s = document.createElementNS(ns, 'svg');
   s.setAttribute('viewBox', '0 0 100 100');
@@ -77,7 +86,7 @@ function logo(groesse) {
   s.setAttribute('height', groesse);
   s.setAttribute('role', 'img');
   s.setAttribute('aria-label', 'Glimm');
-  s.setAttribute('class', 'flamme');
+  s.setAttribute('class', still ? 'flamme still' : 'flamme');
   const p = document.createElementNS(ns, 'path');
   p.setAttribute('d', FLAMME);
   p.setAttribute('fill', 'none');
@@ -105,6 +114,7 @@ function farbeFuer(text) {
 
 // Seitensymbol: echtes Favicon, sonst Buchstabe auf Farbkachel.
 function fav(tab) {
+  if (tab.intern && tab.intern !== 'start') return el('span', { klasse: 'fav' }, logo(16, true));
   const h = host(tab.url);
   const app = APPS.find((a) => h && host(a.url) === h);
   const buchstabe = (app ? app.b : (h || tab.titel || 'N').charAt(0)).toUpperCase();
@@ -181,6 +191,15 @@ function baue() {
     ladeAppSymbol(a, k, 22);
     return { knopf: k, app: a };
   });
+  apps.append(el('span', { stil: { flex: '1' } }));
+  teile.seitenKnoepfe = {};
+  [['verlauf', 'uhr', 'Verlauf (Strg+H)'], ['downloads', 'runter', 'Downloads (Strg+J)'], ['einstellungen', 'zahnrad', 'Einstellungen (Strg+,)']].forEach((x) => {
+    const k = el('button', { klasse: 'app sk', 'aria-label': x[2], title: x[2], klick: () => sende('seite', { name: x[0] }) }, symbol(x[1]));
+    teile.seitenKnoepfe[x[0]] = k;
+    apps.append(k);
+  });
+  teile.dlZahl = el('span', { klasse: 'zahl', hidden: true });
+  teile.seitenKnoepfe.downloads.append(teile.dlZahl);
 
   // Startseite
   const startSuche = el('input', { type: 'text', 'aria-label': 'Suchen oder Adresse eingeben', placeholder: 'Suchen oder Adresse eingeben', spellcheck: 'false', autocomplete: 'off' });
@@ -228,12 +247,50 @@ function baue() {
     teile.fehlerText,
     el('button', { klasse: 'knopf', klick: () => sende('neuLaden') }, symbol('neu'), 'Nochmal versuchen')
   );
+
+  // Verlauf: Suchfeld bleibt stehen, nur die Liste wird neu gezeichnet
+  teile.vSuche = el('input', { type: 'text', 'aria-label': 'Verlauf durchsuchen', placeholder: 'Verlauf durchsuchen', spellcheck: 'false' });
+  teile.vSuche.addEventListener('input', () => { teile.vSig = ''; zeichneVerlauf(); });
+  teile.vZahl = el('div', { klasse: 'leise unter' });
+  teile.vLoeschen = el('button', { klasse: 'knopf2', klick: () => bestaetige('verlauf') });
+  teile.vListe = el('div', { klasse: 'vliste' });
+  document.getElementById('verlauf').append(el('div', { klasse: 'blatt' },
+    el('div', { klasse: 'seitenkopf' },
+      el('div', {}, el('h1', { text: 'Verlauf' }), teile.vZahl),
+      teile.vLoeschen),
+    el('label', { klasse: 'suchk breit' }, symbol('suche'), teile.vSuche),
+    teile.vListe));
+
+  teile.dInhalt = el('div', { klasse: 'blatt' });
+  document.getElementById('downloads').append(teile.dInhalt);
+  teile.eInhalt = el('div', { klasse: 'blatt' });
+  document.getElementById('einstellungen').append(teile.eInhalt);
+}
+
+/* ---------- Bestätigen für Löschknöpfe: erster Klick fragt, zweiter löscht ---------- */
+
+let bestaetigung = null;
+let bestaetigungTimer = null;
+function bestaetige(was) {
+  if (bestaetigung === was) {
+    bestaetigung = null;
+    clearTimeout(bestaetigungTimer);
+    sende('datenLoeschen', { was: was });
+  } else {
+    bestaetigung = was;
+    clearTimeout(bestaetigungTimer);
+    bestaetigungTimer = setTimeout(() => { bestaetigung = null; zeichneSeiten(); }, 4000);
+  }
+  zeichneSeiten();
+}
+function loeschKnopfText(was, normal) {
+  return bestaetigung === was ? 'Sicher? Nochmal klicken' : normal;
 }
 
 function fokusAdresse() {
   setTimeout(() => {
     const tab = aktiverTab();
-    if (tab && tab.intern && z && !z.uebersicht) teile.startSuche.focus();
+    if (tab && tab.intern === 'start' && z && !z.uebersicht) teile.startSuche.focus();
     else { teile.adresse.focus(); teile.adresse.select(); }
   }, 60);
 }
@@ -313,7 +370,21 @@ function zeichneHinweis() {
 
 function zeichneApps() {
   const tab = aktiverTab();
-  const h = tab ? host(tab.url) : '';
+  Object.keys(teile.seitenKnoepfe).forEach((name) => {
+    teile.seitenKnoepfe[name].classList.toggle('an', !!tab && !z.uebersicht && tab.intern === name);
+  });
+  const laufen = z.downloads.filter((d) => d.zustand === 'laeuft' || d.zustand === 'pause' || d.zustand === 'haengt').length;
+  teile.dlZahl.hidden = laufen === 0;
+  teile.dlZahl.textContent = String(laufen);
+  const neuester = z.downloads.length ? z.downloads[0].id : 0;
+  if (teile.letzterDl !== undefined && neuester > teile.letzterDl) {
+    const k = teile.seitenKnoepfe.downloads;
+    k.classList.remove('puls');
+    void k.offsetWidth;
+    k.classList.add('puls');
+  }
+  teile.letzterDl = neuester;
+  const h = tab && !tab.intern ? host(tab.url) : '';
   teile.apps.forEach((x) => {
     x.knopf.classList.toggle('an', !!h && !z.uebersicht && h.endsWith(host(x.app.url)));
   });
@@ -326,10 +397,17 @@ function zeichneInhalt() {
   const fehler = document.getElementById('fehler');
   const zeigeUeb = z.uebersicht;
   const zeigeFehler = !zeigeUeb && tab && tab.fehler;
-  const zeigeStart = !zeigeUeb && !zeigeFehler && tab && tab.intern;
+  const seite = !zeigeUeb && !zeigeFehler && tab && tab.intern ? tab.intern : '';
   ueb.hidden = !zeigeUeb;
   fehler.hidden = !zeigeFehler;
-  start.hidden = !zeigeStart;
+  start.hidden = seite !== 'start';
+  ['einstellungen', 'verlauf', 'downloads'].forEach((n) => {
+    const abschnitt = document.getElementById(n);
+    const war = !abschnitt.hidden;
+    abschnitt.hidden = seite !== n;
+    if (!war && seite === n && n === 'verlauf') { teile.vSig = ''; }
+  });
+  zeichneSeiten();
   if (zeigeUeb) zeichneUebersicht();
   if (zeigeFehler) {
     const h = host(tab.fehler.url || tab.url) || 'Die Seite';
@@ -403,7 +481,7 @@ function zeichneGruppen() {
 
   const gruppen = new Map();
   liste.filter(passt).forEach((t) => {
-    const name = t.intern ? 'Neue Tabs' : (host(t.url) || 'Sonstiges');
+    const name = t.intern ? (t.intern === 'start' ? 'Neue Tabs' : 'Glimm') : (host(t.url) || 'Sonstiges');
     if (!gruppen.has(name)) gruppen.set(name, []);
     gruppen.get(name).push(t);
   });
@@ -446,6 +524,156 @@ function zeichneGruppen() {
         el('span', { klasse: 'leise', text: tabs.length + (tabs.length === 1 ? ' Tab' : ' Tabs') })),
       raster));
   });
+}
+
+/* ---------- Eigene Seiten: Einstellungen, Verlauf, Downloads ---------- */
+
+function zeichneSeiten() {
+  if (!z) return;
+  const tab = aktiverTab();
+  const seite = tab && !z.uebersicht && !tab.fehler ? tab.intern : '';
+  if (seite === 'einstellungen') zeichneEinstellungen();
+  if (seite === 'verlauf') zeichneVerlauf();
+  if (seite === 'downloads') zeichneDownloads();
+}
+
+function zeile(titel, text, steuerung) {
+  return el('div', { klasse: 'ezeile' },
+    el('div', { klasse: 'etext' }, el('b', { text: titel }), text ? el('span', { klasse: 'leise', text: text }) : null),
+    steuerung);
+}
+
+function karte(titel, ...zeilen) {
+  return el('section', { klasse: 'ekarte' }, el('div', { klasse: 'lbl', text: titel }), el('div', { klasse: 'ezeilen' }, ...zeilen));
+}
+
+function zeichneEinstellungen() {
+  const b = z.bereiche.find((x) => x.id === z.bereich);
+  const farben = el('div', { klasse: 'farben' });
+  PALETTE.forEach((f) => {
+    farben.append(el('button', { klasse: 'sw' + (f.toLowerCase() === b.farbe.toLowerCase() ? ' an' : ''), 'aria-label': 'Akzentfarbe ' + f, stil: { background: f }, klick: () => sende('farbe', { id: z.bereich, farbe: f }) }));
+  });
+  const suche = el('div', { klasse: 'filter' });
+  z.suchmaschinen.forEach((m) => {
+    suche.append(el('button', { klasse: 'fch' + (z.einst.suche === m.id ? ' an' : ''), text: m.name, klick: () => sende('suche', { id: m.id }) }));
+  });
+  const schalter = (an, typ, name) => el('button', { klasse: 'tg' + (an ? ' an' : ''), 'aria-label': name, 'aria-pressed': an ? 'true' : 'false', klick: () => sende(typ) });
+  const loesch = (was, text) => el('button', { klasse: 'knopf2' + (bestaetigung === was ? ' warn' : ''), text: loeschKnopfText(was, text), klick: () => bestaetige(was) });
+  const kuerzel = [['Strg+T', 'Neuer Tab'], ['Strg+W', 'Tab schließen'], ['Strg+Umschalt+T', 'Tab wieder öffnen'], ['Strg+L', 'Adresszeile'], ['Strg+Umschalt+A', 'Alle Tabs'], ['Strg+Tab', 'Nächster Tab'], ['Strg+H', 'Verlauf'], ['Strg+J', 'Downloads'], ['Strg+,', 'Einstellungen'], ['F5', 'Neu laden'], ['F11', 'Vollbild'], ['F12', 'Entwicklerwerkzeuge']];
+  const tasten = el('div', { klasse: 'tasten' });
+  kuerzel.forEach((k) => tasten.append(el('span', { klasse: 'taste', text: k[0] }), el('span', { klasse: 'leise', text: k[1] })));
+
+  teile.eInhalt.replaceChildren(
+    el('div', { klasse: 'seitenkopf' }, el('div', {}, el('h1', { text: 'Einstellungen' }), el('div', { klasse: 'leise unter', text: 'Mach Glimm zu deinem.' }))),
+    karte('Aussehen', zeile('Akzentfarbe', 'Färbt Knöpfe, Markierungen und das Leuchten.', farben)),
+    karte('Suche', zeile('Suchmaschine', 'Wird benutzt, wenn du in die Adresszeile etwas anderes als eine Adresse tippst.', suche)),
+    karte('Start', zeile('Letzte Tabs wieder öffnen', 'Beim Start sind deine Tabs wieder da. Sie laden erst, wenn du sie anklickst.', schalter(z.einst.wiederherstellen, 'wiederherstellen', 'Letzte Tabs wieder öffnen'))),
+    karte('Schutz',
+      zeile('Werbung und Tracker blockieren', 'Einfache eingebaute Liste mit bekannten Werbe- und Tracking-Servern.', schalter(z.blockerAn, 'blocker', 'Werbeblocker')),
+      zeile('Verlauf löschen', 'Entfernt alle besuchten Seiten aus dem Verlauf.', loesch('verlauf', 'Verlauf löschen')),
+      zeile('Cookies und Logins löschen', 'Du wirst danach auf allen Seiten abgemeldet.', loesch('cookies', 'Cookies löschen')),
+      zeile('Cache leeren', 'Gespeicherte Bilder und Dateien von Webseiten. Seiten laden danach einmal langsamer.', loesch('cache', 'Cache leeren'))),
+    karte('Downloads', zeile('Speicherort', z.downloadOrdner, el('button', { klasse: 'knopf2', klick: () => sende('dl', { was: 'ordnerAuf' }) }, symbol('ordner'), 'Ordner öffnen'))),
+    karte('Tastenkürzel', tasten),
+    karte('Über Glimm', zeile('Glimm ' + z.info.version, 'Chromium ' + z.info.chrome + ' · Electron ' + z.info.electron, el('button', { klasse: 'knopf2', klick: () => sende('link', { url: 'https://github.com/sirseagull69/glimm/releases/tag/aktuell' }) }, 'Neueste Version', symbol('pfeil'))))
+  );
+}
+
+function tagName(zeit) {
+  const d = new Date(zeit);
+  const heute = new Date();
+  const start = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((start(heute) - start(d)) / 86400000);
+  if (diff === 0) return 'Heute';
+  if (diff === 1) return 'Gestern';
+  return d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+function zeichneVerlauf() {
+  const liste = z.verlauf || [];
+  const such = teile.vSuche.value.trim().toLowerCase();
+  const sig = liste.length + '|' + (liste[0] ? liste[0].zeit + liste[0].titel : '') + '|' + such + '|' + bestaetigung;
+  teile.vLoeschen.className = 'knopf2' + (bestaetigung === 'verlauf' ? ' warn' : '');
+  teile.vLoeschen.replaceChildren(symbol('muell'), loeschKnopfText('verlauf', 'Verlauf löschen'));
+  if (sig === teile.vSig) return;
+  teile.vSig = sig;
+  const treffer = such ? liste.filter((v) => (v.titel || '').toLowerCase().includes(such) || v.url.toLowerCase().includes(such)) : liste;
+  teile.vZahl.textContent = liste.length ? (treffer.length + (treffer.length === 1 ? ' Eintrag' : ' Einträge')) : '';
+  teile.vListe.replaceChildren();
+  if (!treffer.length) {
+    teile.vListe.append(el('div', { klasse: 'leer', text: liste.length ? 'Nichts gefunden.' : 'Noch nichts im Verlauf. Die Seiten, die du besuchst, tauchen hier auf.' }));
+    return;
+  }
+  let tag = '';
+  let gruppe = null;
+  treffer.slice(0, 400).forEach((v) => {
+    const name = tagName(v.zeit);
+    if (name !== tag) {
+      tag = name;
+      gruppe = el('div', { klasse: 'vgruppe' });
+      teile.vListe.append(el('div', { klasse: 'lbl vtag', text: name }), gruppe);
+    }
+    const zeitText = new Date(v.zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    const weg = el('span', { klasse: 'vweg', role: 'button', tabindex: '0', 'aria-label': 'Eintrag entfernen', title: 'Eintrag entfernen' }, symbol('x'));
+    weg.addEventListener('click', (e) => { e.stopPropagation(); sende('verlaufWeg', { zeit: v.zeit, url: v.url }); });
+    const reihe = el('button', { klasse: 'vzeile', title: v.url, klick: () => sende('gehe', { text: v.url }) },
+      el('span', { klasse: 'leise vzeit', text: zeitText }),
+      fav({ url: v.url, titel: v.titel, symbol: '' }),
+      el('span', { klasse: 'el vtitel', text: v.titel || v.url }),
+      el('span', { klasse: 'el leise vhost', text: host(v.url) }),
+      weg);
+    reihe.addEventListener('auxclick', (e) => { if (e.button === 1) sende('link', { url: v.url }); });
+    gruppe.append(reihe);
+  });
+}
+
+function groesse(bytes) {
+  if (!bytes || bytes < 0) return '';
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1048576) return (bytes / 1024).toFixed(0) + ' KB';
+  if (bytes < 1073741824) return (bytes / 1048576).toFixed(1).replace('.', ',') + ' MB';
+  return (bytes / 1073741824).toFixed(2).replace('.', ',') + ' GB';
+}
+
+function zeichneDownloads() {
+  const liste = z.downloads;
+  const rows = el('div', { klasse: 'ekarte dliste' });
+  if (!liste.length) {
+    rows.append(el('div', { klasse: 'leer mitte' }, el('span', { klasse: 'fz klein' }, symbol('runter')), el('span', { text: 'Noch keine Downloads. Was du herunterlädst, landet hier und in deinem Download-Ordner.' })));
+  }
+  liste.forEach((d) => {
+    const laeuft = d.zustand === 'laeuft' || d.zustand === 'pause' || d.zustand === 'haengt';
+    const prozent = d.gesamt > 0 ? Math.min(100, Math.round(d.empfangen / d.gesamt * 100)) : 0;
+    let status = '';
+    if (d.zustand === 'fertig') status = 'Fertig · ' + groesse(d.gesamt || d.empfangen);
+    else if (d.zustand === 'abgebrochen') status = 'Abgebrochen';
+    else if (d.zustand === 'fehler') status = 'Fehlgeschlagen';
+    else if (d.zustand === 'pause') status = 'Pausiert · ' + groesse(d.empfangen) + (d.gesamt ? ' von ' + groesse(d.gesamt) : '');
+    else if (d.zustand === 'haengt') status = 'Unterbrochen';
+    else status = (d.gesamt ? prozent + ' % · ' + groesse(d.empfangen) + ' von ' + groesse(d.gesamt) : groesse(d.empfangen) + ' geladen');
+    const knoepfe = el('div', { klasse: 'dknoepfe' });
+    if (d.zustand === 'fertig') {
+      knoepfe.append(el('button', { klasse: 'knopf2', text: 'Öffnen', klick: () => sende('dl', { was: 'oeffnen', id: d.id }) }),
+        el('button', { klasse: 'knopf2', klick: () => sende('dl', { was: 'zeigen', id: d.id }) }, symbol('ordner'), 'Im Ordner zeigen'));
+    } else if (laeuft) {
+      knoepfe.append(el('button', { klasse: 'knopf2', klick: () => sende('dl', { was: 'pause', id: d.id }) }, symbol(d.zustand === 'pause' ? 'play' : 'pause'), d.zustand === 'pause' ? 'Fortsetzen' : 'Pause'),
+        el('button', { klasse: 'knopf2', text: 'Abbrechen', klick: () => sende('dl', { was: 'abbrechen', id: d.id }) }));
+    }
+    rows.append(el('div', { klasse: 'dzeile' + (d.zustand === 'abgebrochen' || d.zustand === 'fehler' ? ' matt' : '') },
+      el('span', { klasse: 'dsymbol' }, symbol('datei')),
+      el('div', { klasse: 'dtext' },
+        el('b', { klasse: 'el', text: d.name, title: d.url }),
+        laeuft ? el('div', { klasse: 'balken' }, el('span', { stil: { width: (d.gesamt ? prozent : 35) + '%' } })) : null,
+        el('span', { klasse: 'leise', text: status })),
+      knoepfe));
+  });
+  teile.dInhalt.replaceChildren(
+    el('div', { klasse: 'seitenkopf' },
+      el('div', {}, el('h1', { text: 'Downloads' }), el('div', { klasse: 'leise unter', text: 'Gespeichert in ' + z.downloadOrdner })),
+      el('div', { klasse: 'dknoepfe' },
+        el('button', { klasse: 'knopf2', klick: () => sende('dl', { was: 'ordnerAuf' }) }, symbol('ordner'), 'Ordner öffnen'),
+        liste.some((d) => d.zustand !== 'laeuft' && d.zustand !== 'pause' && d.zustand !== 'haengt') ? el('button', { klasse: 'knopf2', text: 'Liste leeren', klick: () => sende('dlLeeren') }) : null)),
+    rows);
 }
 
 /* ---------- Nachrichten aus dem Hauptprozess ---------- */
