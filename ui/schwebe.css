@@ -32,7 +32,7 @@ body.schwebe { display: block; }
 .sdl-text b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sdl-text .leise { font-size: 12px; }
 .sdl-balken { height: 4px; border-radius: 2px; background: var(--flaeche3); overflow: hidden; }
-.sdl-balken i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, #FFB347, #E8603C); transition: width .3s var(--weich); }
+.sdl-balken i { display: block; height: 100%; border-radius: 2px; background: var(--verlauf); transition: width .3s var(--weich); }
 .sdl-balken.unbestimmt i { width: 30% !important; animation: unbestimmt 1.2s ease-in-out infinite; }
 @keyframes unbestimmt { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 .sdl-knoepfe { display: flex; gap: 8px; margin-top: 2px; }

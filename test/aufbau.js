@@ -9,6 +9,7 @@ module.exports = function (g) {
       await w(2500);
       if (process.env.GLIMM_TABS) g.befehl('layout', { schluessel: 'tabs', wert: process.env.GLIMM_TABS });
       if (process.env.GLIMM_SEITE) g.befehl('layout', { schluessel: 'seite', wert: process.env.GLIMM_SEITE });
+      if (process.env.GLIMM_FARBE) g.befehl('farbe', { id: g.zustand().bereich, farbe: process.env.GLIMM_FARBE });
       if (process.env.GLIMM_BREIT) g.befehl('layout', { schluessel: 'breite', wert: 'breit' });
       if (process.env.GLIMM_DESIGN) g.befehl('design', { wert: process.env.GLIMM_DESIGN });
       g.befehl('appHinzu', { name: 'Claude', url: 'https://claude.ai' });

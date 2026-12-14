@@ -987,7 +987,7 @@ body.d-hell .orbit .o-ring, body.d-sand .orbit .o-ring, body.d-nebel .orbit .o-r
 
 /* Ladebalken: 2 px direkt unter der Adresszeile im Flammen-Verlauf */
 .ladebalken { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; pointer-events: none; opacity: 0; transition: opacity .35s var(--weich) .25s; }
-.ladebalken i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: left; background: linear-gradient(90deg, #FFB347, #E8603C); border-radius: 0 2px 2px 0; box-shadow: 0 0 8px color-mix(in srgb, #E8603C 60%, transparent); }
+.ladebalken i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: left; background: var(--verlauf); border-radius: 0 2px 2px 0; box-shadow: 0 0 8px color-mix(in srgb, var(--a) 60%, transparent); }
 .ladebalken.laeuft { opacity: 1; transition: opacity .1s var(--weich); }
 .ladebalken.laeuft i { animation: laden 9s cubic-bezier(.1, .6, .3, 1) forwards; }
 .ladebalken.fertig i { transform: none; transition: transform .25s var(--weich); }
@@ -1165,9 +1165,9 @@ body.d-graphit #leiste .tab:not(.an)::before, body.d-mokka #leiste .tab:not(.an)
 #leiste .tab { width: 210px; flex: 0 1 210px; max-width: 210px; }
 
 /* =================== Bau-Animation: neue Teile und Spielereien =================== */
-/* Farben der Bau-Spielereien: Flammenfarben, auf hellen Designs kräftiger, privat Grau-Blau, mit einem Hauch Akzent */
-:root { --funke-kern: color-mix(in srgb, var(--a) 25%, #FFE2B8); --funke-a: #FFB347; --funke-b: #E8603C; --funke-glut: color-mix(in srgb, #FF9A4D 80%, transparent); }
-body.d-hell, body.d-sand, body.d-nebel, body.d-rose, body.d-eigen.eg-hell { --funke-kern: #FFB347; --funke-a: #E8603C; --funke-b: #D54A26; --funke-glut: color-mix(in srgb, #E8603C 45%, transparent); }
+/* Farben der Bau-Spielereien: ganz in der Akzentfarbe (bei zweifarbigen als Verlauf), auf hellen Designs kräftiger, privat Grau-Blau */
+:root { --funke-kern: color-mix(in srgb, var(--a) 30%, #FFFFFF); --funke-a: var(--a); --funke-b: color-mix(in srgb, var(--a2) 82%, #000000); --funke-glut: color-mix(in srgb, var(--a) 70%, transparent); }
+body.d-hell, body.d-sand, body.d-nebel, body.d-rose, body.d-eigen.eg-hell { --funke-kern: var(--a); --funke-a: var(--at); --funke-b: var(--a2t); --funke-glut: color-mix(in srgb, var(--a) 45%, transparent); }
 body.privat { --funke-kern: #FFFFFF; --funke-a: #B4C3D4; --funke-b: #8EA3BC; --funke-glut: #B4C3D4; }
 .funke { position: fixed; z-index: 220; border-radius: 50%; pointer-events: none; background: radial-gradient(circle, var(--funke-kern), var(--funke-a) 45%, var(--funke-b));
   box-shadow: 0 0 6px var(--funke-glut); }
