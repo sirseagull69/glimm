@@ -2044,7 +2044,7 @@ function starteGlimm() {
   Menu.setApplicationMenu(null);
   const daten = ladeSitzung();
   appsVorbereiten();
-  erw.starte();
+  try { erw.starte(); } catch (e) { console.error('Erweiterungen nicht gestartet:', e); }
   stelleWiederHer(daten);
   update.starte(meldeZustand, einst.autoUpdate);
   if (einst.konnektor) konnektorSchalten(true);
