@@ -347,3 +347,14 @@ svg { flex: none; }
 .tab.zieht { opacity: .4; }
 .tab.ziel-l { box-shadow: inset 3px 0 0 var(--a); }
 .tab.ziel-r { box-shadow: inset -3px 0 0 var(--a); }
+
+/* ---------- Favoriten ziehen ---------- */
+.favk[draggable="true"] { cursor: grab; }
+.favk[draggable="true"]:active { cursor: grabbing; }
+.favk.zieht { opacity: .35; transform: scale(.94); border-style: dashed; box-shadow: none; }
+.ordnen .favk:not(.zieht):hover { transform: none; }
+.ordnen .fwz { opacity: 0 !important; }
+.favk.ziel-l, .favk.ziel-r { border-color: var(--linie); }
+.favk.ziel-l::before, .favk.ziel-r::before { content: ""; position: absolute; top: 10px; bottom: 10px; width: 4px; border-radius: 2px; background: var(--a); box-shadow: 0 0 14px var(--a); animation: auf .15s both; }
+.favk.ziel-l::before { left: -10px; }
+.favk.ziel-r::before { right: -10px; }

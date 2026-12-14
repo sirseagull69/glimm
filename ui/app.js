@@ -363,12 +363,43 @@ function zeichneFavoriten() {
       w.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
       return w;
     };
-    const leiste = el('span', { klasse: 'fwz' },
-      i > 0 ? werkzeug('zurueck', 'Nach links', () => sende('favSchieben', { index: i, richtung: -1 })) : null,
-      i < liste.length - 1 ? werkzeug('vor', 'Nach rechts', () => sende('favSchieben', { index: i, richtung: 1 })) : null,
-      werkzeug('x', 'Entfernen', () => sende('favWeg', { index: i })));
-    teile.favs.append(el('button', { klasse: 'karte favk', title: a.url, klick: () => sende('app', { url: a.url }) },
-      kachel, el('span', { klasse: 'el', text: a.name, stil: { 'max-width': '100%', padding: '0 10px' } }), leiste));
+    const leiste = el('span', { klasse: 'fwz' }, werkzeug('x', 'Entfernen', () => sende('favWeg', { index: i })));
+    const karte = el('button', { klasse: 'karte favk', title: a.name + ' – zum Verschieben ziehen', klick: () => sende('app', { url: a.url }) },
+      kachel, el('span', { klasse: 'el', text: a.name, stil: { 'max-width': '100%', padding: '0 10px' } }), leiste);
+
+    // Kacheln per Ziehen verschieben
+    karte.draggable = true;
+    const rechts = (e) => { const r = karte.getBoundingClientRect(); return e.clientX > r.left + r.width / 2; };
+    karte.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('text/glimm-fav', String(i));
+      e.dataTransfer.effectAllowed = 'move';
+      requestAnimationFrame(() => karte.classList.add('zieht'));
+      teile.favs.classList.add('ordnen');
+    });
+    karte.addEventListener('dragend', () => {
+      karte.classList.remove('zieht');
+      teile.favs.classList.remove('ordnen');
+      teile.favs.querySelectorAll('.ziel-l, .ziel-r').forEach((k) => k.classList.remove('ziel-l', 'ziel-r'));
+    });
+    karte.addEventListener('dragover', (e) => {
+      if (!e.dataTransfer.types.includes('text/glimm-fav')) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const r = rechts(e);
+      karte.classList.toggle('ziel-l', !r);
+      karte.classList.toggle('ziel-r', r);
+    });
+    karte.addEventListener('dragleave', () => karte.classList.remove('ziel-l', 'ziel-r'));
+    karte.addEventListener('drop', (e) => {
+      e.preventDefault();
+      karte.classList.remove('ziel-l', 'ziel-r');
+      const von = Number(e.dataTransfer.getData('text/glimm-fav'));
+      if (!Number.isInteger(von)) return;
+      const nach = rechts(e) ? i + 1 : i;
+      if (nach === von || nach === von + 1) return;
+      sende('favVerschieben', { von: von, nach: nach });
+    });
+    teile.favs.append(karte);
   });
   if (favForm) {
     const name = el('input', { type: 'text', placeholder: 'Name', 'aria-label': 'Name', spellcheck: 'false' });

@@ -890,6 +890,16 @@ function befehl(typ, d) {
     case 'favWeg':
       if (d && Number.isInteger(d.index) && einst.favoriten[d.index]) { einst.favoriten.splice(d.index, 1); meldeZustand(); merke(); }
       break;
+    case 'favVerschieben': {
+      // von: alte Stelle, nach: Stelle, vor der die Kachel landen soll (Länge = ans Ende)
+      if (!d || !Number.isInteger(d.von) || !Number.isInteger(d.nach) || !einst.favoriten[d.von]) break;
+      const nach = Math.max(0, Math.min(d.nach, einst.favoriten.length));
+      const [f] = einst.favoriten.splice(d.von, 1);
+      einst.favoriten.splice(nach > d.von ? nach - 1 : nach, 0, f);
+      meldeZustand();
+      merke();
+      break;
+    }
     case 'favSchieben': {
       if (!d || !Number.isInteger(d.index) || !einst.favoriten[d.index]) break;
       const ziel = d.index + (d.richtung < 0 ? -1 : 1);
