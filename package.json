@@ -1,0 +1,44 @@
+{
+  "name": "glimm",
+  "productName": "Glimm",
+  "version": "0.1.0",
+  "description": "Glimm – eigener Browser auf Chromium-Basis",
+  "author": "sirseagull69",
+  "license": "MIT",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "check": "node --check main.js && node --check preload.js && node --check blockliste.js && node --check ui/app.js",
+    "build": "electron-builder --win portable --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "de.sirseagull69.glimm",
+    "productName": "Glimm",
+    "files": [
+      "main.js",
+      "preload.js",
+      "blockliste.js",
+      "ui/**/*",
+      "build/icon.png"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "portable": {
+      "artifactName": "Glimm.exe"
+    }
+  }
+}

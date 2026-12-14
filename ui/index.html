@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https: http: data:">
+<title>Glimm</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header id="leiste" aria-label="Tabs"></header>
+<div id="zeile" aria-label="Adresszeile"></div>
+<div id="rumpf">
+  <nav id="apps" aria-label="Feste Apps"></nav>
+  <main id="inhalt">
+    <section id="start" class="seite" hidden></section>
+    <section id="uebersicht" class="seite" hidden></section>
+    <section id="fehler" class="seite" hidden></section>
+  </main>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
