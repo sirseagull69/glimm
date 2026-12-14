@@ -27,7 +27,10 @@ const SYMBOLE = {
   pause: 'M8 5v14M16 5v14',
   play: 'M8 5l11 7-11 7z',
   muell: 'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13',
-  pfeil: 'M5 12h14M13 6l6 6-6 6'
+  pfeil: 'M5 12h14M13 6l6 6-6 6',
+  stern: 'M12 4l2.5 5 5.5.8-4 3.9.9 5.5L12 16.6 7.1 19.2l.9-5.5-4-3.9 5.5-.8z',
+  hoch: 'M6 15l6-6 6 6',
+  ab: 'M6 9l6 6 6-6'
 };
 const PALETTE = ['#FF7557', '#8FB8FF', '#8EDDB0', '#F5C451', '#C9A7FF'];
 // Favoriten kommen aus den Einstellungen (main.js). Farbe und Buchstabe
@@ -170,8 +173,10 @@ function baue() {
   teile.neu = el('button', { klasse: 'ib', 'aria-label': 'Neu laden', title: 'Neu laden (F5)', klick: () => sende('neuLaden') }, symbol('neu'));
   teile.adrSymbol = el('span', { stil: { display: 'flex' } }, symbol('suche'));
   teile.adresse = el('input', { type: 'text', 'aria-label': 'Adresse oder Suche', placeholder: 'Suchen oder Adresse eingeben', spellcheck: 'false', autocomplete: 'off' });
-  teile.chip = el('button', { klasse: 'chip', title: 'Werbeblocker ein- oder ausschalten', klick: () => sende('blocker') });
-  const formular = el('form', { klasse: 'adr' }, teile.adrSymbol, teile.adresse, teile.chip);
+  teile.chip = el('button', { type: 'button', klasse: 'chip', title: 'Werbeblocker ein- oder ausschalten', klick: () => sende('blocker') });
+  teile.stern = el('button', { type: 'button', klasse: 'stern', 'aria-label': 'Lesezeichen', title: 'Lesezeichen setzen (Strg+D)', klick: () => sende('lesezeichen') }, symbol('stern'));
+  teile.vbox = el('div', { klasse: 'vorschl', role: 'listbox', hidden: true });
+  const formular = el('form', { klasse: 'adr' }, teile.adrSymbol, teile.adresse, teile.stern, teile.chip, teile.vbox);
   formular.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = teile.adresse.value.trim();
@@ -180,8 +185,30 @@ function baue() {
     teile.adresse.blur();
   });
   teile.adresse.addEventListener('focus', () => teile.adresse.select());
+  teile.adresse.addEventListener('input', () => {
+    vs.text = teile.adresse.value;
+    vs.auswahl = -1;
+    if (!vs.text.trim()) { vs.verlauf = []; schliesseVorschlaege(); return; }
+    vs.offen = true;
+    if (!vs.ueber) { vs.ueber = true; sende('ueberlagerung', { an: true }); }
+    baueVorschlaege();
+    sende('vorschlaege', { text: vs.text });
+  });
+  teile.adresse.addEventListener('blur', () => schliesseVorschlaege());
   teile.adresse.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { teile.adresse.blur(); zeichneZeile(); }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!vs.offen || !vs.liste.length) return;
+      e.preventDefault();
+      const n = vs.liste.length;
+      vs.auswahl = e.key === 'ArrowDown' ? (vs.auswahl + 1) % n : (vs.auswahl <= 0 ? n - 1 : vs.auswahl - 1);
+      zeichneVorschlaege();
+    } else if (e.key === 'Enter' && vs.offen && vs.auswahl >= 0) {
+      e.preventDefault();
+      waehleVorschlag(vs.liste[vs.auswahl]);
+    } else if (e.key === 'Escape') {
+      if (vs.offen) schliesseVorschlaege();
+      else { teile.adresse.blur(); zeichneZeile(); }
+    }
   });
   teile.alle = el('button', { klasse: 'pille', title: 'Alle Tabs (Strg+Umschalt+A)', klick: () => sende('uebersicht') });
   document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.alle);
@@ -194,7 +221,7 @@ function baue() {
   apps.append(teile.appLeiste);
   apps.append(el('span', { stil: { flex: '1' } }));
   teile.seitenKnoepfe = {};
-  [['verlauf', 'uhr', 'Verlauf (Strg+H)'], ['downloads', 'runter', 'Downloads (Strg+J)'], ['einstellungen', 'zahnrad', 'Einstellungen (Strg+,)']].forEach((x) => {
+  [['lesezeichen', 'stern', 'Lesezeichen (Strg+Umschalt+O)'], ['verlauf', 'uhr', 'Verlauf (Strg+H)'], ['downloads', 'runter', 'Downloads (Strg+J)'], ['einstellungen', 'zahnrad', 'Einstellungen (Strg+,)']].forEach((x) => {
     const k = el('button', { klasse: 'app sk', 'aria-label': x[2], title: x[2], klick: () => sende('seite', { name: x[0] }) }, symbol(x[1]));
     teile.seitenKnoepfe[x[0]] = k;
     apps.append(k);
@@ -255,6 +282,31 @@ function baue() {
       teile.vLoeschen),
     el('label', { klasse: 'suchk breit' }, symbol('suche'), teile.vSuche),
     teile.vListe));
+
+  // Lesezeichen: wie der Verlauf aufgebaut
+  teile.lSuche = el('input', { type: 'text', 'aria-label': 'Lesezeichen durchsuchen', placeholder: 'Lesezeichen durchsuchen', spellcheck: 'false' });
+  teile.lSuche.addEventListener('input', () => { teile.lSig = ''; zeichneLesezeichen(); });
+  teile.lZahl = el('div', { klasse: 'leise unter' });
+  teile.lListe = el('div', { klasse: 'vliste' });
+  document.getElementById('lesezeichen').append(el('div', { klasse: 'blatt' },
+    el('div', { klasse: 'seitenkopf' }, el('div', {}, el('h1', { text: 'Lesezeichen' }), teile.lZahl)),
+    el('label', { klasse: 'suchk breit' }, symbol('suche'), teile.lSuche),
+    teile.lListe));
+
+  // Suchleiste für Strg+F
+  teile.fInput = el('input', { id: 'finden', type: 'text', 'aria-label': 'Auf der Seite suchen', placeholder: 'Auf der Seite suchen', spellcheck: 'false', autocomplete: 'off' });
+  teile.fZahl = el('span', { klasse: 'leise fzahl' });
+  const weiter = (richtung) => { if (teile.fInput.value) sende('finden', { text: teile.fInput.value, weiter: true, richtung: richtung }); };
+  teile.fInput.addEventListener('input', () => sende('finden', { text: teile.fInput.value }));
+  teile.fInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); weiter(e.shiftKey ? -1 : 1); }
+    else if (e.key === 'Escape') sende('sucheZu');
+  });
+  document.getElementById('findleiste').append(el('span', { klasse: 'hw fl' },
+    symbol('suche'), teile.fInput, teile.fZahl,
+    el('button', { klasse: 'ib klein', 'aria-label': 'Vorheriger Treffer', title: 'Vorheriger Treffer (Umschalt+Enter)', klick: () => weiter(-1) }, symbol('hoch')),
+    el('button', { klasse: 'ib klein', 'aria-label': 'Nächster Treffer', title: 'Nächster Treffer (Enter)', klick: () => weiter(1) }, symbol('ab')),
+    el('button', { klasse: 'ib klein', 'aria-label': 'Suche schließen', title: 'Schließen (Esc)', klick: () => sende('sucheZu') }, symbol('x'))));
 
   teile.dInhalt = el('div', { klasse: 'blatt' });
   document.getElementById('downloads').append(teile.dInhalt);
@@ -358,6 +410,7 @@ function zeichne() {
   zeichneLeiste();
   zeichneZeile();
   zeichneHinweis();
+  zeichneFind();
   zeichneFavoriten();
   zeichneApps();
   zeichneInhalt();
@@ -376,6 +429,32 @@ function zeichneLeiste() {
       t.ton ? symbol('ton') : null,
       zu);
     tab.addEventListener('auxclick', (e) => { if (e.button === 1) sende('schliesse', { id: t.id }); });
+    // Tabs per Ziehen sortieren
+    tab.draggable = true;
+    const rechtsVon = (e) => { const r = tab.getBoundingClientRect(); return e.clientX > r.left + r.width / 2; };
+    tab.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('text/glimm-tab', String(t.id));
+      e.dataTransfer.effectAllowed = 'move';
+      tab.classList.add('zieht');
+    });
+    tab.addEventListener('dragend', () => tab.classList.remove('zieht'));
+    tab.addEventListener('dragover', (e) => {
+      if (!e.dataTransfer.types.includes('text/glimm-tab')) return;
+      e.preventDefault();
+      const r = rechtsVon(e);
+      tab.classList.toggle('ziel-l', !r);
+      tab.classList.toggle('ziel-r', r);
+    });
+    tab.addEventListener('dragleave', () => tab.classList.remove('ziel-l', 'ziel-r'));
+    tab.addEventListener('drop', (e) => {
+      e.preventDefault();
+      tab.classList.remove('ziel-l', 'ziel-r');
+      const id = Number(e.dataTransfer.getData('text/glimm-tab'));
+      if (!id || id === t.id) return;
+      const i = liste.findIndex((x) => x.id === t.id);
+      const vor = rechtsVon(e) ? (liste[i + 1] ? liste[i + 1].id : null) : t.id;
+      sende('tabSchieben', { id: id, vor: vor });
+    });
     teile.tabs.append(tab);
   });
   teile.max.replaceChildren(symbol(z.maximiert ? 'klein' : 'max'));
@@ -401,6 +480,12 @@ function zeichneZeile() {
   teile.chip.className = 'chip' + (z.blockerAn ? '' : ' aus');
   teile.chip.replaceChildren(symbol('schild'), z.blockerAn ? (n > 0 ? n + ' blockiert' : 'Blocker an') : 'Blocker aus');
 
+  const istLz = !!(tab && !tab.intern && (z.einst.lesezeichen || []).some((l) => l.url === tab.url));
+  teile.stern.hidden = !tab || !!tab.intern || z.uebersicht || !/^https?:/i.test(tab.url);
+  teile.stern.classList.toggle('voll', istLz);
+  teile.stern.setAttribute('aria-pressed', istLz ? 'true' : 'false');
+  teile.stern.title = istLz ? 'Lesezeichen entfernen (Strg+D)' : 'Lesezeichen setzen (Strg+D)';
+
   teile.alle.className = 'pille' + (z.uebersicht ? ' an' : '');
   teile.alle.replaceChildren(symbol('raster'), 'Alle Tabs', el('small', { text: String(imBereich().length) }));
 }
@@ -420,6 +505,88 @@ function zeichneHinweis() {
       el('span', { klasse: 'el', text: tab.frage, stil: { flex: '1' } }),
       el('button', { klasse: 'hk', text: 'Ablehnen', klick: () => sende('erlaubnis', { id: id, ja: false }) }),
       el('button', { klasse: 'hk ja', text: 'Erlauben', klick: () => sende('erlaubnis', { id: id, ja: true }) })));
+}
+
+let findFokus = false;
+function zeichneFind() {
+  const tab = aktiverTab();
+  const leiste = document.getElementById('findleiste');
+  const zeigen = !!(tab && tab.suche && !z.uebersicht && !z.vollbild);
+  leiste.hidden = !zeigen;
+  if (!zeigen) return;
+  const s = tab.suche;
+  if (document.activeElement !== teile.fInput) teile.fInput.value = s.text || '';
+  teile.fZahl.textContent = s.text ? (s.treffer ? s.aktiv + ' von ' + s.treffer : 'Keine Treffer') : '';
+  teile.fZahl.classList.toggle('nix', !!s.text && !s.treffer);
+  if (findFokus) { findFokus = false; teile.fInput.focus(); teile.fInput.select(); }
+}
+
+/* ---------- Vorschläge beim Tippen in der Adresszeile ---------- */
+
+const vs = { offen: false, ueber: false, liste: [], auswahl: -1, text: '', verlauf: [] };
+
+function baueVorschlaege() {
+  if (!z) return;
+  const t = vs.text.trim();
+  const kl = t.toLowerCase();
+  const woerter = kl.split(/\s+/);
+  const passt = (titel, url) => woerter.every((w) => ((titel || '') + ' ' + (url || '')).toLowerCase().includes(w));
+  const liste = [];
+  const gesehen = new Set();
+  const dazu = (x) => {
+    if (x.url && gesehen.has(x.url)) return;
+    if (x.url) gesehen.add(x.url);
+    liste.push(x);
+  };
+  const istAdresse = /^[a-z][a-z0-9+.-]*:\/\//i.test(t) || (!/\s/.test(t) && /^[^\s/]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(t));
+  const m = z.suchmaschinen.find((x) => x.id === z.einst.suche) || { name: 'Google' };
+  dazu({ art: istAdresse ? 'adresse' : 'suche', titel: t, text: t, info: istAdresse ? 'Öffnen' : m.name + '-Suche' });
+  z.tabs.filter((x) => !x.intern && x.id !== z.aktiv && passt(x.titel, x.url)).slice(0, 2)
+    .forEach((x) => dazu({ art: 'tab', titel: x.titel, url: x.url, tabId: x.id, info: 'Zu Tab wechseln' }));
+  (z.einst.lesezeichen || []).filter((l) => passt(l.name, l.url)).slice(0, 3)
+    .forEach((l) => dazu({ art: 'lz', titel: l.name, url: l.url, info: 'Lesezeichen' }));
+  favoriten().filter((f) => passt(f.name, f.url)).slice(0, 2)
+    .forEach((f) => dazu({ art: 'fav', titel: f.name, url: f.url, info: 'Favorit' }));
+  vs.verlauf.forEach((v) => dazu({ art: 'verlauf', titel: v.titel, url: v.url, info: '' }));
+  vs.liste = liste.slice(0, 8);
+  if (vs.auswahl >= vs.liste.length) vs.auswahl = vs.liste.length - 1;
+  zeichneVorschlaege();
+}
+
+function zeichneVorschlaege() {
+  const box = teile.vbox;
+  box.hidden = !vs.offen || !vs.liste.length;
+  box.replaceChildren();
+  if (box.hidden) return;
+  vs.liste.forEach((v, i) => {
+    let sym;
+    if (v.art === 'suche') sym = el('span', { klasse: 'vsym' }, symbol('suche'));
+    else if (v.art === 'adresse') sym = el('span', { klasse: 'vsym' }, symbol('pfeil'));
+    else if (v.art === 'tab') sym = el('span', { klasse: 'vsym' }, symbol('raster'));
+    else sym = fav({ url: v.url, titel: v.titel, symbol: '' });
+    const zeile = el('div', { klasse: 'vpunkt' + (i === vs.auswahl ? ' an' : ''), role: 'option', 'aria-selected': i === vs.auswahl ? 'true' : 'false' },
+      sym,
+      el('span', { klasse: 'el vt', text: v.titel || v.url }),
+      v.url ? el('span', { klasse: 'el leise vu', text: v.url.replace(/^https?:\/\/(www\.)?/, '') }) : el('span', { klasse: 'vu' }),
+      v.info ? el('span', { klasse: 'vinfo', text: v.info }) : null);
+    // mousedown statt click, damit die Adresszeile den Fokus nicht vorher verliert
+    zeile.addEventListener('mousedown', (e) => { e.preventDefault(); waehleVorschlag(v); });
+    box.append(zeile);
+  });
+}
+
+function schliesseVorschlaege() {
+  vs.offen = false;
+  vs.auswahl = -1;
+  zeichneVorschlaege();
+  if (vs.ueber) { vs.ueber = false; sende('ueberlagerung', { an: false }); }
+}
+
+function waehleVorschlag(v) {
+  if (v.art === 'tab') sende('waehle', { id: v.tabId });
+  else sende('gehe', { text: v.url || v.text });
+  schliesseVorschlaege();
+  teile.adresse.blur();
 }
 
 function zeichneApps() {
@@ -455,12 +622,21 @@ function zeichneInhalt() {
   ueb.hidden = !zeigeUeb;
   fehler.hidden = !zeigeFehler;
   start.hidden = seite !== 'start';
-  ['einstellungen', 'verlauf', 'downloads'].forEach((n) => {
+  ['einstellungen', 'verlauf', 'downloads', 'lesezeichen'].forEach((n) => {
     const abschnitt = document.getElementById(n);
     const war = !abschnitt.hidden;
     abschnitt.hidden = seite !== n;
     if (!war && seite === n && n === 'verlauf') { teile.vSig = ''; }
+    if (!war && seite === n && n === 'lesezeichen') { teile.lSig = ''; }
   });
+  // Verschwommenes Bild der Seite, solange die Vorschläge darüber liegen
+  const schleier = document.getElementById('schleier');
+  const zeigeSchleier = !!(z.ueberlagert && tab && !tab.intern && !tab.fehler && !zeigeUeb);
+  schleier.hidden = !zeigeSchleier;
+  if (zeigeSchleier) {
+    const b = vorschauen.get(tab.id);
+    schleier.style.backgroundImage = b ? 'url("' + b + '")' : 'none';
+  }
   zeichneSeiten();
   if (zeigeUeb) zeichneUebersicht();
   if (zeigeFehler) {
@@ -589,6 +765,7 @@ function zeichneSeiten() {
   if (seite === 'einstellungen') zeichneEinstellungen();
   if (seite === 'verlauf') zeichneVerlauf();
   if (seite === 'downloads') zeichneDownloads();
+  if (seite === 'lesezeichen') zeichneLesezeichen();
 }
 
 function zeile(titel, text, steuerung) {
@@ -613,7 +790,7 @@ function zeichneEinstellungen() {
   });
   const schalter = (an, typ, name) => el('button', { klasse: 'tg' + (an ? ' an' : ''), 'aria-label': name, 'aria-pressed': an ? 'true' : 'false', klick: () => sende(typ) });
   const loesch = (was, text) => el('button', { klasse: 'knopf2' + (bestaetigung === was ? ' warn' : ''), text: loeschKnopfText(was, text), klick: () => bestaetige(was) });
-  const kuerzel = [['Strg+T', 'Neuer Tab'], ['Strg+W', 'Tab schließen'], ['Strg+Umschalt+T', 'Tab wieder öffnen'], ['Strg+L', 'Adresszeile'], ['Strg+Umschalt+A', 'Alle Tabs'], ['Strg+Tab', 'Nächster Tab'], ['Strg+H', 'Verlauf'], ['Strg+J', 'Downloads'], ['Strg+,', 'Einstellungen'], ['F5', 'Neu laden'], ['F11', 'Vollbild'], ['F12', 'Entwicklerwerkzeuge']];
+  const kuerzel = [['Strg+T', 'Neuer Tab'], ['Strg+W', 'Tab schließen'], ['Strg+Umschalt+T', 'Tab wieder öffnen'], ['Strg+L', 'Adresszeile'], ['Strg+F', 'Auf der Seite suchen'], ['Strg+D', 'Lesezeichen setzen'], ['Strg+Umschalt+O', 'Lesezeichen'], ['Strg+Umschalt+A', 'Alle Tabs'], ['Strg+Tab', 'Nächster Tab'], ['Strg+H', 'Verlauf'], ['Strg+J', 'Downloads'], ['Strg+,', 'Einstellungen'], ['F5', 'Neu laden'], ['F11', 'Vollbild'], ['F12', 'Entwicklerwerkzeuge']];
   const tasten = el('div', { klasse: 'tasten' });
   kuerzel.forEach((k) => tasten.append(el('span', { klasse: 'taste', text: k[0] }), el('span', { klasse: 'leise', text: k[1] })));
 
@@ -679,6 +856,38 @@ function zeichneVerlauf() {
     reihe.addEventListener('auxclick', (e) => { if (e.button === 1) sende('link', { url: v.url }); });
     gruppe.append(reihe);
   });
+}
+
+function zeichneLesezeichen() {
+  const liste = z.einst.lesezeichen || [];
+  const such = teile.lSuche.value.trim().toLowerCase();
+  const favUrls = new Set(favoriten().map((f) => f.url));
+  const sig = JSON.stringify(liste.map((l) => [l.url, l.name])) + '|' + such + '|' + Array.from(favUrls).join(',');
+  if (sig === teile.lSig) return;
+  teile.lSig = sig;
+  const treffer = such ? liste.filter((l) => ((l.name || '') + ' ' + l.url).toLowerCase().includes(such)) : liste;
+  teile.lZahl.textContent = liste.length ? treffer.length + ' Lesezeichen' : '';
+  teile.lListe.replaceChildren();
+  if (!treffer.length) {
+    teile.lListe.append(el('div', { klasse: 'leer', text: liste.length ? 'Nichts gefunden.' : 'Noch keine Lesezeichen. Klick auf den Stern in der Adresszeile oder drück Strg+D.' }));
+    return;
+  }
+  const gruppe = el('div', { klasse: 'vgruppe' });
+  treffer.forEach((l) => {
+    const istFav = favUrls.has(l.url);
+    const favK = el('span', { klasse: 'vknopf' + (istFav ? ' aus' : ''), role: 'button', tabindex: '0', title: istFav ? 'Ist schon ein Favorit' : 'Zu den Favoriten auf der Startseite', text: istFav ? 'Favorit' : '+ Favorit' });
+    favK.addEventListener('click', (e) => { e.stopPropagation(); if (!istFav) sende('favHinzu', { name: l.name, url: l.url }); });
+    const weg = el('span', { klasse: 'vweg', role: 'button', tabindex: '0', 'aria-label': 'Lesezeichen entfernen', title: 'Entfernen' }, symbol('x'));
+    weg.addEventListener('click', (e) => { e.stopPropagation(); sende('lesezeichen', { url: l.url }); });
+    const reihe = el('button', { klasse: 'vzeile', title: l.url, klick: () => sende('gehe', { text: l.url }) },
+      fav({ url: l.url, titel: l.name, symbol: '' }),
+      el('span', { klasse: 'el vtitel', text: l.name || l.url }),
+      el('span', { klasse: 'el leise vhost', text: host(l.url) }),
+      favK, weg);
+    reihe.addEventListener('auxclick', (e) => { if (e.button === 1) sende('link', { url: l.url }); });
+    gruppe.append(reihe);
+  });
+  teile.lListe.append(gruppe);
 }
 
 function groesse(bytes) {
@@ -754,5 +963,20 @@ window.glimm.bei('vorschau', (d) => {
 });
 
 window.glimm.bei('adresse-fokus', () => fokusAdresse());
+
+// Klick auf die verschwommene Seite oder Fensterwechsel schließt die Vorschläge
+document.getElementById('schleier').addEventListener('mousedown', () => { teile.adresse.blur(); schliesseVorschlaege(); });
+window.addEventListener('blur', () => { if (vs.offen) schliesseVorschlaege(); });
+
+window.glimm.bei('suche-fokus', () => {
+  findFokus = true;
+  if (!document.getElementById('findleiste').hidden) zeichneFind();
+});
+
+window.glimm.bei('vorschlaege', (d) => {
+  if (!d || !vs.offen || d.text !== vs.text) return;
+  vs.verlauf = Array.isArray(d.liste) ? d.liste : [];
+  baueVorschlaege();
+});
 
 sende('bereit');

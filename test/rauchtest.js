@@ -7,53 +7,57 @@ const path = require('path');
 module.exports = function rauchtest(g) {
   const ziel = process.env.GLIMM_TEST_ZIEL || '/tmp';
   const warte = (ms) => new Promise((r) => setTimeout(r, ms));
+  const ui = (code) => g.fenster().webContents.executeJavaScript(code);
   let nr = 0;
-  const schritt = async (name) => {
+  const schritt = async (name, extra) => {
     nr += 1;
     const z = g.zustand();
     const t = z.tabs.find((x) => x.id === z.aktiv);
-    console.log('SCHRITT', nr, name, JSON.stringify({ aktiv: t && [t.titel, t.intern, t.url, !!t.fehler, t.frage], tabs: z.tabs.length, dl: z.downloads.map((d) => [d.name, d.zustand]) }));
+    console.log('SCHRITT', nr, name, JSON.stringify(Object.assign({ aktiv: t && [t.titel, t.intern, t.suche], ueber: z.ueberlagert, tabs: z.tabs.map((x) => x.id) }, extra || {})));
     fs.writeFileSync(path.join(ziel, nr + '.marke'), name);
     await warte(700);
   };
   (async () => {
     try {
       await warte(2500);
-      await schritt('start');
-      g.befehl('favHinzu', { name: 'Kickbase', url: 'kickbase.com' });
-      g.befehl('favHinzu', { name: '', url: 'lootkurs.de' });
-      g.befehl('favWeg', { index: 2 });
-      g.befehl('favSchieben', { index: 0, richtung: 1 });
-      g.befehl('favHinzu', { name: 'kaputt', url: 'javascript:alert(1)' });
-      await warte(900);
-      console.log('FAVS', JSON.stringify(g.zustand().einst.favoriten));
-      await schritt('favoriten');
       const datei = path.join(ziel, 'testseite.html');
-      fs.writeFileSync(datei, '<title>Testseite</title><body style="margin:0;font:40px sans-serif;background:#cfe"><h1 style="padding:40px">Hallo Glimm</h1><script>navigator.geolocation.getCurrentPosition(function(){document.title="erlaubt"},function(){document.title="abgelehnt"})</script>');
+      fs.writeFileSync(datei, '<title>Testseite</title><body style="margin:0;font:22px sans-serif;background:#f4f1ea;color:#222"><div style="padding:40px;max-width:800px"><h1>Hallo Glimm</h1><p>Glimm ist ein Browser. Glimm hat Tabs. Hier steht das Wort Glimm noch einmal, und Glimm ein letztes Mal.</p></div>');
       g.befehl('gehe', { text: 'file://' + datei });
       await warte(1500);
-      await schritt('seite-mit-frage');
-      g.befehl('erlaubnis', { id: g.zustand().aktiv, ja: false });
-      await warte(800);
-      fs.writeFileSync(path.join(ziel, 'datei.txt'), 'x'.repeat(200000));
-      g.lade('file://' + path.join(ziel, 'datei.txt'));
-      await warte(1500);
-      g.befehl('seite', { name: 'downloads' });
-      await warte(1200);
-      await schritt('downloads');
-      g.befehl('seite', { name: 'verlauf' });
-      await warte(1200);
-      await schritt('verlauf');
-      g.befehl('seite', { name: 'einstellungen' });
-      await warte(1200);
-      await schritt('einstellungen');
-      g.befehl('suche', { id: 'duckduckgo' });
-      g.befehl('farbe', { id: 'privat', farbe: '#8FB8FF' });
+      // Suche auf der Seite
+      g.befehl('sucheOeffnen');
+      await warte(500);
+      await ui("const f=document.getElementById('finden'); f.value='Glimm'; f.dispatchEvent(new Event('input')); 1");
       await warte(900);
-      await schritt('einstellungen-geaendert');
-      g.befehl('uebersicht', { an: true });
+      const fokus = await ui('document.activeElement && document.activeElement.id');
+      await schritt('suche', { fokus: fokus });
+      g.befehl('sucheZu');
+      await warte(500);
+      // Lesezeichen und Vorschläge
+      g.befehl('lesezeichen', { url: 'https://github.com/sirseagull69/glimm' });
+      g.befehl('lesezeichen', { url: 'https://example.com/test-anleitung' });
+      await warte(400);
+      await ui("const a=document.querySelector('.adr input'); a.focus(); a.value='test'; a.dispatchEvent(new Event('input')); 1");
       await warte(1500);
-      await schritt('uebersicht');
+      const anzahl = await ui("document.querySelectorAll('.vpunkt').length");
+      await schritt('vorschlaege', { punkte: anzahl });
+      await ui("document.querySelector('.adr input').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' })); 1");
+      await warte(300);
+      console.log('AUSWAHL', await ui('vs.auswahl'));
+      await ui("document.querySelector('.adr input').dispatchEvent(new FocusEvent('blur')); 1");
+      await warte(900);
+      await schritt('nach-vorschlaegen');
+      // Tabs sortieren
+      g.befehl('neuerTab', {});
+      g.befehl('neuerTab', {});
+      await warte(600);
+      const ids = g.zustand().tabs.map((x) => x.id);
+      g.befehl('tabSchieben', { id: ids[2], vor: ids[0] });
+      await warte(400);
+      console.log('SORTIERT', JSON.stringify([ids, g.zustand().tabs.map((x) => x.id)]));
+      g.befehl('seite', { name: 'lesezeichen' });
+      await warte(1200);
+      await schritt('lesezeichen');
       console.log('FERTIG');
     } catch (e) {
       console.log('TESTFEHLER', e && e.stack || e);

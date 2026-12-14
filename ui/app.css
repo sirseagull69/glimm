@@ -303,3 +303,47 @@ svg { flex: none; }
 .favknoepfe { display: flex; justify-content: flex-end; gap: 8px; }
 .knopf2.voll { background: var(--a); color: #151214; font-weight: 700; }
 .knopf2.voll:hover { background: var(--a); filter: brightness(1.08); }
+
+/* ---------- Suche auf der Seite (Strg+F), Höhe wie HINWEIS in main.js ---------- */
+#findleiste { height: 44px; flex: none; display: flex; align-items: flex-start; padding: 0 10px 0 60px; background: var(--flaeche); animation: auf .2s both; }
+.hw.fl { flex: 0 1 560px; gap: 8px; padding-right: 4px; }
+.fl input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; user-select: text; }
+.fl input::placeholder { color: var(--leise); }
+.fzahl { font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fzahl.nix { color: #FF8A80; }
+.ib.klein { width: 28px; height: 28px; border-radius: 8px; }
+.ib.klein .ic, .fl .ib .ic { width: 15px; height: 15px; color: var(--text); }
+
+/* ---------- Lesezeichen-Stern ---------- */
+.stern { width: 28px; height: 28px; flex: none; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--leise); transition: color .2s, background .2s; }
+.stern:hover { background: var(--flaeche2); color: var(--text); }
+.adr .stern .ic { width: 16px; height: 16px; color: inherit; }
+.stern.voll { color: var(--a); }
+.adr .stern.voll .ic { fill: currentColor; animation: sternrein .4s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes sternrein { from { transform: scale(.4) rotate(-30deg); } to { transform: none; } }
+
+/* ---------- Vorschläge unter der Adresszeile ---------- */
+#zeile { position: relative; z-index: 5; }
+.adr { position: relative; }
+.vorschl { position: absolute; top: 42px; left: -1px; right: -1px; padding: 6px; border-radius: 16px; background: var(--flaeche); border: 1px solid var(--linie); box-shadow: 0 24px 60px rgba(0, 0, 0, .6); display: flex; flex-direction: column; gap: 2px; animation: auf .15s both; }
+.vpunkt { height: 40px; padding: 0 12px; border-radius: 10px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: background .12s; }
+.vpunkt:hover, .vpunkt.an { background: var(--flaeche2); }
+.vpunkt.an { box-shadow: inset 3px 0 0 var(--a); }
+.vsym { width: 16px; height: 16px; flex: none; display: flex; align-items: center; justify-content: center; }
+.adr .vsym .ic { width: 15px; height: 15px; color: var(--leise); }
+.vt { flex: 0 1 auto; max-width: 50%; font-weight: 500; }
+.vu { flex: 1; min-width: 0; font-size: 12px; }
+.vinfo { flex: none; font-size: 11.5px; color: var(--leise); padding: 2px 8px; border-radius: 8px; background: var(--flaeche2); white-space: nowrap; }
+.vpunkt.an .vinfo, .vpunkt:hover .vinfo { background: var(--flaeche3); }
+#schleier { position: absolute; inset: -40px; background-color: var(--grund); background-size: cover; background-position: top center; filter: blur(24px) brightness(.38); }
+
+/* ---------- Lesezeichen-Liste ---------- */
+.vknopf { flex: none; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 10px; background: var(--flaeche3); opacity: 0; transition: opacity .15s, background .15s; white-space: nowrap; }
+.vzeile:hover .vknopf, .vknopf:focus-visible { opacity: 1; }
+.vknopf:hover { background: var(--linie); }
+.vknopf.aus { color: var(--leise); cursor: default; background: transparent; }
+
+/* ---------- Tabs ziehen ---------- */
+.tab.zieht { opacity: .4; }
+.tab.ziel-l { box-shadow: inset 3px 0 0 var(--a); }
+.tab.ziel-r { box-shadow: inset -3px 0 0 var(--a); }

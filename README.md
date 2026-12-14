@@ -13,7 +13,10 @@ Die Datei ist nicht signiert. Windows zeigt deshalb beim ersten Start eine Smart
 ## Was Glimm kann
 
 - Tabs mit Titel, Seitensymbol, Lade- und Ton-Anzeige
-- Adresszeile mit Suche (Google), Zurück, Vorwärts, Neu laden
+- Adresszeile mit Vorschlägen beim Tippen (offene Tabs, Lesezeichen, Favoriten, Verlauf), Pfeiltasten zum Auswählen
+- Suche auf der Seite mit Strg+F, Trefferzähler und Springen mit Enter
+- Lesezeichen mit dem Stern in der Adresszeile oder Strg+D, eigene Lesezeichen-Seite mit Suche
+- Tabs per Ziehen sortieren
 - Startseite mit Favoriten, die du hinzufügen, entfernen und verschieben kannst (sie stehen auch in der Leiste links)
 - Tab-Übersicht mit Vorschaubildern, Gruppen nach Seite, Filtern und Suche
 - Einstellungen: Akzentfarbe, Suchmaschine, Tabs beim Start wiederherstellen, Werbeblocker, Verlauf, Cookies und Cache löschen
@@ -32,6 +35,9 @@ Die Datei ist nicht signiert. Windows zeigt deshalb beim ersten Start eine Smart
 | Strg+W | Tab schließen |
 | Strg+Umschalt+T | Geschlossenen Tab wieder öffnen |
 | Strg+L | Adresszeile |
+| Strg+F | Auf der Seite suchen |
+| Strg+D | Lesezeichen setzen oder entfernen |
+| Strg+Umschalt+O | Lesezeichen |
 | Strg+Umschalt+A | Tab-Übersicht |
 | Strg+Tab | Nächster Tab |
 | Strg+H | Verlauf |
@@ -45,7 +51,7 @@ Die Datei ist nicht signiert. Windows zeigt deshalb beim ersten Start eine Smart
 
 ## Was noch fehlt
 
-Lesezeichen, Passwörter, Chrome-Erweiterungen, automatische Updates.
+Passwörter, Chrome-Erweiterungen, automatische Updates.
 Der Werbeblocker ist bewusst simpel und kein Ersatz für eine richtige Filterliste.
 
 ## Selbst bauen

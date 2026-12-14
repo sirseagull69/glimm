@@ -19,7 +19,7 @@ const BEREICHE = [
 const HINWEIS = 44; // Höhe der Hinweisleiste für Erlaubnis-Fragen
 const START = 'glimm://start';
 // Eigene Seiten von Glimm, erreichbar unter glimm://name
-const SEITEN = { start: 'Neuer Tab', einstellungen: 'Einstellungen', verlauf: 'Verlauf', downloads: 'Downloads' };
+const SEITEN = { start: 'Neuer Tab', einstellungen: 'Einstellungen', verlauf: 'Verlauf', downloads: 'Downloads', lesezeichen: 'Lesezeichen' };
 const SUCHMASCHINEN = {
   google: { name: 'Google', url: 'https://www.google.com/search?q=' },
   duckduckgo: { name: 'DuckDuckGo', url: 'https://duckduckgo.com/?q=' },
@@ -33,7 +33,7 @@ const STANDARD_FAVORITEN = [
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice() };
+const einst = { suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [] };
 let verlaufListe = [];       // [{ url, titel, zeit }], neueste zuerst
 let verlaufTimer = null;
 const downloads = [];        // [{ id, name, pfad, url, empfangen, gesamt, zustand, zeit }]
@@ -47,6 +47,8 @@ let aktiv = null;            // ID des sichtbaren Tabs
 let naechsteId = 1;
 let bereich = 'privat';
 let uebersicht = false;      // Tab-Übersicht offen?
+let ueberlagert = false;     // Vorschläge der Adresszeile liegen über der Seite
+let ueberlagertWunsch = false;
 let geschlossen = [];        // zuletzt geschlossene Tabs
 let vollbildTab = null;
 let blockerAn = true;
@@ -280,6 +282,7 @@ function neuerTab(adresse, opt) {
     geblockt: 0,
     intern: seite || false,      // eigene Seite (start, einstellungen ...), von der Oberfläche gezeichnet
     frage: null,                 // offene Erlaubnis-Frage dieser Seite
+    suche: null,                 // Suche auf der Seite (Strg+F)
     schlafend: false,            // noch nicht geladen (nach Neustart)
     fehler: null
   };
@@ -356,6 +359,15 @@ function verdrahte(tab) {
     ordneAn();
     meldeZustand();
   });
+  wc.on('found-in-page', (_e, r) => {
+    if (!tab.suche || !r) return;
+    tab.suche.treffer = r.matches || 0;
+    tab.suche.aktiv = r.activeMatchOrdinal || 0;
+    meldeZustand();
+  });
+  wc.on('did-start-navigation', (details) => {
+    if (tab.suche && details && details.isMainFrame && !details.isSameDocument) { tab.suche.treffer = 0; tab.suche.aktiv = 0; }
+  });
   wc.on('audio-state-changed', (e) => { tab.ton = !!(e && e.audible); meldeZustand(); });
 
   wc.setWindowOpenHandler(({ url }) => {
@@ -424,6 +436,8 @@ function waehle(id) {
   bereich = tab.bereich;
   zuletztAktiv[bereich] = id;
   uebersicht = false;
+  ueberlagert = false;
+  ueberlagertWunsch = false;
   if (tab.schlafend) lade(tab, tab.url);
   ordneAn();
   meldeZustand();
@@ -494,14 +508,14 @@ function ordneAn() {
   const tab = tabs.get(aktiv);
   if (!tab) return;
   const [breite, hoehe] = fenster.getContentSize();
-  const verdeckt = uebersicht || tab.intern || tab.fehler || tab.schlafend;
+  const verdeckt = uebersicht || ueberlagert || tab.intern || tab.fehler || tab.schlafend;
   if (verdeckt) { tab.view.setVisible(false); return; }
   if (vollbildTab === tab.id) {
     if (typeof tab.view.setBorderRadius === 'function') tab.view.setBorderRadius(0);
     tab.view.setBounds({ x: 0, y: 0, width: breite, height: hoehe });
   } else {
     if (typeof tab.view.setBorderRadius === 'function') tab.view.setBorderRadius(ECKE);
-    const extra = tab.frage ? HINWEIS : 0;
+    const extra = (tab.frage ? HINWEIS : 0) + (tab.suche ? HINWEIS : 0);
     tab.view.setBounds({
       x: LINKS,
       y: OBEN + extra,
@@ -541,11 +555,12 @@ function zustand() {
     bereiche: BEREICHE.map((b) => ({ id: b.id, name: b.name, farbe: farben[b.id] })),
     aktiv: aktiv,
     uebersicht: uebersicht,
+    ueberlagert: ueberlagert,
     vollbild: vollbildTab !== null,
     maximiert: fenster ? fenster.isMaximized() : false,
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: einst.favoriten, lesezeichen: einst.lesezeichen },
     suchmaschinen: Object.keys(SUCHMASCHINEN).map((k) => ({ id: k, name: SUCHMASCHINEN[k].name })),
     downloads: downloads.slice(0, 60),
     downloadOrdner: app.getPath('downloads'),
@@ -557,7 +572,7 @@ function zustand() {
       return {
         id: t.id, bereich: t.bereich, titel: t.titel, url: t.intern === 'start' ? '' : t.url, symbol: t.symbol,
         laedt: t.laedt, ton: t.ton, geblockt: t.geblockt, intern: t.intern, schlafend: t.schlafend,
-        fehler: t.fehler, frage: t.frage ? t.frage.text : '', zurueck: v.zurueck, vor: v.vor
+        fehler: t.fehler, frage: t.frage ? t.frage.text : '', suche: t.suche, zurueck: v.zurueck, vor: v.vor
       };
     })
   };
@@ -606,6 +621,12 @@ function stelleWiederHer() {
   if (daten && daten.einst) {
     if (SUCHMASCHINEN[daten.einst.suche]) einst.suche = daten.einst.suche;
     if (typeof daten.einst.wiederherstellen === 'boolean') einst.wiederherstellen = daten.einst.wiederherstellen;
+    if (Array.isArray(daten.einst.lesezeichen)) {
+      einst.lesezeichen = daten.einst.lesezeichen
+        .filter((l) => l && typeof l.url === 'string' && /^https?:/i.test(l.url))
+        .map((l) => ({ name: String(l.name || hostVon(l.url)).slice(0, 120), url: l.url, zeit: Number(l.zeit) || 0 }))
+        .slice(0, 1000);
+    }
     if (Array.isArray(daten.einst.favoriten)) {
       einst.favoriten = daten.einst.favoriten.map((f) => f && favorit(f.name, f.url)).filter(Boolean).slice(0, 24);
     }
@@ -638,6 +659,54 @@ function oeffneSeite(name) {
   else neuerTab('glimm://' + name);
 }
 
+/* ---------- Suche auf der Seite (Strg+F) ---------- */
+
+function oeffneSuche() {
+  const tab = tabs.get(aktiv);
+  if (!tab || tab.intern || tab.fehler || uebersicht) return;
+  if (!tab.suche) tab.suche = { text: '', treffer: 0, aktiv: 0 };
+  ordneAn();
+  meldeZustand();
+  fenster.webContents.focus();
+  fenster.webContents.send('suche-fokus', null);
+}
+
+function schliesseSuche(tab) {
+  if (!tab || !tab.suche) return;
+  tab.suche = null;
+  try { tab.view.webContents.stopFindInPage('clearSelection'); } catch (e) { /* Seite ist weg */ }
+  ordneAn();
+  meldeZustand();
+  if (tab.id === aktiv && !tab.intern) tab.view.webContents.focus();
+}
+
+/* ---------- Vorschläge für die Adresszeile aus dem Verlauf ---------- */
+
+function vorschlaegeAusVerlauf(text) {
+  const t = String(text || '').trim().toLowerCase();
+  if (!t) return [];
+  const woerter = t.split(/\s+/);
+  const nachUrl = new Map();
+  verlaufListe.forEach((v) => {
+    const e = nachUrl.get(v.url);
+    if (e) { e.anzahl += 1; return; }
+    nachUrl.set(v.url, { url: v.url, titel: v.titel || hostVon(v.url), zeit: v.zeit, anzahl: 1 });
+  });
+  const jetzt = Date.now();
+  const treffer = [];
+  nachUrl.forEach((v) => {
+    const heu = (v.titel + ' ' + v.url).toLowerCase();
+    if (!woerter.every((w) => heu.includes(w))) return;
+    const h = hostVon(v.url).replace(/^www\./, '');
+    let punkte = Math.min(v.anzahl, 20) * 3 + Math.max(0, 30 - (jetzt - v.zeit) / 86400000);
+    if (h.startsWith(t)) punkte += 100;
+    else if (v.url.replace(/^https?:\/\/(www\.)?/, '').startsWith(t)) punkte += 60;
+    treffer.push({ url: v.url, titel: v.titel, punkte: punkte });
+  });
+  treffer.sort((a, b) => b.punkte - a.punkte);
+  return treffer.slice(0, 6).map((v) => ({ url: v.url, titel: v.titel }));
+}
+
 function loescheDaten(was) {
   if (was === 'verlauf' || was === 'alles') {
     verlaufListe = [];
@@ -667,6 +736,7 @@ function kuerzel(e) {
   if (taste === 'f11') { fenster.setFullScreen(!fenster.isFullScreen()); return true; }
   if (taste === 'f12' || (strg && e.shift && taste === 'i')) { if (wc && !tab.intern) wc.toggleDevTools(); return true; }
   if (taste === 'escape' && uebersicht) { zeigeUebersicht(false); return true; }
+  if (taste === 'escape' && tab && tab.suche) { schliesseSuche(tab); return true; }
   if (e.alt && taste === 'arrowleft') { if (wc && verlauf(wc).zurueck) wc.navigationHistory.goBack(); return true; }
   if (e.alt && taste === 'arrowright') { if (wc && verlauf(wc).vor) wc.navigationHistory.goForward(); return true; }
   if (!strg) return false;
@@ -677,6 +747,9 @@ function kuerzel(e) {
   if (taste === 'h') { oeffneSeite('verlauf'); return true; }
   if (taste === 'j') { oeffneSeite('downloads'); return true; }
   if (taste === ',') { oeffneSeite('einstellungen'); return true; }
+  if (taste === 'f') { oeffneSuche(); return true; }
+  if (taste === 'd') { befehl('lesezeichen', null); return true; }
+  if (e.shift && taste === 'o') { oeffneSeite('lesezeichen'); return true; }
   if (taste === 'w') { if (aktiv) schliesse(aktiv); return true; }
   if (taste === 'l') { fokusAdresse(); return true; }
   if (taste === 'tab') { nachbar(e.shift ? -1 : 1); return true; }
@@ -714,6 +787,8 @@ function befehl(typ, d) {
       if (!tab || !d) break;
       lade(tab, zuAdresse(d.text));
       uebersicht = false;
+      ueberlagert = false;
+      ueberlagertWunsch = false;
       ordneAn();
       meldeZustand();
       if (!tab.intern) tab.view.webContents.focus();
@@ -751,6 +826,62 @@ function befehl(typ, d) {
     case 'seite': if (d) { uebersicht = false; oeffneSeite(String(d.name)); } break;
     case 'link': if (d && /^https?:/i.test(String(d.url))) neuerTab(String(d.url)); break;
     case 'suche': if (d && SUCHMASCHINEN[d.id]) { einst.suche = d.id; meldeZustand(); merke(); } break;
+    case 'sucheOeffnen': oeffneSuche(); break;
+    case 'sucheZu': if (tab) schliesseSuche(tab); break;
+    case 'finden': {
+      if (!tab || !tab.suche || tab.intern) break;
+      const text = String((d && d.text) || '');
+      tab.suche.text = text;
+      if (!text) {
+        wc.stopFindInPage('clearSelection');
+        tab.suche.treffer = 0;
+        tab.suche.aktiv = 0;
+        meldeZustand();
+        break;
+      }
+      // findNext: true heißt bei Electron "neue Suche", false "weiter zum nächsten Treffer"
+      wc.findInPage(text, { forward: !(d && d.richtung === -1), findNext: !(d && d.weiter) });
+      break;
+    }
+    case 'ueberlagerung': {
+      const an = !!(d && d.an);
+      ueberlagertWunsch = an;
+      if (an && !ueberlagert) {
+        // Erst ein Bild der Seite holen, damit die Oberfläche es verschwommen dahinter zeigen kann
+        vorschau(tab).then(() => { ueberlagert = ueberlagertWunsch; ordneAn(); meldeZustand(); });
+      } else if (!an && ueberlagert) {
+        ueberlagert = false;
+        ordneAn();
+        meldeZustand();
+      }
+      break;
+    }
+    case 'vorschlaege':
+      if (d && fenster) fenster.webContents.send('vorschlaege', { text: String(d.text || ''), liste: vorschlaegeAusVerlauf(d.text) });
+      break;
+    case 'lesezeichen': {
+      const url = d && d.url ? String(d.url) : (tab && !tab.intern ? tab.url : '');
+      if (!/^https?:/i.test(url)) break;
+      const i = einst.lesezeichen.findIndex((l) => l.url === url);
+      if (i >= 0) einst.lesezeichen.splice(i, 1);
+      else {
+        const offen = reihenfolge.map((x) => tabs.get(x)).find((x) => x.url === url);
+        einst.lesezeichen.unshift({ name: String((offen && offen.titel) || hostVon(url)).slice(0, 120), url: url, zeit: Date.now() });
+        if (einst.lesezeichen.length > 1000) einst.lesezeichen.length = 1000;
+      }
+      meldeZustand();
+      merke();
+      break;
+    }
+    case 'tabSchieben': {
+      if (!d || !tabs.has(d.id) || d.id === d.vor) break;
+      reihenfolge = reihenfolge.filter((x) => x !== d.id);
+      const stelle = tabs.has(d.vor) ? reihenfolge.indexOf(d.vor) : reihenfolge.length;
+      reihenfolge.splice(stelle, 0, d.id);
+      meldeZustand();
+      merke();
+      break;
+    }
     case 'favHinzu': {
       const f = d && favorit(d.name, d.url);
       if (f && einst.favoriten.length < 24) { einst.favoriten.push(f); meldeZustand(); merke(); }

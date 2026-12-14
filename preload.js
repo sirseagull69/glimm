@@ -2,7 +2,7 @@
 // Die Oberfläche bekommt nur diese wenigen Funktionen, keinen Node-Zugriff.
 const { contextBridge, ipcRenderer } = require('electron');
 
-const KANAELE = ['zustand', 'vorschau', 'adresse-fokus'];
+const KANAELE = ['zustand', 'vorschau', 'adresse-fokus', 'vorschlaege', 'suche-fokus'];
 
 contextBridge.exposeInMainWorld('glimm', {
   // Befehl an den Hauptprozess schicken, z. B. sende('neuerTab', { url })
