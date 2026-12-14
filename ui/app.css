@@ -429,3 +429,8 @@ body.ruhig *, body.ruhig *::before, body.ruhig *::after { animation: none !impor
 .upd-t { font-size: 12px; color: var(--leise); }
 .upd-t.fehl { color: #E5484D; max-width: 260px; }
 .knopf2[disabled] { opacity: .5; pointer-events: none; }
+
+/* Flamme oben in der Leiste: Klick führt zur Startseite */
+.heim { display: flex; margin-bottom: 6px; padding: 4px; border-radius: 12px; transition: background .2s, transform .15s; }
+.heim:hover { background: var(--flaeche2); transform: translateY(-1px); }
+.heim:active { transform: scale(.94); }

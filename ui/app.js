@@ -221,7 +221,7 @@ function baue() {
 
   // App-Leiste
   const apps = document.getElementById('apps');
-  apps.append(el('span', { stil: { display: 'flex', 'margin-bottom': '6px' } }, logo(30)));
+  apps.append(el('button', { klasse: 'heim', 'aria-label': 'Startseite', title: 'Startseite', klick: () => sende('gehe', { text: 'glimm://start' }) }, logo(30)));
   teile.appLeiste = el('div', { klasse: 'appleiste' });
   teile.apps = [];
   apps.append(teile.appLeiste);
