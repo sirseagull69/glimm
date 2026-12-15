@@ -223,6 +223,25 @@ body.gerollt .kopf::before { border-bottom-color: var(--linie2); }
 .karte.klein .sym { width: 26px; height: 26px; color: var(--a); margin-bottom: 16px; }
 .karte.klein h3 { font-size: 18px; }
 
+/* Spotlights mit echten Bildschirmfotos */
+.spot { display: grid; grid-template-columns: 5fr 7fr; align-items: center; gap: 48px; margin-top: 96px; text-align: left; }
+.spot.umgekehrt { grid-template-columns: 7fr 5fr; }
+.spot.umgekehrt .spot-text { order: 2; }
+.spot-text h3 { font-size: clamp(28px, 3.4vw, 38px); line-height: 1.1; font-weight: 700; letter-spacing: -.025em; }
+.spot-text > p:not(.vorzeile) { margin: 14px 0 0; color: var(--leise); font-size: 17px; }
+.spot-bild { margin: 0; border-radius: var(--r6); overflow: hidden; border: 1px solid var(--linie); box-shadow: 0 30px 80px rgba(0, 0, 0, .5), 0 -10px 60px rgba(232, 96, 60, .07); }
+.spot-bild img { display: block; width: 100%; height: auto; }
+.spot-bild.karte-bild { border-radius: var(--r8); }
+
+/* Und außerdem */
+.mehr { margin-top: 96px; text-align: left; }
+.mehr-titel { text-align: center; font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+.mehr-gitter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 28px; margin-top: 28px; }
+.mehr-punkt { display: flex; gap: 14px; padding: 16px 6px; border-top: 1px solid var(--linie2); }
+.mehr-punkt .sym { width: 36px; height: 36px; padding: 8px; border-radius: var(--r4); background: var(--flaeche2); color: var(--a); stroke-width: 1.7; }
+.mehr-punkt h3 { font-size: 16px; font-weight: 600; }
+.mehr-punkt p { margin: 3px 0 0; font-size: 14px; color: var(--leise); }
+
 /* ---------- Designs ---------- */
 .designs { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 30px; }
 .design {
@@ -289,13 +308,16 @@ a.dl-neben:hover { color: var(--text); text-decoration: underline; text-underlin
   .gross-karten, .klein-karten { grid-template-columns: 1fr 1fr; }
   .gross-karten .karte:last-child { grid-column: 1 / -1; }
   .fakten { grid-template-columns: 1fr 1fr; row-gap: 22px; }
+  .spot, .spot.umgekehrt { grid-template-columns: 1fr; gap: 28px; margin-top: 72px; }
+  .spot.umgekehrt .spot-text { order: 0; }
+  .mehr-gitter { grid-template-columns: 1fr 1fr; }
   .fakten li:nth-child(3) { border-left: 0; }
   .kopf-links .breit-nur { display: none; }
 }
 @media (max-width: 640px) {
   .kopf-links { display: none; }
   .kopf .knopf-klein { margin-left: auto; }
-  .gross-karten, .klein-karten, .dl-karten { grid-template-columns: 1fr; }
+  .gross-karten, .klein-karten, .dl-karten, .mehr-gitter { grid-template-columns: 1fr; }
   .held { padding-top: 48px; }
   .held-text { font-size: 17px; }
   .fuss { flex-direction: column; align-items: flex-start; }
@@ -307,3 +329,4 @@ a.dl-neben:hover { color: var(--text); text-decoration: underline; text-underlin
   .zeigen { opacity: 1; transform: none; }
   html { scroll-behavior: auto; }
 }
+.spot ~ .klein-karten { margin-top: 96px; }
