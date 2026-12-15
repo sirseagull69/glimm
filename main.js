@@ -66,7 +66,7 @@ const VORLAGEN = [
 ];
 
 // Baukasten: wie Glimm aufgebaut ist (über glimm://anpassen einstellbar)
-const LAYOUT_STANDARD = { tabs: 'oben', seite: 'links', breite: 'kompakt', hintergrund: true, vor: true, neuLaden: true, stern: true, blocker: true, alleTabs: true, seitenKnoepfe: true };
+const LAYOUT_STANDARD = { tabs: 'oben', seite: 'links', breite: 'kompakt', hintergrund: true, vor: true, neuLaden: true, stern: true, blocker: true, alleTabs: true, seitenKnoepfe: true, teilen: true };
 const LAYOUT_WERTE = { tabs: ['oben', 'seitlich'], seite: ['links', 'rechts'], breite: ['kompakt', 'breit'] };
 function layoutGueltig(k, w) {
   if (!(k in LAYOUT_STANDARD)) return false;
@@ -80,7 +80,7 @@ const SUCHMASCHINEN = {
   startpage: { name: 'Startpage', url: 'https://www.startpage.com/do/search?q=' }
 };
 // Stand der Bau-Animation: erhöhen, wenn alle die Einrichtung mit neuem Aufbau noch einmal sehen sollen
-const BAU_STAND = 8;   // 8: lebendige Startseite (Uhr, Wetter, Tagesgruß, Funken); 7: Funken statt Glut-Tabs; 6: Glimm-Zeichen „Kohle“; 5: neues Design nach Nils' Vorlage (dunkel Standard, Inter); 4: neues Logo „Glutstein“ (zeichnet sich in der Bau-Animation ein); 3: KI-Seite kam dazu
+const BAU_STAND = 9;   // 9: geteilte Ansicht (Naht teilt die Bühne kurz in zwei Seiten); 8: lebendige Startseite (Uhr, Wetter, Tagesgruß, Funken); 7: Funken statt Glut-Tabs; 6: Glimm-Zeichen „Kohle“; 5: neues Design nach Nils' Vorlage (dunkel Standard, Inter); 4: neues Logo „Glutstein“ (zeichnet sich in der Bau-Animation ein); 3: KI-Seite kam dazu
 const STANDARD_FAVORITEN = [
   { name: 'GitHub', url: 'https://github.com' },
   { name: 'YouTube', url: 'https://www.youtube.com' },
@@ -88,6 +88,7 @@ const STANDARD_FAVORITEN = [
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
 const einst = { buehnen: [], buehneName: '', funkenAn: true, funkenBlase: true, suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'dunkel', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false,
+  paare: [],   // gemerkte Paare der geteilten Ansicht: [{ id, a: { name, url }, b: { name, url } }]
   ki: { standard: 'claude', zeigen: ['claude', 'chatgpt', 'gemini', 'lechat', 'perplexity', 'copilot'], breite: 'mittel', menue: true, offen: false },
   // Startseite: Uhr, Wetter, Tagesgruß und zuletzt gesammelte Funken (alles einzeln abschaltbar), Name für den Gruß, Ort fürs Wetter (null = ungefähr)
   start: { uhr: true, wetter: true, gruss: true, funken: true, name: '', ort: null } };
@@ -542,6 +543,9 @@ function neuerTab(adresse, opt) {
 function lade(tab, adresse) {
   const seite = seiteVon(adresse);
   if (seite) {
+    // In der geteilten Ansicht gibt es nur „Was kommt daneben?“ (die Startseite); alles andere bekommt den ganzen Platz
+    const p = partnerVon(tab);
+    if (p && (seite !== 'start' || p.intern)) entkoppeln(tab);
     beantworte(tab, false);
     tab.intern = seite;
     tab.url = 'glimm://' + seite;
@@ -656,6 +660,14 @@ function verdrahte(tab) {
   an('leave-html-full-screen', () => { vollbildTab = null; fenster.setFullScreen(false); ordneAn(); });
 
   an('context-menu', (_e, p) => zeigeMenue(tab, p));
+  // Geteilte Ansicht: Klick in die andere Seite gibt ihr den Fokus (Adresszeile zeigt dann sie)
+  an('focus', () => {
+    const p = partnerVon(tab);
+    if (!p || aktiv !== p.id || tabs.get(aktiv) !== p) return;
+    aktiv = tab.id;
+    zuletztAktiv[bereich] = tab.id;
+    meldeZustand(); merke();
+  });
 }
 
 function beantworte(tab, ja) {
@@ -693,7 +705,7 @@ function kiImMenue(tab) { return !!(einst.ki.menue && aktuellesF && aktuellesF.k
 function zeigeMenue(tab, p) {
   const wc = tab.view.webContents;
   const v = verlauf(wc);
-  const r = seitenRahmen();
+  const r = seitenRahmen(tab);
   const punkte = [];
   const kurz = (t) => { const s = String(t || '').trim().replace(/\s+/g, ' '); return s.length > 28 ? s.slice(0, 27) + '…' : s; };
   const funkeOk = !tab.privat && !tab.intern && einst.funkenAn;
@@ -701,6 +713,7 @@ function zeigeMenue(tab, p) {
   const funke = (d) => () => { nimm(f0); funkeSammeln(tab, d); };
   if (p.linkURL && /^https?:/i.test(p.linkURL)) {
     punkte.push({ text: 'Link in neuem Tab öffnen', sym: 'tabneu', tu: () => neuerTab(p.linkURL, { bereich: tab.bereich, aktivieren: false }) });
+    if (darfTeilen(tab)) punkte.push({ text: partnerVon(tab) ? 'Link in der anderen Seite öffnen' : 'Link daneben öffnen', sym: 'teilen', tu: () => { nimm(f0); teileMit(tab, p.linkURL, true); } });
     punkte.push({ text: 'Link in neuem Fenster öffnen', sym: 'fenster2', tu: () => (aktuellesF.privat ? privatesFenster(p.linkURL) : neuesFenster(p.linkURL)) });
     if (!aktuellesF.privat) punkte.push({ text: 'Link im privaten Fenster öffnen', sym: 'maske', tu: () => privatesFenster(p.linkURL) });
     punkte.push({ text: 'Link-Adresse kopieren', sym: 'kopie', tu: () => clipboard.writeText(p.linkURL) });
@@ -877,7 +890,9 @@ function waehle(id) {
   const tab = tabs.get(id);
   if (!tab) return;
   const alt = tabs.get(aktiv);
-  if (alt && alt.id !== id) { if (alt.intern) alt.view.setVisible(false); else parke(alt); }
+  const neuPartner = partnerVon(tab);
+  // Alter Tab (und sein Partner aus der geteilten Ansicht) geht aus dem Bild, außer er gehört zum neuen Paar
+  if (alt && alt.id !== id) [alt, partnerVon(alt)].forEach((t) => { if (!t || t === tab || t === neuPartner) return; if (t.intern) t.view.setVisible(false); else parke(t); });
   aktiv = id;
   bereich = tab.bereich;
   zuletztAktiv[bereich] = id;
@@ -886,6 +901,7 @@ function waehle(id) {
   ueberlagert = false;
   ueberlagertWunsch = false;
   if (tab.schlafend) lade(tab, tab.url);
+  if (neuPartner && neuPartner.schlafend) lade(neuPartner, neuPartner.url);
   ordneAn();
   meldeZustand();
   merke();
@@ -900,6 +916,9 @@ function schliesse(id) {
   }
   const imBereich = reihenfolge.filter((t) => tabs.get(t).bereich === tab.bereich);
   const stelle = imBereich.indexOf(id);
+  // Geteilte Ansicht: die andere Seite bleibt und füllt wieder den ganzen Platz
+  const partner = partnerVon(tab);
+  if (partner) { partner.partner = null; tab.partner = null; }
   beantworte(tab, false);
   reihenfolge = reihenfolge.filter((t) => t !== id);
   tabs.delete(id);
@@ -912,7 +931,8 @@ function schliesse(id) {
   if (aktiv === id) {
     aktiv = null;
     const rest = imBereich.filter((t) => t !== id);
-    if (rest.length) {
+    if (partner && tabs.has(partner.id)) waehle(partner.id);
+    else if (rest.length) {
       const offen = uebersicht;
       waehle(rest[Math.min(stelle, rest.length - 1)]);
       if (offen) { uebersicht = true; ordneAn(); }
@@ -1113,6 +1133,157 @@ function nachbar(schritt) {
   waehle(liste[(i + schritt + liste.length) % liste.length]);
 }
 
+/* ---------- Geteilte Ansicht: zwei Tabs nebeneinander ----------
+   tab.partner zeigt auf den anderen Tab (in beide Richtungen), tab.anteil (bei beiden gleich) ist der
+   Anteil der linken Seite an der Breite. Links ist, wer in der Reihenfolge vorne steht; die beiden stehen
+   in der Tableiste immer nebeneinander. aktiv ist die Seite mit dem Fokus, die Adresszeile zeigt sie.
+   Eine Seite darf die Startseite sein: dort zeichnet die Oberfläche „Was kommt daneben?“. */
+const TEIL_MIN = 0.2;
+const TEIL_MAX = 0.8;
+const MAX_PAARE = 12;
+function partnerVon(tab) {
+  if (!tab || !tab.partner) return null;
+  const p = tabs.get(tab.partner);
+  if (!p || p.partner !== tab.id || p.fenster !== tab.fenster || p.bereich !== tab.bereich) return null;
+  return p;
+}
+// { links, rechts } oder null
+function paarVon(tab) {
+  const p = partnerVon(tab);
+  if (!p) return null;
+  const f = fensterVon(tab);
+  const r = f === aktuellesF ? reihenfolge : (f ? f.reihenfolge : []);
+  return r.indexOf(tab.id) < r.indexOf(p.id) ? { links: tab, rechts: p } : { links: p, rechts: tab };
+}
+// Paare stehen in der Tableiste immer direkt nebeneinander (nach dem Ziehen wieder zusammenrücken)
+function paareZusammen() {
+  const gesehen = new Set();
+  reihenfolge.slice().forEach((id) => {
+    const t = tabs.get(id);
+    const p = partnerVon(t);
+    if (!p || gesehen.has(id)) return;
+    gesehen.add(id); gesehen.add(p.id);
+    reihenfolge = reihenfolge.filter((x) => x !== p.id);
+    reihenfolge.splice(reihenfolge.indexOf(id) + 1, 0, p.id);
+  });
+}
+// Teilung lösen. Die andere Seite verschwindet aus dem Bild, bleibt aber als Tab offen.
+function entkoppeln(tab) {
+  const p = partnerVon(tab);
+  if (tab) tab.partner = null;
+  if (!p) return null;
+  p.partner = null;
+  if (p.id !== aktiv) { if (p.intern) p.view.setVisible(false); else parke(p); }
+  return p;
+}
+function darfTeilen(t) { return !!t && (!t.intern || t.intern === 'start'); }
+// a links, b rechts. fokus: welche Seite danach aktiv ist
+function koppeln(a, b, fokus) {
+  if (!a || !b || a === b || a.fenster !== b.fenster || a.bereich !== b.bereich || a.privat !== b.privat) return false;
+  if (!darfTeilen(a) || !darfTeilen(b) || (a.intern && b.intern)) return false;
+  const leer = [];
+  [a, b].forEach((t) => {
+    const alt = partnerVon(t);
+    if (alt && alt !== a && alt !== b) { entkoppeln(t); if (alt.intern === 'start') leer.push(alt); }
+  });
+  a.partner = b.id; b.partner = a.id;
+  a.anteil = b.anteil = 0.5;
+  reihenfolge = reihenfolge.filter((x) => x !== b.id);
+  reihenfolge.splice(reihenfolge.indexOf(a.id) + 1, 0, b.id);
+  waehle((fokus || b).id);
+  // Leere „Was kommt daneben?“-Seiten, die dabei übrig bleiben, braucht niemand mehr
+  leer.forEach((t) => { if (tabs.has(t.id) && t.id !== aktiv && !partnerVon(t)) schliesse(t.id); });
+  return true;
+}
+// Neben dem Tab eine neue Seite aufmachen: mit Adresse direkt, sonst „Was kommt daneben?“
+function teileMit(tab, adresse, fokusBleibt) {
+  if (!darfTeilen(tab) || (tab.intern && !adresse)) return false;
+  const p = partnerVon(tab);
+  if (p) {
+    // Schon geteilt: die andere Seite zeigt die neue Adresse
+    if (adresse) { lade(p, adresse); if (!fokusBleibt) waehle(p.id); ordneAn(); meldeZustand(); merke(); }
+    return true;
+  }
+  const neu = neuerTab(adresse || START, { bereich: tab.bereich, aktivieren: false });
+  return koppeln(tab, neu, fokusBleibt ? tab : neu);
+}
+function teilungAufheben(tabArg) {
+  const tab = tabArg || tabs.get(aktiv);
+  const p = partnerVon(tab);
+  if (!p) return;
+  entkoppeln(tab);
+  // Eine noch leere „Was kommt daneben?“-Seite fällt weg
+  const leer = p.intern === 'start' ? p : (tab.intern === 'start' ? tab : null);
+  const bleibt = leer === tab ? p : tab;
+  if (aktiv !== bleibt.id && (aktiv === tab.id || aktiv === p.id)) waehle(bleibt.id);
+  if (leer) schliesse(leer.id);
+  ordneAn(); meldeZustand(); merke();
+}
+// Eine Seite des Paars durch einen anderen offenen Tab ersetzen (Wahl in „Was kommt daneben?“)
+function seiteErsetzen(alt, neu) {
+  const p = partnerVon(alt);
+  if (!p || !neu || neu === p || neu === alt) return;
+  const links = paarVon(alt).links === p;
+  entkoppeln(alt);
+  if (links) koppeln(p, neu, neu); else koppeln(neu, p, neu);
+  if (alt.intern === 'start' && tabs.has(alt.id) && !partnerVon(alt)) schliesse(alt.id);
+}
+function teilRahmen(paar, s) {
+  const a = Math.min(TEIL_MAX, Math.max(TEIL_MIN, paar.links.anteil || 0.5));
+  const lb = Math.round((s.b - RAND) * a);
+  return {
+    links: { x: s.x, y: s.y, width: lb, height: s.h },
+    rechts: { x: s.x + lb + RAND, y: s.y, width: Math.max(100, s.b - RAND - lb), height: s.h }
+  };
+}
+function ordnePaar(paar) {
+  const r = teilRahmen(paar, seitenRahmen());
+  const verdeckt = uebersicht || ueberlagert;
+  [['links', paar.links], ['rechts', paar.rechts]].forEach(([seite, t]) => {
+    if (verdeckt || t.intern || t.fehler || t.schlafend) { if (t.intern || t.schlafend) t.view.setVisible(false); else parke(t); return; }
+    clearTimeout(t.parkTimer);
+    if (typeof t.view.setBorderRadius === 'function') t.view.setBorderRadius(ECKE);
+    t.view.setBounds(r[seite]);
+    t.view.setVisible(true);
+  });
+}
+// Für die Oberfläche: das sichtbare Paar mit den Rahmen beider Seiten (Fensterkoordinaten)
+function teilungStand() {
+  const t = tabs.get(aktiv);
+  const paar = t && vollbildTab === null && fenster ? paarVon(t) : null;
+  if (!paar) return null;
+  return { links: paar.links.id, rechts: paar.rechts.id, anteil: paar.links.anteil || 0.5, rahmen: teilRahmen(paar, seitenRahmen()) };
+}
+// Gemerkte Paare: zwei Adressen, die man mit einem Klick wieder nebeneinander öffnet (wird mit Sync abgeglichen)
+function pruefePaare(liste) {
+  if (!Array.isArray(liste)) return [];
+  const seite = (x) => (x && typeof x === 'object' ? favorit(x.name, x.url) : null);
+  return liste.map((p) => {
+    const a = seite(p && p.a), b = seite(p && p.b);
+    return a && b ? { id: /^[a-z0-9]{4,16}$/i.test(String(p.id || '')) ? p.id : crypto.randomBytes(4).toString('hex'), a: a, b: b } : null;
+  }).filter(Boolean).slice(0, MAX_PAARE);
+}
+function paarMerken() {
+  const paar = paarVon(tabs.get(aktiv));
+  if (!paar || ![paar.links, paar.rechts].every((t) => !t.intern && !t.fehler && /^https?:/i.test(t.url))) return false;
+  // Kurzer Name: Titel bis zum ersten „ – “ oder „ | “ (meist steht dahinter nur der Seitenname)
+  const kurz = (t) => { const k = String(t.titel || '').split(/\s[–—|·-]\s/)[0].trim(); return k.length > 24 ? k.slice(0, 23) + '…' : k || hostVon(t.url).replace(/^www\./, ''); };
+  const neu = { a: favorit(kurz(paar.links), paar.links.url), b: favorit(kurz(paar.rechts), paar.rechts.url) };
+  if (!neu.a || !neu.b) return false;
+  einst.paare = einst.paare.filter((x) => !(gleicheUrl(x.a.url, neu.a.url) && gleicheUrl(x.b.url, neu.b.url)));
+  einst.paare.unshift({ id: crypto.randomBytes(4).toString('hex'), a: neu.a, b: neu.b });
+  einst.paare = einst.paare.slice(0, MAX_PAARE);
+  meldeZustand(); merke();
+  return true;
+}
+function paarOeffnen(id) {
+  const g = einst.paare.find((x) => x.id === id);
+  if (!g) return;
+  const a = neuerTab(g.a.url, { bereich: bereich, aktivieren: false });
+  const b = neuerTab(g.b.url, { bereich: bereich, aktivieren: false });
+  koppeln(a, b, a);
+}
+
 /* ---------- Anordnung: wo liegt die Webseite im Fenster ---------- */
 
 // Muss zu den Maßen in app.css passen (#apps-Breite, Höhe von #leiste und #zeile)
@@ -1172,7 +1343,14 @@ async function kiAuftrag(was, auswahlText, tabArg) {
   if (!f.ki.offen) kiSchalten(true);
   let text = '';
   let senden = true;
-  if (was === 'zusammenfassen' || was === 'seite') {
+  if (was === 'vergleichen') {
+    // Geteilte Ansicht: beide Seiten lesen und vergleichen lassen
+    const paar = paarVon(tab);
+    const [s1, s2] = paar ? await Promise.all([seiteFuerKi(paar.links), seiteFuerKi(paar.rechts)]) : [null, null];
+    if (!s1 || !s2 || !s1.text || !s2.text) { nimm(f); ki.melde(f, 'Zum Vergleichen müssen beide Seiten normale Webseiten sein.', 6000); return; }
+    const teil = (n, x) => 'Seite ' + n + ' – Titel: ' + x.titel + '\nAdresse: ' + x.url + '\n---\n' + x.text.slice(0, 14000) + '\n---';
+    text = 'Vergleiche diese zwei Webseiten auf Deutsch: erst je ein Satz, worum es geht, dann Gemeinsamkeiten und Unterschiede als kurze Liste und zum Schluss, was wofür besser passt.\n\n' + teil(1, s1) + '\n\n' + teil(2, s2);
+  } else if (was === 'zusammenfassen' || was === 'seite') {
     const s = await seiteFuerKi(tab);
     if (!s || !s.text) { nimm(f); ki.melde(f, 'Diese Seite kann ' + k.name + ' nicht lesen. Öffne eine normale Webseite.', 6000); return; }
     const kopf = 'Titel: ' + s.titel + '\nAdresse: ' + s.url + '\n\n---\n' + s.text + '\n---';
@@ -1242,9 +1420,8 @@ function parke(tab) {
   tab.parkTimer = setTimeout(() => {
     const f = fensterVon(tab);
     if (!f || !tabs.has(tab.id)) return;
-    const istAktiv = f === aktuellesF ? aktiv === tab.id : f.aktiv === tab.id;
-    const sichtbar = istAktiv && tab.view.getBounds().x > -10000;
-    if (!sichtbar) tab.view.setVisible(false);
+    // Noch (oder wieder) im Bild, z. B. als zweite Seite der geteilten Ansicht: stehen lassen
+    if (tab.view.getBounds().x <= -10000) tab.view.setVisible(false);
   }, 6000);
 }
 
@@ -1254,6 +1431,11 @@ function ordneAn() {
   ordneKi();
   const tab = tabs.get(aktiv);
   if (!tab) return;
+  const paar = vollbildTab === null ? paarVon(tab) : null;
+  if (paar) { ordnePaar(paar); return; }
+  // Vollbild-Video aus einer geteilten Ansicht: die andere Seite aus dem Weg nehmen
+  const p = partnerVon(tab);
+  if (p) { if (p.intern) p.view.setVisible(false); else parke(p); }
   const [breite, hoehe] = fenster.getContentSize();
   const verdeckt = uebersicht || ueberlagert || tab.intern || tab.fehler || tab.schlafend;
   if (verdeckt) { if (tab.intern || tab.schlafend) tab.view.setVisible(false); else parke(tab); return; }
@@ -1326,8 +1508,9 @@ function zustand() {
     laden: (() => { const t = tabs.get(aktiv); return !!(t && t.laedt && !t.intern); })(),
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, funkenAn: einst.funkenAn, funkenBlase: einst.funkenBlase, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki, start: einst.start },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, paare: einst.paare, funkenAn: einst.funkenAn, funkenBlase: einst.funkenBlase, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki, start: einst.start },
     wetter: einst.start.wetter ? wetterStand : null,
+    teilung: uebersicht ? null : teilungStand(),
     konnektor: konnektorStand(),
     ki: ki.stand(aktuellesF, kiSichtbar()),
     sync: sync.stand(),
@@ -1344,7 +1527,7 @@ function zustand() {
       const t = tabs.get(id);
       const v = t.intern || t.schlafend ? { zurueck: false, vor: false } : verlauf(t.view.webContents);
       return {
-        id: t.id, bereich: t.bereich, titel: t.titel, url: t.intern === 'start' ? '' : t.url, symbol: t.symbol,
+        id: t.id, bereich: t.bereich, titel: t.titel, url: t.intern === 'start' ? '' : t.url, symbol: t.symbol, partner: (partnerVon(t) || {}).id || 0,
         laedt: t.laedt, ton: t.ton, geblockt: t.geblockt, intern: t.intern, schlafend: t.schlafend,
         fehler: t.fehler, frage: t.frage ? t.frage.text : '', suche: t.suche, zurueck: v.zurueck, vor: v.vor
       };
@@ -1417,9 +1600,12 @@ function speichere() {
       max: f.win.isMaximized(),
       bereich: f.bereich,
       aktiv: f.reihenfolge.indexOf(f.aktiv),
-      tabs: f.reihenfolge.filter((id) => tabs.has(id)).map((id) => {
+      tabs: f.reihenfolge.filter((id) => tabs.has(id)).map((id, i, liste) => {
         const t = tabs.get(id);
-        return { url: t.url, titel: t.titel, bereich: t.bereich };
+        const p = partnerVon(t);
+        // Geteilte Ansicht: Stelle des Partners in dieser Liste und Breite der linken Seite
+        const paar = p ? { paar: liste.indexOf(p.id), anteil: t.anteil || 0.5 } : {};
+        return Object.assign({ url: t.url, titel: t.titel, bereich: t.bereich }, paar);
       })
     }))
   };
@@ -1487,6 +1673,7 @@ function ladeSitzung() {
     if (daten.einst.ki && typeof daten.einst.ki === 'object') kiEinstLesen(daten.einst.ki, true);
     startEinstLesen(daten.einst.start);
     if (daten.einst.vereint === true) einst.vereint = true;
+    if (Array.isArray(daten.einst.paare)) einst.paare = pruefePaare(daten.einst.paare);
     if (/^#[0-9a-f]{6}$/i.test(String(daten.einst.eigeneFarbe || ''))) einst.eigeneFarbe = daten.einst.eigeneFarbe;
     if (DESIGN_FARBE[daten.einst.design]) einst.design = daten.einst.design;
     if (['immer', 'system', 'aus'].includes(daten.einst.animationen)) einst.animationen = daten.einst.animationen;
@@ -1532,12 +1719,24 @@ function stelleWiederHer(daten) {
     if (!g || !Array.isArray(g.tabs) || !g.tabs.length) return;
     erstelleFenster({ bounds: rahmenSichtbar(g.bounds) ? g.bounds : null, max: !!g.max, bereich: gibtBuehne(g.bereich) ? g.bereich : 'privat' });
     const ids = [];
-    g.tabs.forEach((t) => {
+    const nachStelle = new Map();   // Stelle in der gespeicherten Liste -> neuer Tab
+    g.tabs.forEach((t, i) => {
       if (!t || typeof t.url !== 'string') return;
       const b = gibtBuehne(t.bereich) ? t.bereich : 'privat';
       const ok = seiteVon(t.url) || erlaubteAdresse(t.url);
-      ids.push(neuerTab(ok ? t.url : START, { bereich: b, aktivieren: false, schlafend: true, titel: String(t.titel || '') }).id);
+      const neu = neuerTab(ok ? t.url : START, { bereich: b, aktivieren: false, schlafend: true, titel: String(t.titel || '') });
+      nachStelle.set(i, neu);
+      ids.push(neu.id);
     });
+    // Geteilte Ansichten wieder zusammenstecken (nur wenn beide Seiten aufeinander zeigen)
+    g.tabs.forEach((t, i) => {
+      const a = nachStelle.get(i), b = t && Number.isInteger(t.paar) ? nachStelle.get(t.paar) : null;
+      const zurueck = b && g.tabs[t.paar] && g.tabs[t.paar].paar === i;
+      if (!a || !b || !zurueck || a.partner || b.partner || !darfTeilen(a) || !darfTeilen(b) || (a.intern && b.intern) || a.bereich !== b.bereich) return;
+      a.partner = b.id; b.partner = a.id;
+      a.anteil = b.anteil = Math.min(TEIL_MAX, Math.max(TEIL_MIN, Number(t.anteil) || 0.5));
+    });
+    paareZusammen();
     if (!ids.length) neuerTab(START, { bereich: bereich });
     else waehle(ids[g.aktiv] || ids[0]);
     irgendwas = true;
@@ -1682,6 +1881,7 @@ function kuerzel(e) {
 
   if (e.shift && taste === 'a') { zeigeUebersicht(!uebersicht); return true; }
   if (e.shift && taste === 'k') { kiSchalten(); return true; }
+  if (e.shift && taste === 's') { if (partnerVon(tab)) teilungAufheben(tab); else teileMit(tab); return true; }
   if (e.shift && taste === 't') { oeffneGeschlossen(0); return true; }
   if (taste === 't') { neuerTab(START); fokusAdresse(); return true; }
   if (taste === 'n' && e.shift) { privatesFenster(); return true; }
@@ -1953,7 +2153,55 @@ function befehl(typ, d) {
         if (!aktuellesF.ki.offen) kiSchalten(true); else { ordneAn(); meldeZustand(); }
       }
       break;
-    case 'kiAuftrag': if (d && ['zusammenfassen', 'seite', 'erklaeren', 'fragen', 'uebersetzen', 'frage'].includes(d.was)) kiAuftrag(d.was, d.text); break;
+    case 'kiAuftrag': if (d && ['zusammenfassen', 'seite', 'erklaeren', 'fragen', 'uebersetzen', 'frage', 'vergleichen'].includes(d.was)) kiAuftrag(d.was, d.text); break;
+    // Geteilte Ansicht
+    case 'teilen': {
+      // id auf mit gezogen (oder „Neben aktuellem Tab zeigen“): mit links, id rechts. Ohne alles: umschalten
+      const a = d && tabs.get(d.mit), b = d && tabs.get(d.id);
+      if (a && b) { if (partnerVon(a) === b) break; koppeln(a, b, b); }
+      else if (b && b.id !== aktiv) koppeln(tab, b, b);
+      else if (partnerVon(tab)) teilungAufheben(tab);
+      else teileMit(tab);
+      break;
+    }
+    case 'teilenAuf': teilungAufheben(d && tabs.get(d.id)); break;
+    case 'teilung': {
+      const p = partnerVon(tab);
+      const a = d && Number(d.anteil);
+      if (!p || !Number.isFinite(a)) break;
+      tab.anteil = p.anteil = Math.min(TEIL_MAX, Math.max(TEIL_MIN, a));
+      ordneAn(); meldeZustand();
+      if (d.fertig) merke();
+      break;
+    }
+    case 'teilenTauschen': {
+      const paar = paarVon(tab);
+      if (!paar) break;
+      reihenfolge = reihenfolge.filter((x) => x !== paar.links.id);
+      reihenfolge.splice(reihenfolge.indexOf(paar.rechts.id) + 1, 0, paar.links.id);
+      paar.links.anteil = paar.rechts.anteil = 1 - (paar.links.anteil || 0.5);
+      ordneAn(); meldeZustand(); merke();
+      break;
+    }
+    case 'teilenWahl': {
+      // In „Was kommt daneben?“ einen offenen Tab gewählt
+      const leer = d && tabs.get(d.seite), neu = d && tabs.get(d.id);
+      if (leer && neu && leer.intern === 'start' && neu.bereich === leer.bereich && neu.fenster === leer.fenster) seiteErsetzen(leer, neu);
+      break;
+    }
+    case 'teilenGehe': {
+      const leer = d && tabs.get(d.seite);
+      if (!leer || !partnerVon(leer) || !String(d.text || '').trim()) break;
+      const ziel = zuAdresse(String(d.text).slice(0, 4000));
+      if (seiteVon(ziel)) break;
+      lade(leer, ziel);
+      waehle(leer.id);
+      leer.view.webContents.focus();
+      break;
+    }
+    case 'paarMerken': paarMerken(); break;
+    case 'paarOeffnen': if (d) paarOeffnen(String(d.id)); break;
+    case 'paarWeg': if (d) { einst.paare = einst.paare.filter((x) => x.id !== d.id); meldeZustand(); merke(); } break;
     case 'kiMenue': if (d) kiMenue(Number(d.x) || 0, Number(d.y) || 0); break;
     case 'kiNeuLaden': if (aktuellesF.ki) { ki.zeigeStart(aktuellesF, aktuellesF.ki.wahl); meldeZustand(); } break;
     case 'kiBau': if (aktuellesF.ki) { aktuellesF.ki.bau = !!(d && d.an); ordneAn(); } break;
@@ -2033,6 +2281,8 @@ function befehl(typ, d) {
       reihenfolge = reihenfolge.filter((x) => x !== d.id);
       const stelle = tabs.has(d.vor) ? reihenfolge.indexOf(d.vor) : reihenfolge.length;
       reihenfolge.splice(stelle, 0, d.id);
+      paareZusammen();
+      ordneAn();
       meldeZustand();
       merke();
       break;
@@ -2311,16 +2561,20 @@ function schwebeVon(f) {
 function schwebeNachOben(f) {
   if (f && f.schwebe && f.win && !f.win.isDestroyed()) f.win.contentView.addChildView(f.schwebe.view);
 }
-// Bereich der Webseite im Fenster (wie in ordneAn)
-function seitenRahmen() {
+// Bereich der Webseite im Fenster (wie in ordneAn). Mit Tab: in der geteilten Ansicht nur seine Hälfte
+function seitenRahmen(tab) {
   const [breite, hoehe] = fenster.getContentSize();
   const r = rahmen();
-  return { x: r.x, y: r.y, b: Math.max(100, breite - r.leiste - RAND - r.ki), h: Math.max(100, hoehe - r.y - RAND), fb: breite, fh: hoehe };
+  const s = { x: r.x, y: r.y, b: Math.max(100, breite - r.leiste - RAND - r.ki), h: Math.max(100, hoehe - r.y - RAND), fb: breite, fh: hoehe };
+  const paar = tab && vollbildTab === null ? paarVon(tab) : null;
+  if (!paar) return s;
+  const h = teilRahmen(paar, s)[paar.links === tab ? 'links' : 'rechts'];
+  return { x: h.x, y: h.y, b: h.width, h: h.height, fb: breite, fh: hoehe };
 }
 // Was die Schwebe im aktuellen Fenster zeigen soll
 function schwebeStand() {
   const tab = tabs.get(aktiv);
-  const s = seitenRahmen();
+  const s = seitenRahmen(tab);
   const webseite = !!(tab && !tab.intern && !tab.fehler && !tab.schlafend && !uebersicht && !ueberlagert && vollbildTab === null);
   const frage = webseite && tab.frage ? { art: tab.frage.art || 'frage', text: tab.frage.text, ja: tab.frage.ja || 'Erlauben', nein: tab.frage.nein || 'Ablehnen' } : null;
   const dl = aktuellesF.dlPop ? downloads.filter((x) => x.popup).slice(0, 3).map((x) => ({ id: x.id, name: x.name, empfangen: x.empfangen, gesamt: x.gesamt, zustand: x.zustand })) : [];
@@ -2384,6 +2638,8 @@ function verschiebeTab(id, ziel, vor) {
   const quelle = fensterVon(tab);
   if (!tab || !quelle || !ziel || quelle === ziel || !!quelle.privat !== !!ziel.privat) return;
   nimm(quelle);
+  // Geteilte Ansicht: nur dieser Tab zieht um, die andere Seite bleibt hier
+  if (partnerVon(tab)) { const p = entkoppeln(tab); if (p && aktiv === id) waehle(p.id); }
   try { fenster.contentView.removeChildView(tab.view); } catch (e) { /* egal */ }
   tab.view.setVisible(false);
   const stelle = reihenfolge.indexOf(id);
@@ -2531,6 +2787,7 @@ function syncLies() {
       einstellungen: { suche: einst.suche, blockerAn: blockerAn },
       ki: { standard: einst.ki.standard, zeigen: einst.ki.zeigen, breite: einst.ki.breite, menue: einst.ki.menue },
       startseite: einst.start,
+      paare: einst.paare,
       // Bühnen mit Design, Apps und Favoriten (Tabs bleiben auf jedem PC für sich)
       buehnen: { name: einst.buehneName, liste: einst.buehnen, funkenAn: einst.funkenAn, funkenBlase: einst.funkenBlase, farben: Object.fromEntries(einst.buehnen.map((b) => [b.id, farben[b.id]])) }
     },
@@ -2558,6 +2815,7 @@ function syncUebernimm(r) {
     if (typeof e.blockerAn === 'boolean') blockerAn = e.blockerAn;
   }
   if (r.bloecke.ki && typeof r.bloecke.ki === 'object') kiEinstLesen(r.bloecke.ki, false);
+  if (Array.isArray(r.bloecke.paare)) einst.paare = pruefePaare(r.bloecke.paare);
   if (r.bloecke.startseite && typeof r.bloecke.startseite === 'object') {
     const ortVorher = JSON.stringify(einst.start.ort);
     startEinstLesen(r.bloecke.startseite);
@@ -2779,6 +3037,7 @@ function stelleMenue() {
       p('Neu laden', 'Cmd+R', () => { const t = tabs.get(aktiv); if (t && !t.intern) t.view.webContents.reload(); }),
       p('Alle Tabs', 'Shift+Cmd+A', () => zeigeUebersicht(!uebersicht)),
       p('KI-Seite', 'Shift+Cmd+K', () => kiSchalten()),
+      p('Geteilte Ansicht', 'Shift+Cmd+S', () => { const t = tabs.get(aktiv); if (partnerVon(t)) teilungAufheben(t); else teileMit(t); }),
       { type: 'separator' },
       p('Vergrößern', 'Cmd+Plus', () => { const t = tabs.get(aktiv); if (t && !t.intern) t.view.webContents.setZoomLevel(Math.min(t.view.webContents.getZoomLevel() + 0.5, 4)); }),
       p('Verkleinern', 'Cmd+-', () => { const t = tabs.get(aktiv); if (t && !t.intern) t.view.webContents.setZoomLevel(Math.max(t.view.webContents.getZoomLevel() - 0.5, -3)); }),

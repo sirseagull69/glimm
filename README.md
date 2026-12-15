@@ -63,6 +63,21 @@ Unter den Favoriten liegen die drei zuletzt gesammelten Funken.
   Ohne eigenen Ort bestimmt Glimm die Stadt grob über die IP-Adresse (get.geojs.io).
 - Test: `GLIMM_TEST_DATEI=./test/startseite.js` mit `GLIMM_WETTER_TEST='{"ort":"Berlin","temp":4,"code":3,"tag":true,"max":6,"min":1,"regen":40}'` (kein Netz nötig).
 
+## Geteilte Ansicht
+
+Zwei Webseiten nebeneinander in einem Tab, z. B. Rezept und Einkaufsliste oder zwei Shops zum Vergleichen.
+
+- **Starten:** Knopf mit den zwei Rechtecken in der Adresszeile, **Strg+Umschalt+S** (Mac ⇧⌘S), einen Tab auf die **Mitte** eines anderen ziehen,
+  Rechtsklick auf einen Tab („Neben aktuellem Tab zeigen“) oder Rechtsklick auf einen Link („Link daneben öffnen“).
+- Ist eine Seite noch leer, zeigt sie **„Was kommt daneben?“**: offene Tabs, Seiten aus den Funken, Favoriten und ein Suchfeld.
+- **Trenner** in der Mitte ziehen ändert die Breite, Doppelklick macht beide gleich breit, Pfeiltasten gehen auch. Klick in eine Seite gibt ihr den Fokus, die Adresszeile zeigt dann sie.
+- Menü am Knopf (oder Rechtsklick auf den Trenner): Seiten tauschen, gleich breit, **beide Seiten mit der KI vergleichen**, **als Paar merken**, Teilung aufheben.
+  Gemerkte Paare öffnen sich dort mit einem Klick wieder nebeneinander und werden mit dem Sync abgeglichen.
+- In der Tableiste hängen die beiden Tabs an einem feinen Faden in der Akzentfarbe. Geteilte Ansichten bleiben nach dem Neustart erhalten.
+- Eine Glimm-Seite (Einstellungen, Verlauf …) in einer Hälfte hebt die Teilung auf, Schließen einer Seite lässt die andere stehen.
+- Technik: `tab.partner` und `tab.anteil` in `main.js` (Abschnitt „Geteilte Ansicht“), die Oberfläche zeichnet Fuge, Trenner und „Was kommt daneben?“ aus `zustand.teilung`.
+- Test: `GLIMM_TEST_DATEI=./test/teilen.js` (eigener Webserver Port 8769, zieht den Trenner mit `xdotool`).
+
 ## Funken
 
 Text, Bilder und Links von jeder Seite mit einem Klick sammeln – die Sammlung liegt hinter dem Funken-Knopf in der Adresszeile.
@@ -158,6 +173,7 @@ Glimm kann Chrome-Erweiterungen (Manifest V3) aus dem Chrome Web Store installie
 | Strg+Umschalt+O | ⇧⌘O | Lesezeichen |
 | Strg+Umschalt+A | ⇧⌘A | Tab-Übersicht |
 | Strg+Umschalt+K | ⇧⌘K | KI-Seite |
+| Strg+Umschalt+S | ⇧⌘S | Geteilte Ansicht an/aus |
 | Strg+Tab | ⌃Tab, ⇧⌘] oder ⌥⌘→ | Nächster Tab |
 | – | ⌘1 … ⌘9 | Tab 1 … 8, letzter Tab |
 | Strg+H | ⌘Y | Verlauf |

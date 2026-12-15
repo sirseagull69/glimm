@@ -76,7 +76,8 @@ const SYMBOLE = {
   hoch: 'M6 15l6-6 6 6',
   funken: 'M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1M12 10.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z',
   buehne: 'M3 5h18M3 19h18M5 5v14M19 5v14M5 5c1.5 4 3.8 6 7 6s5.5-2 7-6',
-  ab: 'M6 9l6 6 6-6'
+  ab: 'M6 9l6 6 6-6',
+  teilen: 'M3.5 5.5h7.5v13H3.5zM13 5.5h7.5v13H13z',
 };
 const PALETTE = ['#E8603C', '#8FB8FF', '#8EDDB0', '#F5C451', '#C9A7FF'];
 const AKZENTE = [
@@ -405,11 +406,12 @@ function baue() {
   teile.ladebalken = el('div', { klasse: 'ladebalken', 'aria-hidden': 'true' }, el('i'));
   teile.privatHinweis = el('span', { klasse: 'pille privatpille', title: 'Privates Fenster: kein Verlauf, keine Cookies nach dem Schließen' }, symbol('maske'), 'Privat');
   teile.kiKnopf = el('button', { klasse: 'pille kiknopf', klick: () => sende('ki') });
+  teile.teilenK = el('button', { klasse: 'ib teilenk', 'aria-label': 'Geteilte Ansicht', 'aria-haspopup': 'dialog', title: 'Geteilte Ansicht: zwei Seiten nebeneinander (Strg+Umschalt+S)', klick: (e) => teilenMenue(e) }, el('span', { klasse: 'teilbild' }, el('i'), el('i')));
   teile.funkenZahl = el('span', { klasse: 'funkenzahl' });
   teile.funkenK = el('button', { klasse: 'ib funkenk leer', 'aria-label': 'Funken', 'aria-haspopup': 'dialog', klick: (e) => funkenMenue(e) }, el('span', { klasse: 'funkenbild' }, symbol('funken')), teile.funkenZahl);
   teile.claude = el('span', { klasse: 'pille claudepille', hidden: true, title: 'Claude bedient Glimm gerade über den Konnektor (Einstellungen › Claude)' }, symbol('funke'), 'Claude');
   teile.buehne = el('button', { klasse: 'pille buehnepille', title: 'Bühne wechseln (' + (MAC ? '⌘⌥1 … 9' : 'Strg+Umschalt+1 … 9') + ')', klick: (e) => buehnenMenue(e) });
-  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.erw, teile.claude, teile.privatHinweis, teile.update, teile.funkenK, teile.kiKnopf, teile.buehne, teile.alle, teile.fensterZeile, teile.ladebalken);
+  document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.erw, teile.claude, teile.privatHinweis, teile.update, teile.teilenK, teile.funkenK, teile.kiKnopf, teile.buehne, teile.alle, teile.fensterZeile, teile.ladebalken);
 
   // App-Leiste
   const apps = document.getElementById('apps');
@@ -547,6 +549,11 @@ function baue() {
   teile.kiMeldung = el('div', { klasse: 'ki-meldung', hidden: true });
   teile.kiKoerper = el('div', { klasse: 'ki-koerper' });
   document.getElementById('ki').append(el('div', { klasse: 'ki-kopf' }, teile.kiReihe, teile.kiKnoepfe), teile.kiMeldung, teile.kiKoerper);
+  // Geteilte Ansicht: Trenner in der Fuge zwischen den Seiten, leiser Rahmen um die Seite mit dem Fokus
+  teile.teilFokus = el('div', { klasse: 'teilfokus', hidden: true });
+  teile.teiler = el('div', { id: 'teiler', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Trenner: ziehen ändert die Breite, Doppelklick macht beide gleich breit', title: 'Ziehen: Breite ändern · Doppelklick: gleich breit · Rechtsklick: mehr', hidden: true }, el('i'));
+  document.getElementById('inhalt').append(teile.teilFokus, teile.teiler);
+  baueTeiler();
   teile.wInhalt = el('div', { klasse: 'wk' });
   document.getElementById('willkommen').append(teile.wInhalt);
 }
@@ -633,6 +640,7 @@ function wendeLayoutAn() {
   teile.vor.hidden = l.vor === false;
   teile.neu.hidden = l.neuLaden === false;
   teile.alle.hidden = l.alleTabs === false;
+  teile.teilenK.hidden = l.teilen === false;
   ['lesezeichen', 'verlauf', 'downloads'].forEach((n) => { teile.seitenKnoepfe[n].hidden = l.seitenKnoepfe === false; });
 }
 
@@ -789,6 +797,7 @@ function zeichne() {
   zeichneAppLeiste();
   zeichneApps();
   zeichneInhalt();
+  zeichneTeilung();
   zeichneKi();
   if (warEinrichtung && !einrichtung && bauGewuenscht) { bauGewuenscht = false; spieleAufbau(); }
   // Andere Bühne: Glimm baut sich in ihrem Design kurz neu auf
@@ -831,7 +840,7 @@ function geist(knoten) {
   const r = knoten.getBoundingClientRect();
   if (!r.width) return;
   const g = knoten.cloneNode(true);
-  g.classList.remove('zieht', 'ziel-l', 'ziel-r');
+  g.classList.remove('zieht', 'ziel-l', 'ziel-r', 'ziel-paar');
   Object.assign(g.style, { position: 'fixed', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', margin: '0', pointerEvents: 'none', zIndex: '40', maxWidth: 'none' });
   document.body.append(g);
   g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(4px) scale(.94)' }], { duration: 170, easing: 'ease-in', fill: 'forwards' }).onfinish = () => g.remove();
@@ -863,6 +872,10 @@ function baueTab(id) {
       t && !t.intern ? ['Neu laden', 'neu', () => sende('tabNeuLaden', { id: id })] : null,
       ['Duplizieren', 'kopie', () => sende('tabDuplizieren', { id: id })],
       mehrere ? ['In neues Fenster', 'fenster2', () => sende('tabInFenster', { id: id })] : null,
+      t && t.partner ? ['Teilung aufheben', 'teilen', () => sende('teilenAuf', { id: id })]
+        : t && t.intern ? null
+          : id !== z.aktiv ? (aktiverTab() && (!aktiverTab().intern || aktiverTab().intern === 'start') ? ['Neben aktuellem Tab zeigen', 'teilen', () => sende('teilen', { id: id, mit: z.aktiv })] : null)
+            : ['Ansicht teilen', 'teilen', () => sende('teilen'), false, 'Strg+Umschalt+S'],
       t && /^https?:/i.test(t.url) ? ['Zu den Favoriten', 'stern', () => sende('favHinzu', { name: t.titel, url: t.url })] : null,
       '-',
       mehrere ? ['Andere Tabs schließen', 'x', () => sende('andereSchliessen', { id: id })] : null,
@@ -874,6 +887,13 @@ function baueTab(id) {
   const rechtsVon = (e) => {
     const r = tab.getBoundingClientRect();
     return document.body.classList.contains('t-seitlich') ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2;
+  };
+  // Mittleres Drittel: nicht verschieben, sondern beide Tabs nebeneinander zeigen (geteilte Ansicht)
+  const mitte = (e) => {
+    const r = tab.getBoundingClientRect();
+    const p = document.body.classList.contains('t-seitlich') ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
+    const t = z.tabs.find((x) => x.id === id);
+    return p > 0.3 && p < 0.7 && !!t && (!t.intern || t.intern === 'start');
   };
   tab.addEventListener('dragstart', (e) => {
     e.dataTransfer.setData('text/glimm-tab', String(id));
@@ -888,16 +908,19 @@ function baueTab(id) {
   tab.addEventListener('dragover', (e) => {
     if (!e.dataTransfer.types.includes('text/glimm-tab')) return;
     e.preventDefault();
+    const m = mitte(e);
     const r = rechtsVon(e);
-    tab.classList.toggle('ziel-l', !r);
-    tab.classList.toggle('ziel-r', r);
+    tab.classList.toggle('ziel-paar', m);
+    tab.classList.toggle('ziel-l', !m && !r);
+    tab.classList.toggle('ziel-r', !m && r);
   });
-  tab.addEventListener('dragleave', () => tab.classList.remove('ziel-l', 'ziel-r'));
+  tab.addEventListener('dragleave', () => tab.classList.remove('ziel-l', 'ziel-r', 'ziel-paar'));
   tab.addEventListener('drop', (e) => {
     e.preventDefault();
-    tab.classList.remove('ziel-l', 'ziel-r');
+    tab.classList.remove('ziel-l', 'ziel-r', 'ziel-paar');
     const von = Number(e.dataTransfer.getData('text/glimm-tab'));
     if (!von || von === id) return;
+    if (mitte(e)) { sende('teilen', { id: von, mit: id }); return; }
     const liste = imBereich();
     const i = liste.findIndex((x) => x.id === id);
     const vor = rechtsVon(e) ? (liste[i + 1] ? liste[i + 1].id : null) : id;
@@ -927,6 +950,12 @@ function zeichneLeiste() {
       if (!ersteLeiste) neue.push(k.el);
     }
     const an = t.id === z.aktiv && !z.uebersicht;
+    const tl = teilung();
+    const mit = !!(tl && !an && (t.id === tl.links || t.id === tl.rechts));
+    const paarSeite = t.partner ? (liste.findIndex((x) => x.id === t.partner) > liste.indexOf(t) ? 'paar-l' : 'paar-r') : '';
+    k.el.classList.toggle('mit', mit);
+    k.el.classList.toggle('paar-l', paarSeite === 'paar-l');
+    k.el.classList.toggle('paar-r', paarSeite === 'paar-r');
     const sig = [an, t.laedt, t.titel, t.symbol, t.url, t.ton, t.intern, z.bereiche[0] && z.bereiche[0].farbe, t.symbol ? '' : logoStand].join('|');
     if (k.sig !== sig) {
       k.lud = k.warLaden && !t.laedt;
@@ -1112,7 +1141,16 @@ function zeichneApps() {
 }
 
 function zeichneInhalt() {
-  const tab = aktiverTab();
+  let tab = aktiverTab();
+  const aktTab = tab;
+  // Geteilte Ansicht: die Oberfläche zeichnet nur die Seite, die keine Webseite ist („Was kommt daneben?“ oder Fehler)
+  const tl = teilung();
+  let teilR = null;
+  if (tl) {
+    const ui = [tl.links, tl.rechts].map((id) => z.tabs.find((t) => t.id === id)).find((t) => t && (t.intern || t.fehler));
+    tab = ui || null;
+    teilR = ui ? tl.rahmen[ui.id === tl.links ? 'links' : 'rechts'] : null;
+  }
   const start = document.getElementById('start');
   const ueb = document.getElementById('uebersicht');
   const fehler = document.getElementById('fehler');
@@ -1121,20 +1159,26 @@ function zeichneInhalt() {
   const seite = !zeigeUeb && !zeigeFehler && tab && tab.intern ? tab.intern : '';
   ueb.hidden = !zeigeUeb;
   fehler.hidden = !zeigeFehler;
-  start.hidden = seite !== 'start';
+  if (zeigeFehler && teilR) lege(fehler, teilR); else legeVoll(fehler);
+  start.hidden = seite !== 'start' || !!tl;
+  const daneben = document.getElementById('daneben');
+  daneben.hidden = !(tl && seite === 'start');
+  if (!daneben.hidden) { lege(daneben, teilR); zeichneDaneben(tab); }
+  else daneben.dataset.sig = '';
   ['einstellungen', 'verlauf', 'downloads', 'lesezeichen', 'anpassen', 'willkommen', 'erweiterungen'].forEach((n) => {
     const abschnitt = document.getElementById(n);
     const war = !abschnitt.hidden;
-    abschnitt.hidden = seite !== n;
+    abschnitt.hidden = seite !== n || !!tl;
     if (!war && seite === n && n === 'verlauf') { teile.vSig = ''; }
     if (!war && seite === n && n === 'lesezeichen') { teile.lSig = ''; }
   });
   // Verschwommenes Bild der Seite, solange die Vorschläge darüber liegen
   const schleier = document.getElementById('schleier');
-  const zeigeSchleier = !!(z.ueberlagert && tab && !tab.intern && !tab.fehler && !zeigeUeb);
+  const zeigeSchleier = !!(z.ueberlagert && aktTab && !aktTab.intern && !aktTab.fehler && !zeigeUeb);
   schleier.hidden = !zeigeSchleier;
+  if (zeigeSchleier && tl) lege(schleier, tl.rahmen[aktTab.id === tl.links ? 'links' : 'rechts']); else legeVoll(schleier);
   if (zeigeSchleier) {
-    const b = vorschauen.get(tab.id);
+    const b = vorschauen.get(aktTab.id);
     schleier.style.backgroundImage = b ? 'url("' + b + '")' : 'none';
   }
   zeichneSeiten();
@@ -1439,7 +1483,9 @@ function zeichneKi() {
   const webseite = !!(tab && !tab.intern && !tab.fehler && !tab.schlafend && !z.uebersicht);
   const gezeigt = k.liste.filter((x) => k.einst.zeigen.includes(x.id));
   if (!gezeigt.some((x) => x.id === wahl.id)) gezeigt.unshift(wahl);
-  const sig = JSON.stringify([wahl.id, k.einst.zeigen, k.laedt, k.fehler, k.meldung, webseite, logoStand]);
+  const tl = teilung();
+  const vergleich = !!(tl && [tl.links, tl.rechts].every((id) => { const t = z.tabs.find((x) => x.id === id); return t && !t.intern && !t.fehler; }));
+  const sig = JSON.stringify([wahl.id, k.einst.zeigen, k.laedt, k.fehler, k.meldung, webseite, logoStand, vergleich]);
   if (sig === teile.kiSig) return;
   const ersteMal = !teile.kiSig;
   teile.kiSig = sig;
@@ -1448,11 +1494,12 @@ function zeichneKi() {
     title: x.name, stil: { '--i': i }, klick: () => sende('kiWahl', { id: x.id })
   }, kiLogo(x, 18), el('span', { klasse: 'ki-name', text: x.name }))));
   teile.kiReihe.classList.toggle('frisch', ersteMal);
-  teile.kiKnoepfe.replaceChildren(
+  teile.kiKnoepfe.replaceChildren(...[
     el('button', { klasse: 'ib klein', 'aria-label': 'Seite zusammenfassen', title: webseite ? 'Seite von ' + wahl.name + ' zusammenfassen lassen' : 'Öffne eine Webseite, dann fasst ' + wahl.name + ' sie zusammen', aus: !webseite, klick: () => sende('kiAuftrag', { was: 'zusammenfassen' }) }, symbol('zettel')),
+    vergleich ? el('button', { klasse: 'ib klein', 'aria-label': 'Beide Seiten vergleichen', title: 'Beide Seiten der geteilten Ansicht von ' + wahl.name + ' vergleichen lassen', klick: () => sende('kiAuftrag', { was: 'vergleichen' }) }, symbol('teilen')) : null,
     el('button', { klasse: 'ib klein', 'aria-label': 'Seite geben', title: webseite ? 'Seite an ' + wahl.name + ' geben und selbst fragen' : 'Öffne eine Webseite, dann kannst du ' + wahl.name + ' dazu fragen', aus: !webseite, klick: () => sende('kiAuftrag', { was: 'seite' }) }, symbol('einfuegen')),
     el('button', { klasse: 'ib klein', 'aria-label': 'Mehr', title: 'Neuer Chat, Breite, Einstellungen', klick: (e) => { const r = e.currentTarget.getBoundingClientRect(); sende('kiMenue', { x: Math.round(r.right - 230), y: Math.round(r.bottom + 6) }); } }, symbol('mehr')),
-    el('button', { klasse: 'ib klein', 'aria-label': 'KI-Seite schließen', title: 'Schließen (Strg+Umschalt+K)', klick: () => sende('ki', { an: false }) }, symbol('x')));
+    el('button', { klasse: 'ib klein', 'aria-label': 'KI-Seite schließen', title: 'Schließen (Strg+Umschalt+K)', klick: () => sende('ki', { an: false }) }, symbol('x'))].filter(Boolean));
   teile.kiMeldung.hidden = !k.meldung;
   if (k.meldung) teile.kiMeldung.replaceChildren(el('span', { klasse: 'kifunke' }, symbol('ki')), el('span', { text: k.meldung }));
   if (k.fehler) {
@@ -1991,6 +2038,7 @@ function zeichneAnpassen() {
       zeile('Lesezeichen-Stern', 'Stern in der Adresszeile (Strg+D geht immer).', schalter('stern', 'Lesezeichen-Stern')),
       zeile('Blocker-Anzeige', 'Zeigt, wie viel Werbung auf der Seite blockiert wurde.', schalter('blocker', 'Blocker-Anzeige')),
       zeile('„Alle Tabs“', 'Knopf für die Tab-Übersicht (Strg+Umschalt+A geht immer).', schalter('alleTabs', 'Alle Tabs')),
+      zeile('Geteilte Ansicht', 'Knopf für zwei Seiten nebeneinander (Strg+Umschalt+S und Tab auf Tab ziehen gehen immer).', schalter('teilen', 'Geteilte Ansicht')),
       zeile('Lesezeichen, Verlauf, Downloads', 'Die Knöpfe unten in der Leiste. Anpassen und Einstellungen bleiben immer.', schalter('seitenKnoepfe', 'Seitenknöpfe'))),
     karte('Hintergrund',
       zeile('Bewegter Hintergrund', 'Sanft wandernde Farbflächen in deiner Akzentfarbe auf der Startseite und den Glimm-Seiten. Webseiten bleiben unberührt.', schalter('hintergrund', 'Bewegter Hintergrund'))));
@@ -2296,7 +2344,7 @@ function spieleAufbau() {
   // Statuszeile zum Takt der Teile
   [[2500, 'Rahmen wird aufgestellt'], [3100, 'Leiste wird eingesetzt'], [3700, 'Apps ziehen ein'], [5100, 'Adresszeile wird verlegt'],
     [5800, 'KI zieht ein'], [6250, 'Tabs werden eingehängt'], [6600, 'Bühne wird aufgezogen'], [7100, 'Funken werden gesammelt'], [7600, mitKi ? 'KI-Seite fährt herein' : 'Begrüßung wird geschrieben'], [8100, 'Suche wird verlegt'],
-    [8500, 'Favoriten rücken ein'], [8900, 'Uhr wird gestellt'], [9250, 'Wetter zieht auf'], [9550, 'Funken legen sich bereit'], [10100, 'Fertig ✦']]
+    [8500, 'Favoriten rücken ein'], [8900, 'Uhr wird gestellt'], [9250, 'Wetter zieht auf'], [9550, 'Funken legen sich bereit'], [9750, 'Ansicht wird geteilt'], [10700, 'Fertig ✦']]
     .filter(([ms]) => (ms !== 8900 || !teile.uhr.hidden) && (ms !== 9250 || !teile.wetter.hidden) && (ms !== 9550 || !teile.startFunken.hidden)).forEach(([ms, t]) => {
     spaeter(ms, () => status.children[1].replaceWith(el('span', { text: t })));
   });
@@ -2490,6 +2538,26 @@ function spieleAufbau() {
     });
   }
   funkenBei('#start .sfkarte', 9550, 120, 420, 5);
+  // Geteilte Ansicht: eine glühende Naht zieht sich senkrecht durch die Bühne, zwei Seiten zeichnen sich ab,
+  // der Teilen-Knopf in der Adresszeile springt auf und alles rückt ruhig wieder zusammen
+  if (inhaltZiel.width) spaeter(9750, () => {
+    const t = el('div', { klasse: 'bauteilung' }, el('b'), el('i'), el('b'));
+    Object.assign(t.style, { left: inhaltZiel.left + 'px', top: inhaltZiel.top + 'px', width: inhaltZiel.width + 'px', height: inhaltZiel.height + 'px' });
+    document.body.append(t);
+    const naht = t.querySelector('i');
+    const mx = inhaltZiel.left + inhaltZiel.width / 2;
+    naht.animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 560 * BAU_T, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'forwards' });
+    for (let k = 0; k <= 3; k++) setTimeout(() => funken(mx, inhaltZiel.top + 14 + (inhaltZiel.height - 28) * (1 - Math.pow(1 - k / 3, 2)), 4, 22), k * 150 * BAU_T);
+    t.querySelectorAll('b').forEach((seite, n) => seite.animate([
+      { opacity: 0, transform: 'translateX(' + (n ? -10 : 10) + 'px)' },
+      { opacity: 1, transform: 'none' }
+    ], { duration: 520 * BAU_T, delay: 380 * BAU_T, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'forwards' }));
+    t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420 * BAU_T, delay: 1250 * BAU_T, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => t.remove();
+  });
+  if (!teile.teilenK.hidden) spaeter(10150 + 380, () => {
+    const r = teile.teilenK.getBoundingClientRect();
+    if (r.width) funken(r.left + r.width / 2, r.top + r.height / 2, 6, 24);
+  });
   // Startseite: Flamme und Schriftzug erst zeichnen, wenn die Bühne aufgeht
   spaeter(6950, () => {
     document.querySelectorAll('#start .marke, #start .marke *').forEach((x) => x.getAnimations().forEach((a) => { a.cancel(); a.play(); }));
@@ -2502,7 +2570,7 @@ function spieleAufbau() {
     document.removeEventListener('keydown', ueberspringe, true);
     document.body.classList.remove('aufbau');
     vorhang.remove(); status.remove();
-    document.querySelectorAll('.funke, .baunaht, .flamme.flieger, .kiorbit, .funkenkorn').forEach((x) => x.remove());
+    document.querySelectorAll('.funke, .baunaht, .bauteilung, .flamme.flieger, .kiorbit, .funkenkorn').forEach((x) => x.remove());
     if (mitKi) sende('kiBau', { an: false });
     if (ueberschrift) ueberschrift.textContent = ueberText;
     platzhalter.forEach(([x, satz]) => { x.placeholder = satz; });
@@ -2519,7 +2587,7 @@ function spieleAufbau() {
     document.addEventListener('mousedown', ueberspringe, true);
     document.addEventListener('keydown', ueberspringe, true);
   }, 300);
-  spaeter(11200, beende);
+  spaeter(11700, beende);
 }
 
 // Kleine Funken, die von einem Punkt wegspringen und verglühen. Jedes Design hat seine eigene Sorte:
@@ -2672,6 +2740,180 @@ function funkenMenue(e) {
   const r = teile.funkenK.getBoundingClientRect();
   document.body.append(knoten);
   const breite = knoten.offsetWidth || 380;
+  oeffneSchwebend({ preventDefault() {}, stopPropagation() {}, clientX: Math.max(8, r.right - breite), clientY: r.bottom + 8 }, knoten);
+}
+
+/* ---------- Geteilte Ansicht: zwei Seiten nebeneinander in einem Tab ----------
+   main.js legt die beiden Webseiten hin und meldet in z.teilung, wo sie liegen (Fensterkoordinaten).
+   Die Oberfläche zeichnet darunter nur die Fuge mit dem Trenner, einen leisen Rahmen um die Seite mit dem
+   Fokus und – solange eine Seite noch leer ist – „Was kommt daneben?“ (offene Tabs, Funken, Favoriten). */
+function teilung() { return z && z.teilung && !z.uebersicht && !z.vollbild ? z.teilung : null; }
+function lege(knoten, r) {
+  const i = document.getElementById('inhalt');
+  const a = i.getBoundingClientRect();
+  const q = { left: r.x - a.left - i.clientLeft, top: r.y - a.top - i.clientTop };
+  Object.assign(knoten.style, { inset: 'auto', left: q.left + 'px', top: q.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+}
+function legeVoll(knoten) { ['inset', 'left', 'top', 'width', 'height'].forEach((k) => knoten.style.removeProperty(k)); }
+let teilZieht = false;
+function zeichneTeilung() {
+  const tl = teilung();
+  document.body.classList.toggle('geteilt', !!tl);
+  teile.teilenK.classList.toggle('an', !!tl);
+  teile.teilenK.setAttribute('aria-pressed', tl ? 'true' : 'false');
+  teile.teiler.hidden = !tl;
+  teile.teilFokus.hidden = !tl;
+  if (!tl) return;
+  const L = tl.rahmen.links, R = tl.rahmen.rechts;
+  lege(teile.teiler, { x: L.x + L.width, y: L.y, width: Math.max(4, R.x - L.x - L.width), height: L.height });
+  const f = z.aktiv === tl.rechts ? R : L;
+  lege(teile.teilFokus, { x: f.x - 3, y: f.y - 3, width: f.width + 6, height: f.height + 6 });
+  teile.teilFokus.classList.toggle('rechts', z.aktiv === tl.rechts);
+  teile.teiler.setAttribute('aria-valuenow', String(Math.round(tl.anteil * 100)));
+}
+// Trenner: ziehen ändert die Breite (main.js legt die Seiten bei jedem Bild neu hin), Doppelklick macht beide gleich breit
+function baueTeiler() {
+  const t = teile.teiler;
+  let wunsch = null, bild = 0;
+  const schicke = (fertig) => {
+    bild = 0;
+    if (wunsch !== null) sende('teilung', { anteil: wunsch, fertig: !!fertig });
+  };
+  const anteilBei = (x) => {
+    const tl = teilung();
+    if (!tl) return null;
+    const L = tl.rahmen.links, R = tl.rahmen.rechts;
+    const fuge = R.x - L.x - L.width;
+    return (x - L.x - fuge / 2) / (R.x + R.width - L.x - fuge);
+  };
+  t.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    t.setPointerCapture(e.pointerId);
+    teilZieht = true;
+    document.body.classList.add('teilzieht');
+  });
+  t.addEventListener('pointermove', (e) => {
+    if (!teilZieht) return;
+    wunsch = anteilBei(e.clientX);
+    if (!bild) bild = requestAnimationFrame(() => schicke(false));
+  });
+  const los = (e) => {
+    if (!teilZieht) return;
+    teilZieht = false;
+    document.body.classList.remove('teilzieht');
+    try { t.releasePointerCapture(e.pointerId); } catch (x) { /* schon los */ }
+    if (bild) cancelAnimationFrame(bild);
+    schicke(true);
+    wunsch = null;
+  };
+  t.addEventListener('pointerup', los);
+  t.addEventListener('pointercancel', los);
+  t.addEventListener('dblclick', () => sende('teilung', { anteil: 0.5, fertig: true }));
+  t.addEventListener('contextmenu', (e) => teilenMenue(e, true));
+  // Tastatur: Pfeile verschieben in kleinen Schritten
+  t.tabIndex = 0;
+  t.addEventListener('keydown', (e) => {
+    const tl = teilung();
+    if (!tl || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault();
+    sende('teilung', { anteil: tl.anteil + (e.key === 'ArrowLeft' ? -0.05 : 0.05), fertig: true });
+  });
+}
+// „Was kommt daneben?“: offene Tabs, Seiten aus den Funken und Favoriten, dazu ein Suchfeld
+function zeichneDaneben(seite) {
+  const k = document.getElementById('daneben');
+  const offen = imBereich().filter((t) => t.id !== seite.id && !t.partner && !t.intern).slice(0, 8);
+  const gesehen = new Set(offen.map((t) => t.url));
+  const ausFunken = [];
+  funkenSammlung.forEach((f) => {
+    const url = f.art === 'link' ? f.ziel : f.url;
+    if (!url || !/^https?:/i.test(url) || gesehen.has(url) || ausFunken.length >= 4) return;
+    gesehen.add(url);
+    ausFunken.push({ url: url, titel: f.art === 'link' ? (f.text || host(url)) : (f.titel || host(url)), art: f.art, text: f.art === 'text' ? f.text : '' });
+  });
+  const favs = favoriten().slice(0, 8);
+  const sig = JSON.stringify([seite.id, offen.map((t) => [t.id, t.titel, !!t.symbol, t.url]), ausFunken, favs.map((f) => f.url), logoStand, z.funken]);
+  if (k.dataset.sig === sig) return;
+  // Funken-Sammlung frisch holen, falls sie hier noch fehlt (kommt über den Kanal 'funken' zurück)
+  if (!k.dataset.sig && z.funken && !funkenSammlung.length) sende('funkenHolen');
+  k.dataset.sig = sig;
+  const war = teile.danebenEingabe;
+  const hatteFokus = war && document.activeElement === war;
+  const eingabe = el('input', { type: 'text', 'aria-label': 'Suchen oder Adresse eingeben', placeholder: 'Suchen oder Adresse eingeben', spellcheck: 'false', autocomplete: 'off' });
+  if (war) eingabe.value = war.value;
+  teile.danebenEingabe = eingabe;
+  const form = el('form', { klasse: 'such' }, symbol('suche'), eingabe);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = eingabe.value.trim();
+    if (!text) return;
+    eingabe.value = '';
+    sende('teilenGehe', { seite: seite.id, text: text });
+  });
+  const zeile = (vorne, titel, unter, klick, extra) => el('button', { type: 'button', klasse: 'keintrag fein dzeile' + (extra || ''), title: titel, klick: klick },
+    vorne, el('span', { klasse: 'ftext' }, el('b', { text: titel || 'Ohne Titel' }), el('small', { text: unter })));
+  const gruppe = (name, ...kinder) => el('div', { klasse: 'dgruppe' }, el('div', { klasse: 'lbl', text: name }), ...kinder);
+  const geh = (url) => () => sende('teilenGehe', { seite: seite.id, text: url });
+  k.replaceChildren(el('div', { klasse: 'dbox scroll' },
+    el('div', { klasse: 'gkopf' },
+      el('span', { klasse: 'teilbild gross' }, el('i'), el('i')),
+      el('div', { klasse: 'gtext' }, el('b', { text: 'Was kommt daneben?' }), el('small', { text: 'Offener Tab, Adresse oder ein Funke' })),
+      el('button', { type: 'button', klasse: 'ib klein', 'aria-label': 'Teilung aufheben', title: 'Teilung aufheben (Strg+Umschalt+S)', klick: () => sende('teilenAuf', { id: seite.id }) }, symbol('x'))),
+    form,
+    offen.length ? gruppe('Offene Tabs', ...offen.map((t) => zeile(el('span', { klasse: 'fvorne fquelle' }, fav(t)), t.titel, host(t.url), () => sende('teilenWahl', { seite: seite.id, id: t.id })))) : null,
+    ausFunken.length ? gruppe('Aus deinen Funken', ...ausFunken.map((f) => zeile(el('span', { klasse: 'fvorne fsym' }, symbol(f.art === 'link' ? 'kette' : 'funken')), f.text ? '„' + f.text.slice(0, 80) + '“' : f.titel, host(f.url), geh(f.url), f.text ? ' dzitat' : ''))) : null,
+    favs.length ? gruppe('Favoriten', el('div', { klasse: 'dfavs' }, ...favs.map((a) => {
+      const kachel = el('span', { klasse: 'kachel', text: a.b, stil: { background: a.farbe } });
+      ladeAppSymbol(a, kachel, 28, () => { kachel.style.background = 'transparent'; });
+      return el('button', { type: 'button', klasse: 'dfav', title: a.name, klick: geh(a.url) }, kachel, el('span', { klasse: 'el', text: a.name }));
+    }))) : null));
+  if (hatteFokus) { eingabe.focus(); eingabe.setSelectionRange(eingabe.value.length, eingabe.value.length); }
+}
+// Menü am Teilen-Knopf (und per Rechtsklick auf den Trenner): teilen, tauschen, vergleichen, merken, gemerkte Paare
+function teilenMenue(e, amTrenner) {
+  e.preventDefault();
+  e.stopPropagation();
+  if (!amTrenner && menue && menue.knoten.classList.contains('teilenmenue')) { schliesseMenue(); return; }
+  const tl = teilung();
+  const tab = aktiverTab();
+  const seiten = tl ? [tl.links, tl.rechts].map((id) => z.tabs.find((t) => t.id === id)) : [];
+  const beideWeb = tl && seiten.every((t) => t && !t.intern && !t.fehler && /^https?:/i.test(t.url));
+  const kiName = z.ki ? kiGewaehlt().name : 'der KI';
+  const tu = (fn) => () => { schliesseMenue(); fn(); };
+  const eintrag = (sym, text, fn, extra) => el('button', { type: 'button', klasse: 'keintrag' + (extra || ''), role: 'menuitem', klick: tu(fn) }, typeof sym === 'string' ? symbol(sym) : sym, el('span', { text: text }));
+  const paare = (z.einst.paare || []);
+  const paarLogo = (url) => { const b = el('span', { klasse: 'pbild' }); const l = logoFuer(url); if (l) b.append(el('img', { src: l, alt: '', draggable: 'false' })); else b.textContent = (host(url) || '?').charAt(0).toUpperCase(); return b; };
+  const knoten = el('div', { klasse: 'kmenue teilenmenue', role: 'dialog', 'aria-label': 'Geteilte Ansicht' },
+    el('div', { klasse: 'gkopf' },
+      el('span', { klasse: 'teilbild gross' + (tl ? ' an' : '') }, el('i'), el('i')),
+      el('div', { klasse: 'gtext' }, el('b', { text: 'Geteilte Ansicht' }), el('small', { text: 'Zwei Seiten in einem Tab' })),
+      el('span', { klasse: 'kuerzel', text: tastenText('Strg+Umschalt+S') })),
+    ...(tl ? [
+      eintrag('pfeil', 'Seiten tauschen', () => sende('teilenTauschen')),
+      Math.abs(tl.anteil - 0.5) > 0.01 ? eintrag('raster', 'Gleich breit', () => sende('teilung', { anteil: 0.5, fertig: true })) : null,
+      beideWeb && z.ki && !z.privat ? eintrag(kiLogo(kiGewaehlt(), 16), 'Beide Seiten mit ' + kiName + ' vergleichen', () => sende('kiAuftrag', { was: 'vergleichen' }), ' kieintrag') : null,
+      beideWeb && !z.privat ? eintrag('stern', 'Als Paar merken', () => sende('paarMerken')) : null,
+      el('div', { klasse: 'ktrenner' }),
+      eintrag('x', 'Teilung aufheben', () => sende('teilenAuf'))
+    ] : [
+      tab && !tab.intern ? eintrag('teilen', 'Ansicht teilen', () => sende('teilen')) : null,
+      el('div', { klasse: 'fleer' },
+        el('div', { klasse: 'fschritt' }, el('i', { text: '1' }), el('span', {}, 'Einen Tab auf die ', el('b', { text: 'Mitte' }), ' eines anderen ziehen')),
+        el('div', { klasse: 'fschritt' }, el('i', { text: '2' }), el('span', {}, 'Oder Rechtsklick auf einen Link: ', el('b', { text: 'Link daneben öffnen' }))))
+    ]),
+    !z.privat && paare.length ? el('div', { klasse: 'dgruppe' }, el('div', { klasse: 'lbl', text: 'Gemerkte Paare' }),
+      ...paare.map((p) => {
+        const weg = el('span', { klasse: 'zu', role: 'button', 'aria-label': 'Paar vergessen', title: 'Vergessen' }, symbol('x'));
+        weg.addEventListener('click', (ev) => { ev.stopPropagation(); sende('paarWeg', { id: p.id }); ev.currentTarget.closest('.keintrag').classList.add('geht'); });
+        return el('button', { type: 'button', klasse: 'keintrag fein ppaar', title: p.a.url + '  +  ' + p.b.url, klick: tu(() => sende('paarOeffnen', { id: p.id })) },
+          el('span', { klasse: 'pbilder' }, paarLogo(p.a.url), paarLogo(p.b.url)),
+          el('span', { klasse: 'ftext' }, el('b', { text: p.a.name + ' + ' + p.b.name }), el('small', { text: host(p.a.url) + '  ·  ' + host(p.b.url) })), weg);
+      })) : null);
+  document.body.append(knoten);
+  const breite = knoten.offsetWidth || 320;
+  if (amTrenner) { knoten.remove(); oeffneSchwebend(e, knoten); return; }
+  const r = teile.teilenK.getBoundingClientRect();
   oeffneSchwebend({ preventDefault() {}, stopPropagation() {}, clientX: Math.max(8, r.right - breite), clientY: r.bottom + 8 }, knoten);
 }
 
@@ -3151,14 +3393,14 @@ function zeigeMenue(e, eintraege) {
     const punkte = liste.map((x) => {
       if (x === '-') return '-';
       menueRueckrufe.push(x[2]);
-      return { id: menueRueckrufe.length - 1, text: x[0], sym: x[1], gefahr: !!x[3] };
+      return { id: menueRueckrufe.length - 1, text: x[0], sym: x[1], gefahr: !!x[3], kuerzel: x[4] ? tastenText(x[4]) : '' };
     });
     sende('menue', { x: e.clientX, y: e.clientY, punkte: punkte });
     return;
   }
   const knoten = el('div', { klasse: 'kmenue', role: 'menu' }, ...liste.map((x) => {
     if (x === '-') return el('div', { klasse: 'ktrenner' });
-    return el('button', { klasse: 'keintrag' + (x[3] ? ' gefahr' : ''), role: 'menuitem', klick: () => { schliesseMenue(); x[2](); } }, symbol(x[1]), el('span', { text: x[0] }));
+    return el('button', { klasse: 'keintrag' + (x[3] ? ' gefahr' : ''), role: 'menuitem', klick: () => { schliesseMenue(); x[2](); } }, symbol(x[1]), el('span', { text: x[0] }), x[4] ? el('span', { klasse: 'kkuerzel', text: x[4] }) : null);
   }));
   oeffneSchwebend(e, knoten);
   knoten.tabIndex = -1;

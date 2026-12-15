@@ -28,6 +28,7 @@ const SYMBOLE = {
   stift: 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4',
   fenster2: 'M4 6h16v12H4zM4 9h16',
   tabneu: 'M4 7h7l2-2h7v14H4zM12 10v6M9 13h6',
+  teilen: 'M3.5 5.5h7.5v13H3.5zM13 5.5h7.5v13H13z',
   kopie: 'M8 8h11v11H8zM5 16V5h11',
   muell: 'M5 7h14M10 11v6M14 11v6M7 7l1 12h8l1-12M9 7V4h6v3',
   leiste: 'M4 5h16v14H4zM9 5v14',

@@ -1822,3 +1822,89 @@ body.l-breit #apps .heim:hover .heimwort i, body.t-seitlich #apps .heim:hover .h
 .wquelle { font-size: 11px; color: var(--leise); text-align: right; padding: 2px 4px 0; }
 @keyframes wzeile { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 body.ruhig .wzeile { animation: none; }
+
+/* =================== Geteilte Ansicht: zwei Seiten nebeneinander in einem Tab =================== */
+/* Knopf in der Adresszeile: zwei Seiten-Rechtecke wie das Funken-Zeichen gebaut; beim Teilen rücken sie leicht auseinander */
+.ib.teilenk { color: var(--leise); }
+.ib.teilenk:hover { color: var(--text); }
+.ib.teilenk.an { color: var(--at); }
+.teilbild { position: relative; width: 18px; height: 14px; display: block; flex: none; }
+.teilbild i { position: absolute; top: 0; bottom: 0; width: 7px; border: 1.8px solid currentColor; border-radius: 3px; transition: transform .3s var(--weich), background .3s var(--weich); }
+.teilbild i:first-child { left: 1px; }
+.teilbild i:last-child { right: 1px; }
+.teilenk:hover .teilbild i:first-child, .teilenk.an .teilbild i:first-child, .teilbild.an i:first-child { transform: translateX(-1.5px); }
+.teilenk:hover .teilbild i:last-child, .teilenk.an .teilbild i:last-child, .teilbild.an i:last-child { transform: translateX(1.5px); }
+.teilenk.an .teilbild i, .teilbild.an i { background: color-mix(in srgb, var(--a) 26%, transparent); }
+.teilbild.gross { width: 34px; height: 34px; color: var(--at); border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--a) 26%, transparent), transparent 72%); }
+.teilbild.gross i { top: 10px; bottom: 10px; width: 8px; border-width: 2px; }
+.teilbild.gross i:first-child { left: 8px; }
+.teilbild.gross i:last-child { right: 8px; }
+
+/* Fuge mit Trenner: ein Griff, der beim Drüberfahren und Ziehen in der Akzentfarbe glimmt */
+#teiler { position: absolute; z-index: 3; cursor: col-resize; display: flex; align-items: center; justify-content: center; touch-action: none; outline: none; }
+#teiler i { width: 4px; height: 40px; border-radius: 2px; background: color-mix(in srgb, var(--text) 24%, transparent); transition: background .2s var(--weich), height .3s var(--weich), box-shadow .2s var(--weich); }
+#teiler:hover i, body.teilzieht #teiler i, #teiler:focus-visible i { height: 72px; background: var(--a); box-shadow: 0 0 14px color-mix(in srgb, var(--a) 55%, transparent); }
+body.teilzieht, body.teilzieht * { cursor: col-resize !important; user-select: none; }
+/* Leiser Rahmen um die Seite mit dem Fokus (liegt 3 px um die Webseite, sichtbar in der Fuge und am Rand) */
+.teilfokus { position: absolute; z-index: 2; pointer-events: none; border-radius: 21px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--a) 60%, transparent) inset;
+  transition: left .3s var(--weich), width .3s var(--weich), opacity .3s var(--weich); }
+body.teilzieht .teilfokus, body.teilzieht #daneben { transition: none; }
+
+/* „Was kommt daneben?“ in der leeren Hälfte: Karte wie die Glimm-Seiten, Zeilen wie die Funken-Sammlung */
+#daneben { display: flex; justify-content: center; border-radius: 18px; background: var(--flaeche); border: 1px solid var(--linie2); overflow: hidden; }
+.dbox { width: min(460px, 100%); max-height: 100%; overflow-y: auto; padding: 8vh 24px 24px; display: flex; flex-direction: column; gap: 16px; }
+.dbox .gkopf { padding: 0 4px 0 2px; }
+.dbox .gkopf b { font-size: 18px; }
+.dbox .such { width: 100%; height: 50px; padding: 0 18px; }
+.dgruppe { display: flex; flex-direction: column; gap: 2px; }
+.dgruppe > .lbl { padding: 2px 10px 6px; }
+.dzeile { width: 100%; min-height: 46px; align-items: center; }
+.dzeile:hover, .dzeile:focus-visible { background: var(--flaeche2); }
+.dzeile .fvorne { width: 30px; height: 30px; }
+.dzitat .ftext b { font-weight: 500; font-style: italic; }
+.dfavs { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 4px; }
+.dfav { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px 6px 10px; border-radius: var(--r5); font-size: 12px; color: var(--text); transition: background .15s var(--weich), transform .15s var(--weich); }
+.dfav:hover { background: var(--flaeche2); }
+.dfav:active { transform: scale(.96); }
+.dfav .kachel { width: 30px; height: 30px; font-size: 14px; border-radius: var(--r3); }
+.dfav .el { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Menü am Teilen-Knopf */
+.teilenmenue { width: 340px; padding: 8px; display: flex; flex-direction: column; }
+.teilenmenue .gkopf { padding-right: 8px; }
+.teilenmenue .kuerzel, .kkuerzel { margin-left: auto; padding-left: 14px; font-size: 12px; color: var(--leise); flex: none; white-space: nowrap; }
+.teilenmenue .fleer { padding: 6px 8px 8px; }
+.teilenmenue .dgruppe { border-top: 1px solid var(--linie2); margin-top: 6px; padding-top: 10px; }
+.teilenmenue .kieintrag .kilogo { width: 16px; height: 16px; }
+.ppaar { min-height: 46px; align-items: center; }
+.pbilder { display: flex; flex: none; }
+.pbild { width: 28px; height: 28px; border-radius: var(--r3); background: var(--flaeche2); border: 2px solid var(--flaeche); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: var(--text); overflow: hidden; }
+.pbild + .pbild { margin-left: -9px; }
+.pbild img { width: 16px; height: 16px; display: block; }
+
+/* Tableiste: zwei geteilte Tabs hängen an einem feinen Faden in der Akzentfarbe, die zweite Seite ist halb hell */
+.tab.paar-l, .tab.paar-r { background-image: linear-gradient(90deg, color-mix(in srgb, var(--a) 75%, transparent), color-mix(in srgb, var(--a) 75%, transparent)); background-repeat: no-repeat; background-size: calc(100% - 12px) 2px; }
+.tab.paar-l { background-position: right bottom 4px; }
+.tab.paar-r { background-position: left bottom 4px; }
+#leiste .tab.paar-l:not(.an)::after { opacity: 0; }
+#leiste .tab.mit { color: var(--text); background-color: color-mix(in srgb, var(--flaeche) 55%, transparent); }
+#leiste .tab.mit::before { opacity: 0 !important; }
+#leiste .tab.mit .zu { opacity: .6; }
+body.t-seitlich .tab.paar-l, body.t-seitlich .tab.paar-r { background-size: 2px calc(100% - 10px); }
+body.t-seitlich .tab.paar-l { background-position: left 2px bottom; }
+body.t-seitlich .tab.paar-r { background-position: left 2px top; }
+body.t-seitlich .tab.mit { background-color: color-mix(in srgb, var(--flaeche2) 60%, transparent); color: var(--text); }
+/* Tab auf die Mitte eines anderen ziehen: der Ziel-Tab zeigt die zwei Hälften */
+.tab.ziel-paar { box-shadow: inset 0 0 0 2px var(--a); }
+.tab.ziel-paar .el { -webkit-mask-image: none; mask-image: none; }
+
+/* Bau-Animation: eine glühende Naht teilt die Bühne kurz in zwei Seiten, dann rückt sie wieder zusammen */
+.bauteilung { position: fixed; z-index: 210; pointer-events: none; }
+.bauteilung b { position: absolute; top: 14px; bottom: 14px; width: calc(50% - 20px); border-radius: 18px; opacity: 0;
+  border: 1.5px solid color-mix(in srgb, var(--a) 70%, transparent); background: color-mix(in srgb, var(--a) 6%, transparent); }
+.bauteilung b:first-of-type { left: 14px; }
+.bauteilung b:last-of-type { right: 14px; }
+.bauteilung i { position: absolute; left: calc(50% - 1px); top: 14px; bottom: 14px; width: 2px; border-radius: 1px; transform: scaleY(0); transform-origin: 50% 0;
+  background: linear-gradient(180deg, var(--a), var(--a2)); box-shadow: 0 0 14px var(--a); }
+body.aufbau .teilenk { animation: baupopp 0.81s 13.7s var(--weich) both; }
+body.umbau .teilenk { animation: baupopp .45s 1.25s cubic-bezier(.34, 1.56, .64, 1) both; }
