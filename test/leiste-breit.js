@@ -6,7 +6,8 @@ module.exports = function (g) {
   const foto = async (n) => { const b = await g.fenster().webContents.capturePage({ x: 0, y: 0, width: 420, height: 440 }); fs.writeFileSync(ziel + '/' + n + '.png', b.toPNG()); };
   (async () => {
     try {
-      await w(2000);
+      await w(2500);
+      { const b = await g.fenster().webContents.capturePage(); fs.writeFileSync(ziel + '/einrichtung.png', b.toPNG()); }
       g.befehl('eingerichtet'); await w(Number(process.env.GLIMM_WARTE || 15000));
       g.befehl('appHinzu', { name: 'Claude', url: 'https://claude.ai' }); await w(300);
       g.befehl('layout', { schluessel: 'breite', wert: 'breit' }); await w(900);

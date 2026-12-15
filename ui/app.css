@@ -1760,3 +1760,9 @@ body.l-breit #apps .heim:hover, body.t-seitlich #apps .heim:hover { background: 
 body.l-breit #apps .heim:hover .heimwort, body.t-seitlich #apps .heim:hover .heimwort { color: var(--at); }
 body.l-breit #apps .heim:focus-visible, body.t-seitlich #apps .heim:focus-visible { background: transparent; }
 body.l-breit .heimwort, body.t-seitlich .heimwort { font-size: 19px; line-height: 1; transition: color .2s var(--weich); }
+
+/* Wortmarke überall mit farbigem i (Leiste, Einrichtung) wie auf der Startseite */
+.heimwort i, .wk-marke i { font-style: normal; color: #E8603C; background: linear-gradient(180deg, #FFB347, #E8603C); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+body.d-hell :is(.heimwort, .wk-marke) i, body.d-sand :is(.heimwort, .wk-marke) i, body.d-nebel :is(.heimwort, .wk-marke) i, body.d-rose :is(.heimwort, .wk-marke) i, body.d-eigen.eg-hell :is(.heimwort, .wk-marke) i { background: none; -webkit-text-fill-color: #D54A26; color: #D54A26; }
+body.privat :is(.heimwort, .wk-marke) i { background: linear-gradient(180deg, #B4C3D4, #7F95AD); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+body.l-breit #apps .heim:hover .heimwort i, body.t-seitlich #apps .heim:hover .heimwort i { -webkit-text-fill-color: currentColor; background: none; }

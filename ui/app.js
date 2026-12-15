@@ -414,7 +414,7 @@ function baue() {
   // App-Leiste
   const apps = document.getElementById('apps');
   teile.kopf = el('div', { klasse: 'akopf' },
-    el('button', { klasse: 'heim', 'aria-label': 'Startseite', title: 'Startseite', klick: () => sende('gehe', { text: 'glimm://start' }) }, logo(30), el('span', { klasse: 'heimwort', text: 'glimm' })),
+    el('button', { klasse: 'heim', 'aria-label': 'Startseite', title: 'Startseite', klick: () => sende('gehe', { text: 'glimm://start' }) }, logo(30), el('span', { klasse: 'heimwort' }, 'gl', el('i', { text: 'i' }), 'mm')),
     el('button', { klasse: 'neutab', title: 'Neuer Tab (Strg+T)', klick: () => { sende('neuerTab'); fokusAdresse(); } }, symbol('plus'), el('span', { text: 'Neuer Tab' })));
   apps.append(teile.kopf);
   teile.appLeiste = el('div', { klasse: 'appleiste' });
@@ -2135,7 +2135,7 @@ function zeichneWillkommen() {
 
   const punkte = el('div', { klasse: 'wk-punkte' }, ...SCHRITTE.map((s, i) =>
     el('button', { klasse: (i === wSchritt ? 'an' : '') + (i < wSchritt ? ' fertig' : ''), klick: () => gehe(i) }, (i + 1) + ' · ' + s)));
-  const kopf = el('div', { klasse: 'wk-kopf' }, el('div', { klasse: 'wk-marke' }, logo(30), 'glimm'), punkte);
+  const kopf = el('div', { klasse: 'wk-kopf' }, el('div', { klasse: 'wk-marke' }, logo(30), el('span', {}, 'gl', el('i', { text: 'i' }), 'mm')), punkte);
 
   let titel = '', unter = '', inhalt = [];
   if (wSchritt === 0) {
