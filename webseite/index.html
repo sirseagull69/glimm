@@ -54,10 +54,6 @@
 
 <section class="held">
   <div class="held-glut" aria-hidden="true"></div>
-  <div class="held-logo" id="heldLogo" aria-hidden="true">
-    <div class="held-schein"></div>
-    <svg class="flamme"><use href="#nova"/></svg>
-  </div>
   <h1 class="held-titel">Der Browser,<br>der für dich <em>glimmt</em>.</h1>
   <p class="held-text">Glimm ist ein eigener Browser auf Chromium-Basis. Warm statt grell, ruhig statt vollgestopft, mit Claude und anderen KIs direkt neben jeder Webseite.</p>
   <div class="held-knoepfe">
@@ -79,14 +75,6 @@
       <path d="M0 48C16 43 30 52 46 47S58 45 64 47V64H0Z" fill="url(#nw3)"/>
       <path d="M0 55C18 51 34 58 64 53V64H0Z" fill="url(#nw4)"/>
     </svg>
-    <div class="hz-spiegel"></div>
-    <div class="hz-nova">
-      <span class="hz-bloom"></span>
-      <span class="hz-streif weit"></span><span class="hz-streif"></span>
-      <span class="hz-strahl"></span><span class="hz-strahl d1"></span><span class="hz-strahl d2"></span>
-      <span class="hz-kern"></span>
-    </div>
-    <span class="hz-geist g1"></span><span class="hz-geist g2"></span><span class="hz-geist g3"></span><span class="hz-geist g4"></span>
   </div>
   <div class="fenster" id="fenster">
     <video id="bauFilm" muted playsinline preload="auto" poster="bilder/dunkel.jpg" aria-label="Glimm baut sich beim ersten Start auf">
@@ -126,18 +114,21 @@
 
     <article class="karte gross">
       <div class="bild bild-funken" aria-hidden="true">
-        <div class="f-zaehler"><svg class="strahl" viewBox="0 0 24 24"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.5 3.5M14.9 14.9l3.5 3.5M5.6 18.4l3.5-3.5M14.9 9.1l3.5-3.5"/></svg><span class="f-zahl"><b class="z3">3</b><b class="z4">4</b></span></div>
-        <div class="f-seite">
-          <i class="f-zeile"></i><i class="f-zeile kurz"></i>
-          <div class="f-mark">
-            <span class="f-sel s1"></span><span class="f-sel s2"></span>
-            <i class="f-zeile"></i><i class="f-zeile mittel"></i>
-            <svg class="f-ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14"/></svg>
-            <svg class="f-maus" viewBox="0 0 16 20"><path d="M2 1.5v14l3.6-3.4 2.4 5.4 2.6-1.2-2.4-5.2h5z"/></svg>
-          </div>
-          <i class="f-zeile"></i><i class="f-zeile kurz"></i>
+        <div class="fk-seite">
+          <b class="fk-titel">Pfannkuchen für vier</b>
+          <span class="fk-zeile">Du brauchst nur</span>
+          <span class="fk-mark">250 g Mehl, 3 Eier<svg class="fk-maus" viewBox="0 0 16 20"><path d="M2 1.5v14l3.6-3.4 2.4 5.4 2.6-1.2-2.4-5.2h5z"/></svg><svg class="fk-ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14"/></svg></span>
+          <span class="fk-zeile">und einen Schuss Milch.</span>
         </div>
-        <span class="f-flug"></span>
+        <div class="fk-sammlung">
+          <div class="fk-kopf"><svg class="strahl" viewBox="0 0 24 24"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.5 3.5M14.9 14.9l3.5 3.5M5.6 18.4l3.5-3.5M14.9 9.1l3.5-3.5"/></svg>Funken<span class="fk-zahl"><b class="z2">2</b><b class="z3">3</b></span></div>
+          <div class="fk-liste">
+            <div class="fk-funke neu"><i></i>250 g Mehl, 3 Eier</div>
+            <div class="fk-funke"><i class="b"></i>Pfannkuchen-Stapel</div>
+            <div class="fk-funke"><i class="c"></i>Apfelmus, ganz einfach</div>
+          </div>
+        </div>
+        <span class="fk-chip"><svg class="strahl" viewBox="0 0 24 24"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.5 3.5M14.9 14.9l3.5 3.5M5.6 18.4l3.5-3.5M14.9 9.1l3.5-3.5"/></svg>250 g Mehl, 3 Eier</span>
       </div>
       <h3>Funken</h3>
       <p>Markier Text und halt kurz gedrückt, schon landet er in deiner Sammlung. Mit Alt geht es sofort, auch bei Bildern und Links. Später macht Claude daraus eine Zusammenfassung, eine Einkaufsliste oder einen Vergleich.</p>
@@ -145,14 +136,20 @@
 
     <article class="karte gross">
       <div class="bild bild-buehnen" aria-hidden="true">
-        <div class="b-schein"></div>
-        <div class="b-menue">
-          <span class="b-wahl"></span>
-          <div class="b-zeile z1"><i style="--p:#E8603C"></i>Alltag<span>✓</span></div>
-          <div class="b-zeile z2"><i style="--p:#6EA8FF"></i>Arbeit<span>✓</span></div>
-          <div class="b-zeile z3"><i style="--p:#4FCB8C"></i>Freizeit<span>✓</span></div>
-          <div class="b-trenn"></div>
-          <div class="b-zeile b-neu">+ Neue Bühne</div>
+        <div class="bu-schein"></div>
+        <div class="bu-stapel">
+          <div class="bu-fenster f1" style="--p:#E8603C">
+            <div class="bu-kopf"><span class="bu-tab"></span><span class="bu-tab leise"></span><span class="bu-name"><i></i>Alltag</span></div>
+            <div class="bu-leib"><span class="bu-leiste"><i></i><i></i><i></i></span><span class="bu-inhalt"><b></b><i></i><i class="kurz"></i></span></div>
+          </div>
+          <div class="bu-fenster f2" style="--p:#6EA8FF">
+            <div class="bu-kopf"><span class="bu-tab"></span><span class="bu-tab leise"></span><span class="bu-name"><i></i>Arbeit</span></div>
+            <div class="bu-leib"><span class="bu-leiste"><i></i><i></i><i></i></span><span class="bu-inhalt"><b></b><i></i><i class="kurz"></i></span></div>
+          </div>
+          <div class="bu-fenster f3" style="--p:#4FCB8C">
+            <div class="bu-kopf"><span class="bu-tab"></span><span class="bu-tab leise"></span><span class="bu-name"><i></i>Freizeit</span></div>
+            <div class="bu-leib"><span class="bu-leiste"><i></i><i></i><i></i></span><span class="bu-inhalt"><b></b><i></i><i class="kurz"></i></span></div>
+          </div>
         </div>
       </div>
       <h3>Bühnen</h3>
@@ -202,20 +199,25 @@
     </div>
     <div class="ani ani-teilen" aria-hidden="true">
       <div class="m-fenster">
-        <div class="m-kopf"><span class="m-adr"><i></i>omas-kueche.test/apfelkuchen</span><span class="m-teilk"><i></i><i></i></span></div>
+        <div class="m-kopf"><span class="m-adr"><i></i>omas-kueche.test/apfelkuchen</span><span class="m-teilk an"><i></i><i></i></span></div>
         <div class="m-koerper">
           <div class="m-links">
-            <i class="m-titel"></i><span class="m-bild"></span><i class="m-z"></i><i class="m-z mittel"></i><i class="m-z"></i><i class="m-z kurz"></i>
+            <span class="m-tag">Rezept</span>
+            <span class="m-bild"></span>
+            <b class="m-ueber">Apfelkuchen vom Blech</b>
+            <i class="m-z"></i><i class="m-z mittel"></i><i class="m-z"></i><i class="m-z kurz"></i>
           </div>
           <div class="m-rechts">
-            <i class="m-titel kurz"></i>
-            <div class="m-preis"><span class="m-pbild"></span><i class="m-z mittel"></i><b>2,49 €</b></div>
-            <div class="m-preis"><span class="m-pbild b"></span><i class="m-z kurz"></i><b>1,19 €</b></div>
-            <div class="m-preis"><span class="m-pbild c"></span><i class="m-z mittel"></i><b>3,99 €</b></div>
+            <div class="m-rinnen">
+              <span class="m-tag">Einkauf</span>
+              <div class="m-preis"><span class="m-pbild"></span><span class="m-pname">Äpfel, 1 kg</span><b>2,49 €</b></div>
+              <div class="m-preis"><span class="m-pbild b"></span><span class="m-pname">Mehl, 1 kg</span><b>1,19 €</b></div>
+              <div class="m-preis"><span class="m-pbild c"></span><span class="m-pname">Butter</span><b>3,99 €</b></div>
+              <div class="m-preis"><span class="m-pbild d"></span><span class="m-pname">Zimt</span><b>1,79 €</b></div>
+            </div>
           </div>
           <span class="m-naht"></span>
-          <span class="m-griff"></span>
-          <div class="m-vergleich"><img src="logos/claude.svg" alt=""><span><b>Vergleiche beide Seiten</b><i></i><i class="kurz"></i></span></div>
+          <span class="m-griff"><svg viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></span>
         </div>
       </div>
     </div>
@@ -251,32 +253,32 @@
 
   <div class="klein-karten">
     <article class="karte klein">
-      <svg class="sym" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>
+      <div class="mini mini-sync" aria-hidden="true"><span class="ms-ger"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg></span><span class="ms-bahn"><i></i><i></i><i></i><i class="z"></i><i class="z"></i></span><span class="ms-ger"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg></span></div>
       <h3>Sync ohne Konto</h3>
       <p>Lesezeichen, Designs und Bühnen gleichen sich über OneDrive, Dropbox oder iCloud ab. Kein Glimm-Konto, keine Cloud von uns.</p>
     </article>
     <article class="karte klein">
-      <svg class="sym" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
+      <div class="mini mini-block" aria-hidden="true"><span class="mb-schild"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="mb-bahn"><i>Werbung</i><i>Tracker</i><i>Werbung</i></span><span class="mb-zahl"><b id="blockZahl">127</b> weg</span></div>
       <h3>Werbeblocker eingebaut</h3>
       <p>Blockt Werbung und Tracker von Anfang an und zeigt pro Tab, wie viel er weggefiltert hat.</p>
     </article>
     <article class="karte klein">
-      <svg class="sym" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+      <div class="mini mini-pass" aria-hidden="true"><span class="mp-feld"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span class="mp-punkte"></span><span class="mp-ok"><svg viewBox="0 0 24 24"><path d="m6 12 4 4 8-8"/></svg></span></span><span class="mp-hello"><svg viewBox="0 0 24 24"><path d="M7 11a5 5 0 0 1 10 0v2M9.5 11a2.5 2.5 0 0 1 5 0v3c0 2-1 4-2 5M12 11v3c0 2-.5 3.5-1.5 5M7 15c0 2 .5 3 1 4M17 16c-.2 1.5-.6 2.5-1 3.5"/></svg>Windows Hello</span></div>
       <h3>Passwörter &amp; Passkeys</h3>
       <p>Glimm merkt sich Logins verschlüsselt auf deinem Gerät und meldet dich mit Passkeys über Windows Hello an.</p>
     </article>
     <article class="karte klein">
-      <svg class="sym" viewBox="0 0 24 24"><path d="M9 4h3a2 2 0 0 1 2 2v1h3a2 2 0 0 1 2 2v3h-1.5a2 2 0 1 0 0 4H19v2a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-3h1a2 2 0 1 0 0-4H5V9a2 2 0 0 1 2-2h2V6"/></svg>
+      <div class="mini mini-erw" aria-hidden="true"><span class="me-leiste"><i style="--e:#3B3B3B">D</i><i style="--e:#175DDC">B</i><i style="--e:#7E57C2">G</i><span class="me-slot"><i class="me-neu" style="--e:#E8603C">+</i></span></span><span class="me-toast">Erweiterung bereit</span></div>
       <h3>Chrome-Erweiterungen</h3>
       <p>Dark Reader, Bitwarden und viele andere Erweiterungen aus dem Chrome Web Store laufen auch in Glimm.</p>
     </article>
     <article class="karte klein">
-      <svg class="sym" viewBox="0 0 24 24"><circle cx="8" cy="14" r="3"/><circle cx="16" cy="14" r="3"/><path d="M11 14h2M4 11l2-5h12l2 5"/></svg>
+      <div class="mini mini-priv" aria-hidden="true"><span class="mv-fenster"><span class="mv-kopf"><span class="mv-pille"><svg viewBox="0 0 24 24"><circle cx="8" cy="14" r="3"/><circle cx="16" cy="14" r="3"/><path d="M11 14h2M4 11l2-5h12l2 5"/></svg>Privat</span></span><span class="mv-verlauf"><i></i><i></i><i class="kurz"></i></span></span></div>
       <h3>Private Fenster</h3>
       <p>Im eigenen Grau-Blau, damit du sie nie verwechselst. Nichts davon landet im Verlauf.</p>
     </article>
     <article class="karte klein">
-      <svg class="sym" viewBox="0 0 24 24"><path d="M12 4v10m0 0-4-4m4 4 4-4"/><path d="M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
+      <div class="mini mini-upd" aria-hidden="true"><span class="mu-zeile"><span class="mu-balken"><i></i></span><span class="mu-neu"><svg viewBox="0 0 24 24"><path d="m6 12 4 4 8-8"/></svg>Neu</span></span><span class="mu-text">Glimm 0.2.62 · geprüft</span></div>
       <h3>Updates von selbst</h3>
       <p>Neue Versionen kommen still im Hintergrund, mit geprüfter Prüfsumme. Beim nächsten Start ist alles neu.</p>
     </article>
@@ -306,41 +308,38 @@
   <h2>Bau dir dein Glimm.</h2>
   <p class="unterzeile">Such dir Design, Tabs und Leiste aus und sieh sofort, wie Glimm dann aussieht. Jedes Bild ist ein echtes Bildschirmfoto, nichts nachgebaut.</p>
   <div class="bauen">
-    <div class="bau-wahl">
-      <div class="wahl-gruppe">
-        <h3>Design <span class="wahl-name" id="designName">Dunkel</span></h3>
-        <div class="designs" id="designs-liste" role="radiogroup" aria-label="Design auswählen"></div>
-        <p>Dazu ein eigenes Design mit deiner Farbe.</p>
-      </div>
-      <div class="wahl-gruppe">
-        <h3>Tabs</h3>
-        <div class="schalter" data-teil="tabs" role="radiogroup" aria-label="Tabs">
-          <button type="button" role="radio" data-wert="o" aria-checked="true">Oben</button><button type="button" role="radio" data-wert="s" aria-checked="false">Seitlich</button>
-        </div>
-        <p>Oben wie gewohnt oder seitlich als Liste.</p>
-      </div>
-      <div class="wahl-gruppe">
-        <h3>Leiste</h3>
-        <div class="schalter" data-teil="seite" role="radiogroup" aria-label="Leiste">
-          <button type="button" role="radio" data-wert="l" aria-checked="true">Links</button><button type="button" role="radio" data-wert="r" aria-checked="false">Rechts</button>
-        </div>
-        <p>Auf welcher Seite deine Apps sitzen.</p>
-      </div>
-      <div class="wahl-gruppe" id="gruppeBreite">
-        <h3>Leistenbreite</h3>
-        <div class="schalter" data-teil="breite" role="radiogroup" aria-label="Leistenbreite">
-          <button type="button" role="radio" data-wert="k" aria-checked="true">Nur Symbole</button><button type="button" role="radio" data-wert="b" aria-checked="false">Mit Namen</button>
-        </div>
-        <p id="breiteHinweis">Nur Symbole oder mit Namen daneben.</p>
-      </div>
-    </div>
-    <div class="bau-ansicht">
+    <div class="bau-buehne" id="bauBuehne">
+      <div class="bau-glut" aria-hidden="true"></div>
       <div class="fenster bau-fenster" id="bauFenster">
         <img id="bauBildA" class="da" src="bilder/k/dunkel-olk.jpg" alt="Glimm im Design Dunkel, Tabs oben, Leiste links" width="1440" height="900" loading="lazy">
         <img id="bauBildB" alt="" width="1440" height="900">
       </div>
-      <p class="fenster-unter" id="bauUnter">Echtes Bildschirmfoto: Dunkel, Tabs oben, Leiste links mit Symbolen.</p>
     </div>
+    <div class="bau-pult">
+      <div class="pult-kopf"><span class="pult-name">Design</span><b id="designName">Dunkel</b><button class="zufall" id="zufall" type="button"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2"/><circle cx="15" cy="15" r="1.2"/><circle cx="15" cy="9" r="1.2"/><circle cx="9" cy="15" r="1.2"/></svg><span>Überrasch mich</span></button></div>
+      <div class="designs" id="designs-liste" role="radiogroup" aria-label="Design auswählen"></div>
+      <div class="pult-schalter">
+        <div class="pult-gruppe">
+          <span class="pult-name">Tabs</span>
+          <div class="schalter" data-teil="tabs" role="radiogroup" aria-label="Tabs">
+            <button type="button" role="radio" data-wert="o" aria-checked="true">Oben</button><button type="button" role="radio" data-wert="s" aria-checked="false">Seitlich</button>
+          </div>
+        </div>
+        <div class="pult-gruppe">
+          <span class="pult-name">Leiste</span>
+          <div class="schalter" data-teil="seite" role="radiogroup" aria-label="Leiste">
+            <button type="button" role="radio" data-wert="l" aria-checked="true">Links</button><button type="button" role="radio" data-wert="r" aria-checked="false">Rechts</button>
+          </div>
+        </div>
+        <div class="pult-gruppe" id="gruppeBreite">
+          <span class="pult-name">Breite</span>
+          <div class="schalter" data-teil="breite" role="radiogroup" aria-label="Leistenbreite">
+            <button type="button" role="radio" data-wert="k" aria-checked="true">Nur Symbole</button><button type="button" role="radio" data-wert="b" aria-checked="false">Mit Namen</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="fenster-unter" id="bauUnter">Echtes Bildschirmfoto: Dunkel, Tabs oben, Leiste links mit Symbolen.</p>
   </div>
   <p class="bau-noch">In Glimm findest du das alles unter Anpassen. Dort sortierst du auch deine Apps und blendest Knöpfe ein oder aus.</p>
 </section>
