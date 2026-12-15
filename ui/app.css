@@ -416,10 +416,11 @@ svg { flex: none; }
 
 /* ---------- Linienflamme: Kontur in Akzentfarbe, flackernder Kern ---------- */
 .flamme { overflow: visible; }
-.flamme { --fl-oben: #FFB347; --fl-unten: #E8603C; --fl-kern: #FFD6B0; --fl-glanz: #FFF3E0; }
+.flamme { --fl-oben: #FFB347; --fl-unten: #E8603C; --fl-kohle: #3A3138; --fl-kern: #FFD6B0; --fl-glanz: #FFF3E0; }
 body.d-hell .flamme, body.d-sand .flamme, body.d-nebel .flamme, body.d-rose .flamme, body.d-eigen.eg-hell .flamme { --fl-oben: #F28A3A; --fl-unten: #D9502C; }
 .flamme .fl-a { fill: none; opacity: 0; }
 .flamme .fl-glanz { fill: var(--fl-glanz); }
+.flamme .st0 { stop-color: var(--fl-kohle); }
 .flamme .st1 { stop-color: var(--fl-unten); }
 .flamme .st2 { stop-color: var(--fl-oben); }
 .flamme .fl-k { fill: var(--fl-kern); transform-box: fill-box; transform-origin: 50% 100%; animation: flick 1.5s ease-in-out infinite; transition: fill .4s var(--weich); }
@@ -1028,7 +1029,7 @@ body.d-hell .orbit .o-ring, body.d-sand .orbit .o-ring, body.d-nebel .orbit .o-r
 /* Graue Flamme ohne Kern */
 .flamme.grau .fl-a { display: none; }
 .flamme.grau .fl-f { fill: var(--leise); opacity: .3; }
-.flamme.grau .st1, .flamme.grau .st2 { stop-color: var(--leise); }
+.flamme.grau .st0, .flamme.grau .st1, .flamme.grau .st2 { stop-color: var(--leise); }
 
 /* Fehlerseite im Aufbau der Startseite */
 #fehler { justify-content: flex-start; padding: 8vh 40px 40px; gap: 22px; }
@@ -1058,7 +1059,7 @@ body.privat .ladebalken i { background: linear-gradient(90deg, #B4C3D4, #8EA3BC)
 .kstatus.an i { background: #4CC38A; box-shadow: 0 0 0 3px color-mix(in srgb, #4CC38A 25%, transparent); }
 .kstatus.fehl { color: var(--rot); }
 .kstatus.fehl i { background: var(--rot); }
-body.privat .flamme { --fl-oben: #B4C3D4; --fl-unten: #7F95AD; --fl-kern: #C9D6E3; }
+body.privat .flamme { --fl-oben: #B4C3D4; --fl-unten: #7F95AD; --fl-kohle: #2E3540; --fl-kern: #C9D6E3; }
 body.privat .marke i { background: linear-gradient(180deg, #B4C3D4, #7F95AD); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 body.privat .orbit .o-bogen, body.privat .orbit .o-flamme { stroke: #8EA3BC; }
 body.privat .orbit .o-flamme { fill: #8EA3BC; stroke: none; }
@@ -1625,3 +1626,11 @@ body.aufbau .nochmal { pointer-events: none; animation: baupopp .6s 9.7s cubic-b
 
 /* Flammenkern flackert leicht und ruhig */
 .flamme .fl-k { animation-duration: 2.8s; }
+
+/* =================== Glimm-Zeichen „Kohle“ (15.12.) ===================
+   Glutschein unten atmet leise (Helligkeit + Breite), statt zu flackern. Kein Schein mehr um das Zeichen. */
+.flamme .fl-k { opacity: .5; transform-origin: 50% 100%; animation: glimmen 3.2s ease-in-out infinite; }
+@keyframes glimmen { 0%, 100% { opacity: .38; transform: scale(.92, .9); } 50% { opacity: .62; transform: none; } }
+.flamme.still .fl-k { animation: none; opacity: .5; }
+#start .marke .flamme { filter: none; }
+.fav.gk .flamme { width: 16px; height: 16px; }

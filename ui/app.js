@@ -4,10 +4,11 @@
 
 // Logo „Glutstein“: gefüllte Tropfen-Flamme mit hellem Glutkern (64er-Raster).
 // Ein Logo-Wechsel heißt: diese Pfade + build/icon*.svg tauschen, der Rest folgt.
-const FLAMME = 'M32 5C38 15 51 27 51 40.5A19 19 0 0 1 13 40.5C13 27 26 15 32 5Z';
-const KERN = 'M32 36A7 8 0 1 1 32 52A7 8 0 1 1 32 36Z';
-const KERN_KLEIN = 'M32 35A8 9 0 1 1 32 53A8 9 0 1 1 32 35Z';
-const GLANZ = 'M32 42A3.5 4 0 1 1 32 50A3.5 4 0 1 1 32 42Z';
+// Glimm-Zeichen „Kohle“ (Nils' Wahl 15.12.): ein Kreis, der von unten glüht. Der Name FLAMME bleibt, weil ihn
+// Leiste, Tab-Lader und Bau-Animation nutzen. KERN ist der Glutschein unten, der leise atmet.
+const FLAMME = 'M32 8A24 24 0 1 1 32 56A24 24 0 1 1 32 8Z';
+const KERN = 'M32 42A13 7 0 1 1 32 56A13 7 0 1 1 32 42Z';
+const KERN_KLEIN = 'M32 40A15 8.5 0 1 1 32 57A15 8.5 0 1 1 32 40Z';
 const SYMBOLE = {
   ki: 'M12 3c.7 4.8 2.6 7 7.5 7.6-4.9.6-6.8 2.8-7.5 7.6-.7-4.8-2.6-7-7.5-7.6C9.4 10 11.3 7.8 12 3zM19 15.5c.3 1.6.9 2.3 2.4 2.5-1.5.2-2.1.9-2.4 2.5-.3-1.6-.9-2.3-2.4-2.5 1.5-.2 2.1-.9 2.4-2.5z',
   zettel: 'M6 3h9l4 4v14H6zM9 11h7M9 14.5h7M9 18h4',
@@ -169,7 +170,7 @@ function symbol(name, klasse) {
   return s;
 }
 
-// Graue Flamme ohne Kern: für Fehlerseiten und leere Listen
+// Graue Kohle ohne Glut: für Fehlerseiten und leere Listen
 function leerZustand(satz) {
   return el('div', { klasse: 'leerzustand' }, graueFlamme(56), el('span', { text: satz }));
 }
@@ -183,7 +184,7 @@ function graueFlamme(groesse) {
 
 let logoNr = 0;
 function logo(groesse, still, einzeichnen) {
-  // Linienflamme: Kontur in Akzentfarbe, darin ein gefüllter Kern, der flackert
+  // Kohle: Kontur zeichnet sich ein, dann füllt sich der Kreis, unten atmet ein Glutschein
   const ns = 'http://www.w3.org/2000/svg';
   const s = document.createElementNS(ns, 'svg');
   s.setAttribute('viewBox', '0 0 64 64');
@@ -207,10 +208,12 @@ function logo(groesse, still, einzeichnen) {
   const id = 'flv' + (++logoNr);
   const defs = document.createElementNS(ns, 'defs');
   const lg = document.createElementNS(ns, 'linearGradient');
-  lg.setAttribute('id', id); lg.setAttribute('x1', '0'); lg.setAttribute('y1', '1'); lg.setAttribute('x2', '0'); lg.setAttribute('y2', '0');
-  const st1 = document.createElementNS(ns, 'stop'); st1.setAttribute('offset', '0'); st1.setAttribute('class', 'st1');
+  // Von oben nach unten: erst dunkle Kohle, dann Glut, ganz unten heller Schein
+  lg.setAttribute('id', id); lg.setAttribute('x1', '0'); lg.setAttribute('y1', '0'); lg.setAttribute('x2', '0'); lg.setAttribute('y2', '1');
+  const st0 = document.createElementNS(ns, 'stop'); st0.setAttribute('offset', '.35'); st0.setAttribute('class', 'st0');
+  const st1 = document.createElementNS(ns, 'stop'); st1.setAttribute('offset', '.64'); st1.setAttribute('class', 'st1');
   const st2 = document.createElementNS(ns, 'stop'); st2.setAttribute('offset', '1'); st2.setAttribute('class', 'st2');
-  lg.append(st1, st2); defs.append(lg);
+  lg.append(st0, st1, st2); defs.append(lg);
   p.setAttribute('stroke', 'url(#' + id + ')');
   koerper.setAttribute('fill', 'url(#' + id + ')');
   s.append(defs);
@@ -220,12 +223,6 @@ function logo(groesse, still, einzeichnen) {
   k.setAttribute('d', groesse <= 20 ? KERN_KLEIN : KERN);
   k.setAttribute('class', 'fl-k');
   g.append(k);
-  if (groesse > 40) {
-    const gl = document.createElementNS(ns, 'path');
-    gl.setAttribute('d', GLANZ);
-    gl.setAttribute('class', 'fl-glanz');
-    g.append(gl);
-  }
   s.append(koerper, p, g);
   return s;
 }
@@ -265,12 +262,7 @@ function fav(tab) {
     // Glimm-Seiten: kleine Kachel im Akzent-Verlauf mit passendem Symbol
     const sym = { einstellungen: 'zahnrad', verlauf: 'uhr', downloads: 'runter', lesezeichen: 'stern', anpassen: 'regler', erweiterungen: 'puzzle' }[tab.intern];
     if (sym) return el('span', { klasse: 'fav gk' }, symbol(sym));
-    const f = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    f.setAttribute('viewBox', '8 2 48 60'); f.setAttribute('class', 'ic fl');
-    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    p.setAttribute('d', FLAMME);
-    f.append(p);
-    return el('span', { klasse: 'fav gk' }, f);
+    return el('span', { klasse: 'fav gk' }, logo(16, true));
   }
   const h = host(tab.url);
   const app = appFuer(h);
