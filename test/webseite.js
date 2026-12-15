@@ -39,13 +39,14 @@ module.exports = function (g) {
       fs.writeFileSync(ziel + '/film.start', '');
       await w(300);
       await ui("bauGewuenscht = true; window.glimm.sende('eingerichtet'); 1");
-      await w(Number(process.env.GLIMM_FILM_MS) || 17000);
+      await w(Number(process.env.GLIMM_FILM_MS) || 18000);
       fs.writeFileSync(ziel + '/film.ende', '');
       await w(800);
       await ui("document.activeElement && document.activeElement.blur(); 1");
       // Ein paar Tabs öffnen, Startseite bleibt vorne – dann jedes Design in jedem Aufbau (Baukasten auf der Webseite)
       const start = g.zustand().aktiv;
-      for (const n of ['rezepte', 'wetter', 'musik', 'nachrichten', 'artikel']) { g.befehl('neuerTab', { url: web(n) }); await w(500); }
+      const tabId = {};
+      for (const n of ['rezepte', 'wetter', 'musik', 'nachrichten', 'artikel']) { g.befehl('neuerTab', { url: web(n) }); await w(500); tabId[n] = g.zustand().aktiv; }
       await w(1500);
       const artikelTab = g.zustand().aktiv;
       g.befehl('waehle', { id: start }); await w(500);
@@ -79,6 +80,12 @@ module.exports = function (g) {
       console.log('Konnektor-Karte:', await ui("(() => { const k = [...document.querySelectorAll('.ekarte .lbl')].find((x) => x.textContent.trim() === 'Claude-Konnektor'); if (k) k.parentNode.scrollIntoView({ block: 'center' }); return !!k; })()"));
       mausWeg(); await w(900);
       await foto('f-konnektor');
+
+      // Geteilte Ansicht: Grill-Artikel links, Rezepte rechts in einem Tab
+      g.befehl('teilen', { id: tabId.rezepte, mit: tabId.artikel }); await w(1500);
+      mausWeg(); await w(500);
+      await foto('f-geteilt');
+      g.befehl('teilenAuf', { id: tabId.rezepte }); await w(600);
 
       // Funken: Text markieren (Blase), Bild und Link per Alt+Klick, dann die Sammlung öffnen
       const klick = async (wc, x, y, mod) => {
