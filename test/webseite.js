@@ -1,6 +1,7 @@
 // Bilder für die Webseite (webseite/bilder): Bau-Animation filmen + Startseite in allen Designs.
 // Wächter außerhalb macht Film/Fotos über Markerdateien (film.start/film.ende, NAME.marke).
 // Für Tabs startet es selbst einen kleinen Webserver (Port 8766) mit test/webseite-seiten.
+// Wetter ohne Netz: GLIMM_WETTER_TEST='{"ort":"Berlin","temp":4,"code":3,"tag":true,"max":6,"min":1,"regen":40}'
 // Aufruf: GLIMM_TEST=1 GLIMM_TEST_DATEI=./test/webseite.js GLIMM_TEST_ZIEL=/tmp/web electron . --no-sandbox
 module.exports = function (g) {
   const fs = require('fs');
@@ -25,13 +26,20 @@ module.exports = function (g) {
       for (const [name, url] of [['Spotify', 'https://open.spotify.com']]) {
         g.befehl('appHinzu', { name, url }); await w(150);
       }
+      // Ein paar Funken für die Startseite (zuletzt gesammelt), Seiten aus test/webseite-seiten
+      const bb = g.zustand().bereich, jetzt = Date.now();
+      g.funken().unshift(
+        { id: 9001, art: 'text', text: 'Für 4 Pfannkuchen: 250 g Mehl, 3 Eier, 400 ml Milch, eine Prise Salz', ziel: '', url: web('rezept'), titel: 'Omas Pfannkuchen', symbol: '', bild: '', bereich: bb, zeit: jetzt - 3 * 60000 },
+        { id: 9002, art: 'link', text: 'Glut richtig halten – so bleibt der Grill heiß', ziel: web('artikel'), url: web('artikel'), titel: '', symbol: '', bild: '', bereich: bb, zeit: jetzt - 45 * 60000 },
+        { id: 9003, art: 'text', text: 'Lo-Fi zum Arbeiten: der Sender für ruhige Vormittage', ziel: '', url: web('musik'), titel: '', symbol: '', bild: '', bereich: bb, zeit: jetzt - 3 * 3600000 });
+      g.befehl('funkenHolen');
       // Maus aus dem Bild, sonst steht ein Hover auf einer Kachel
       g.fenster().webContents.sendInputEvent({ type: 'mouseMove', x: 1430, y: 890 });
       await w(1500);
       fs.writeFileSync(ziel + '/film.start', '');
       await w(300);
       await ui("bauGewuenscht = true; window.glimm.sende('eingerichtet'); 1");
-      await w(Number(process.env.GLIMM_FILM_MS) || 16000);
+      await w(Number(process.env.GLIMM_FILM_MS) || 17000);
       fs.writeFileSync(ziel + '/film.ende', '');
       await w(800);
       await ui("document.activeElement && document.activeElement.blur(); 1");
