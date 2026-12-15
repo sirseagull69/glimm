@@ -13,10 +13,10 @@ module.exports = function (g) {
   const ordner = path.join(__dirname, 'webseite-seiten');
   const server = http.createServer((q, a) => {
     const datei = path.join(ordner, path.basename(q.url.split('?')[0]) || 'artikel.html');
-    fs.readFile(datei, (f, inhalt) => { if (f) { a.writeHead(404); a.end(); return; } a.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); a.end(inhalt); });
+    fs.readFile(datei, (f, inhalt) => { if (f) { a.writeHead(404); a.end(); return; } a.writeHead(200, { 'Content-Type': datei.endsWith('.jpg') ? 'image/jpeg' : 'text/html; charset=utf-8' }); a.end(inhalt); });
   }).listen(8766, '127.0.0.1');
   // Hübschere Adressen: start mit --host-resolver-rules="MAP *.test 127.0.0.1:8766" --no-proxy-server
-  const web = (n) => 'http://' + ({ artikel: 'grillwissen', rezepte: 'omas-rezepte', wetter: 'wetter-heute', musik: 'lofi-radio', nachrichten: 'der-tag' }[n]) + '.test/' + n + '.html';
+  const web = (n) => 'http://' + ({ artikel: 'grillwissen', rezept: 'omas-kueche', rezepte: 'omas-rezepte', wetter: 'wetter-heute', musik: 'lofi-radio', nachrichten: 'der-tag' }[n]) + '.test/' + n + '.html';
   const mausWeg = () => g.fenster().webContents.sendInputEvent({ type: 'mouseMove', x: 1430, y: 890 });
   (async () => {
     try {
@@ -58,6 +58,36 @@ module.exports = function (g) {
       console.log('Konnektor-Karte:', await ui("(() => { const k = [...document.querySelectorAll('.ekarte .lbl')].find((x) => x.textContent.trim() === 'Claude-Konnektor'); if (k) k.parentNode.scrollIntoView({ block: 'center' }); return !!k; })()"));
       mausWeg(); await w(900);
       await foto('f-konnektor');
+
+      // Funken: Text markieren (Blase), Bild und Link per Alt+Klick, dann die Sammlung öffnen
+      const klick = async (wc, x, y, mod) => {
+        const m = mod ? [mod] : [];
+        wc.sendInputEvent({ type: 'mouseMove', x, y, modifiers: m });
+        wc.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1, modifiers: m });
+        await w(40);
+        wc.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1, modifiers: m });
+      };
+      g.befehl('neuerTab', { url: web('rezept') }); await w(2500);
+      const wc = g.tabWc();
+      const r = await wc.executeJavaScript("(() => { const r = document.getElementById('zutaten').getBoundingClientRect(); return { l: r.left, t: r.top, b: r.bottom, w: r.width }; })()");
+      const sx = Math.round(r.l + 2), sy = Math.round(r.t + 12), ex = Math.round(r.l + r.w - 30), ey = Math.round(r.b - 10);
+      wc.sendInputEvent({ type: 'mouseMove', x: sx, y: sy });
+      wc.sendInputEvent({ type: 'mouseDown', x: sx, y: sy, button: 'left', clickCount: 1 });
+      for (let i = 1; i <= 8; i++) { wc.sendInputEvent({ type: 'mouseMove', x: Math.round(sx + (ex - sx) * i / 8), y: Math.round(sy + (ey - sy) * i / 8), button: 'left', modifiers: ['leftButtonDown'] }); await w(25); }
+      wc.sendInputEvent({ type: 'mouseUp', x: ex, y: ey, button: 'left', clickCount: 1 });
+      await w(700);
+      await foto('f-blase');
+      const sel = await wc.executeJavaScript("(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width }; })()");
+      await klick(wc, Math.round(sel.l + sel.w / 2), Math.round(sel.t - 27)); await w(900);
+      const b = await wc.executeJavaScript("(() => { const r = document.getElementById('bild').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()");
+      await klick(wc, Math.round(b.x), Math.round(b.y), 'alt'); await w(1500);
+      const l = await wc.executeJavaScript("(() => { const r = document.getElementById('link').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()");
+      await klick(wc, Math.round(l.x), Math.round(l.y), 'alt'); await w(900);
+      g.funkeSammeln({ art: 'text', text: 'Einkauf extra: 500 g Blaubeeren und 1 Becher Schmand' }); await w(500);
+      console.log('Funken gesammelt:', g.funken().length);
+      await ui('teile.funkenK.click(); 1'); mausWeg(); await w(1200);
+      await foto('f-funken');
+      await ui('schliesseMenue(); 1');
     } catch (e) { console.log('TESTFEHLER', e && e.stack || e); }
     console.log('FERTIG'); server.close(); await w(500); require('electron').app.quit();
   })();
