@@ -286,7 +286,6 @@ svg { flex: none; }
 
 .fav { width: 16px; height: 16px; border-radius: var(--r2); font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex: none; color: var(--auf-a); overflow: hidden; }
 .fav img { width: 16px; height: 16px; display: block; }
-.dreh { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--linie); border-top-color: var(--at); animation: dreh .8s linear infinite; flex: none; }
 
 /* ---------- Adresszeile ---------- */
 #zeile { height: 52px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 12px; background: var(--flaeche); }
@@ -406,8 +405,6 @@ svg { flex: none; }
 
 /* ---------- Fehlerseite ---------- */
 #fehler { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; padding: 40px; text-align: center; }
-.fz { width: 84px; height: 84px; border-radius: 28px; background: color-mix(in srgb, var(--a) 20%, transparent); color: var(--at); display: flex; align-items: center; justify-content: center; }
-.fz .ic { width: 40px; height: 40px; stroke-width: 1.6; }
 #fehler h1 { margin: 0; font-size: 44px; font-weight: 700; letter-spacing: -.03em; }
 #fehler p { margin: 0; max-width: 520px; font-size: 16px; line-height: 1.5; color: var(--leise); user-select: text; }
 .knopf { height: 44px; padding: 0 20px; border-radius: 22px; background: var(--verlauf); color: var(--auf-a); font-weight: 700; display: flex; align-items: center; gap: 8px; transition: filter .2s var(--weich), transform .15s var(--weich); }
@@ -416,10 +413,9 @@ svg { flex: none; }
 
 /* ---------- Linienflamme: Kontur in Akzentfarbe, flackernder Kern ---------- */
 .flamme { overflow: visible; }
-.flamme { --fl-oben: #FFB347; --fl-unten: #E8603C; --fl-kohle: #3A3138; --fl-kern: #FFD6B0; --fl-glanz: #FFF3E0; }
+.flamme { --fl-oben: #FFB347; --fl-unten: #E8603C; --fl-kohle: #3A3138; --fl-kern: #FFD6B0; }
 body.d-hell .flamme, body.d-sand .flamme, body.d-nebel .flamme, body.d-rose .flamme, body.d-eigen.eg-hell .flamme { --fl-oben: #F28A3A; --fl-unten: #D9502C; }
 .flamme .fl-a { fill: none; opacity: 0; }
-.flamme .fl-glanz { fill: var(--fl-glanz); }
 .flamme .st0 { stop-color: var(--fl-kohle); }
 .flamme .st1 { stop-color: var(--fl-unten); }
 .flamme .st2 { stop-color: var(--fl-oben); }
@@ -501,8 +497,6 @@ body.d-hell .flamme, body.d-sand .flamme, body.d-nebel .flamme, body.d-rose .fla
 .balken span { display: block; height: 100%; width: 100%; background: var(--verlauf); transform-origin: left; transform: scaleX(var(--anteil, 0)); transition: transform .3s var(--weich); }
 .dknoepfe { display: flex; gap: 8px; flex: none; }
 .leer.mitte { display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; padding: 40px 20px; }
-.fz.klein { width: 56px; height: 56px; border-radius: var(--r8); }
-.fz.klein .ic { width: 26px; height: 26px; }
 
 @keyframes rein { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes auf { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
@@ -994,7 +988,6 @@ body.aufbau #inhalt::after { content: ""; position: absolute; inset: 0; z-index:
   60% { opacity: 1; transform: translateY(3px) scale(1.06) rotate(1deg); }
   100% { opacity: 1; transform: none; }
 }
-@keyframes bausetzen { from { opacity: 0; transform: translateY(70px) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes bauglanz { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 
 /* =================== Sparsam: Deko-Animationen nur, wenn man sie sieht =================== */
@@ -1459,7 +1452,6 @@ body.ruhig #ki, body.ruhig .ki-wahl, body.ruhig .ki-reihe.frisch .ki-wahl { anim
 .fbild img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ftext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-top: 1px; }
 .ftext b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fzitat { font-size: 13px; line-height: 1.4; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
 .ftext small { color: var(--leise); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fleer { display: flex; flex-direction: column; gap: 8px; padding: 2px 8px 10px; }
 

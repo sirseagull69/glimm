@@ -2,8 +2,14 @@
 // Tab-Übersicht und Fehlerseite aus dem Zustand, den main.js schickt.
 'use strict';
 
-// Logo „Glutstein“: gefüllte Tropfen-Flamme mit hellem Glutkern (64er-Raster).
-// Ein Logo-Wechsel heißt: diese Pfade + build/icon*.svg tauschen, der Rest folgt.
+// Fehler in der Oberfläche nicht verschlucken: in den lokalen Fehlerbericht (Einstellungen › Über Glimm)
+(() => {
+  let anzahl = 0;
+  const melde = (text) => { if (++anzahl <= 20 && window.glimm) window.glimm.sende('fehlerbericht', { text: 'app.js: ' + String(text).slice(0, 2000) }); };
+  window.addEventListener('error', (e) => melde(e.error && e.error.stack ? e.error.stack : (e.message + ' (' + e.filename + ':' + e.lineno + ')')));
+  window.addEventListener('unhandledrejection', (e) => melde(e.reason && e.reason.stack ? e.reason.stack : e.reason));
+})();
+
 // Glimm-Zeichen „Kohle“ (Nils' Wahl 15.12.): ein Kreis, der von unten glüht. Der Name FLAMME bleibt, weil ihn
 // Leiste, Tab-Lader und Bau-Animation nutzen. KERN ist der Glutschein unten, der leise atmet.
 const FLAMME = 'M32 8A24 24 0 1 1 32 56A24 24 0 1 1 32 8Z';
@@ -1244,7 +1250,8 @@ function zeichneInhalt() {
     const code = tab.fehler.code;
     let titel = 'Keine Verbindung';
     let satz = h + ' ist gerade nicht erreichbar. Meistens liegt es am WLAN oder am Kabel.';
-    if (code === -105 || code === -137) { titel = 'Seite nicht gefunden'; satz = 'Die Adresse ' + h + ' gibt es nicht. Vielleicht ein Tippfehler?'; }
+    if (code === 'absturz') { titel = 'Diese Seite ist abgestürzt'; satz = h + ' ist abgestürzt, vielleicht war der Speicher knapp. Glimm und deine anderen Tabs laufen weiter.'; }
+    else if (code === -105 || code === -137) { titel = 'Seite nicht gefunden'; satz = 'Die Adresse ' + h + ' gibt es nicht. Vielleicht ein Tippfehler?'; }
     else if (code <= -200 && code > -300) { titel = 'Verbindung nicht sicher'; satz = 'Das Zertifikat von ' + h + ' stimmt nicht. Jemand könnte mitlesen, deshalb hat Glimm die Seite nicht geöffnet.'; }
     else if (code === -106) { titel = 'Kein Internet'; satz = 'Dein Gerät ist gerade offline. Sobald es wieder verbunden ist, lädt die Seite.'; }
     else if (code === -7 || code === -118) { titel = 'Seite antwortet nicht'; satz = h + ' hat zu lange gebraucht. Versuch es gleich noch einmal.'; }
@@ -1466,7 +1473,8 @@ function zeichneEinstellungen() {
     ueber: () => [karte('Über Glimm',
       el('div', { klasse: 'uebermarke' }, logo(46, true), el('span', { klasse: 'marke' }, el('span', { klasse: 'wort' }, 'gl', el('i', { text: 'i' }), 'mm'))),
       zeile('Glimm ' + z.info.version, 'Chromium ' + z.info.chrome + ' · Electron ' + z.info.electron, updateKnopf()),
-      zeile('Automatisch aktualisieren', 'Sucht beim Start und alle zwei Stunden nach einer neuen Version und lädt sie im Hintergrund.', schalter(z.einst.autoUpdate !== false, 'autoUpdate', 'Automatisch aktualisieren')))]
+      zeile('Automatisch aktualisieren', 'Sucht beim Start und alle zwei Stunden nach einer neuen Version und lädt sie im Hintergrund.', schalter(z.einst.autoUpdate !== false, 'autoUpdate', 'Automatisch aktualisieren')),
+      zeileFehlerberichte())]
   };
   zeichneEinstellungsSeite(k);
 }
@@ -1484,7 +1492,7 @@ const E_KATEGORIEN = [
   ['sync', 'wolke', 'Sync', 'Glimm auf all deinen PCs gleich halten.'],
   ['erweiterungen', 'puzzle', 'Erweiterungen', 'Chrome-Erweiterungen in Glimm.'],
   ['kuerzel', 'tastatur', 'Tastenkürzel', 'Schneller mit der Tastatur.'],
-  ['ueber', 'info', 'Über Glimm', 'Version und Updates.']
+  ['ueber', 'info', 'Über Glimm', 'Version, Updates und Fehlerberichte.']
 ];
 let eKategorie = 'allgemein';
 let eSuche = '';
@@ -1577,6 +1585,16 @@ function filtereKarten(karten, such, katName) {
     n += sichtbar;
   });
   return n;
+}
+
+// Fehlerberichte: Glimm schreibt Abstürze und Fehler in eine Datei auf diesem Gerät (schutz.js)
+function zeileFehlerberichte() {
+  const s = z.schutz || {};
+  const l = (s.letzte || [])[0];
+  const text = s.anzahl ? (s.anzahl === 1 ? 'Ein Eintrag' : s.anzahl + ' Einträge') + ' seit dem Start, zuletzt ' + vorWann(l.zeit) + ': ' + l.art + '.'
+    : 'Seit dem Start lief alles rund.';
+  return zeile('Fehlerberichte', text + ' Glimm schreibt Abstürze in eine Datei auf diesem Gerät, nichts wird verschickt.',
+    el('button', { klasse: 'knopf2', klick: () => sende('fehlerOrdner') }, symbol('ordner'), 'Ordner öffnen'));
 }
 
 function vorWann(zeit) {
