@@ -2754,15 +2754,24 @@ function platziere(knoten, x, y) {
   knoten.style.left = Math.max(8, nx) + 'px';
   knoten.style.top = ny + 'px';
 }
+function ueberKi(knoten) {
+  const ki = document.getElementById('ki');
+  if (!ki || !document.body.classList.contains('ki-an')) return false;
+  const k = ki.getBoundingClientRect();
+  if (!k.width || !k.height) return false;
+  const x = parseFloat(knoten.style.left) || 0, y = parseFloat(knoten.style.top) || 0;
+  return x < k.right && x + knoten.offsetWidth > k.left && y < k.bottom && y + knoten.offsetHeight > k.top;
+}
 function oeffneSchwebend(e, knoten) {
   e.preventDefault();
   e.stopPropagation();
   schliesseMenue();
-  // Über einer sichtbaren Webseite? Dann die Seite kurz aus dem Weg nehmen
-  const t = z.tabs.find((x) => x.id === z.aktiv);
-  const ueber = !!(t && !t.intern && !t.fehler && !z.uebersicht);
-  if (ueber) sende('ueberlagerung', { an: true });
   platziere(knoten, e.clientX, e.clientY);
+  // Über einer sichtbaren Webseite oder der KI-Seite (beide liegen als eigene Ebene über der Oberfläche)?
+  // Dann die Ebene kurz aus dem Weg nehmen, sonst verdeckt sie das Menü
+  const t = z.tabs.find((x) => x.id === z.aktiv);
+  const ueber = !!(t && !t.intern && !t.fehler && !z.uebersicht) || ueberKi(knoten);
+  if (ueber) sende('ueberlagerung', { an: true });
   const m = { knoten: knoten, ueber: ueber };
   m.weg = (ev) => { if (!knoten.contains(ev.target)) schliesseMenue(); };
   m.taste = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); schliesseMenue(); } };
