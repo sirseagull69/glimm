@@ -1,4 +1,4 @@
-// Glut-Tabs und Bühnen: Bildschirmfotos über Markerdateien (Xvfb + import), GLIMM_TEST_ZIEL=Ordner
+// Bühnen: Bildschirmfotos über Markerdateien (Xvfb + import), GLIMM_TEST_ZIEL=Ordner
 module.exports = function (g) {
   const fs = require('fs');
   const ziel = process.env.GLIMM_TEST_ZIEL || '/tmp/gb';
@@ -14,29 +14,12 @@ module.exports = function (g) {
     g.befehl('eingerichtet');
     await w(1500);
     for (const n of ['wetter', 'rezepte', 'news', 'musik', 'docs']) { g.befehl('neuerTab', { url: S + n + '.html' }); await w(500); }
-    g.befehl('glutZeit', { min: 30 });
     const ids = () => g.zustand().tabs.map((t) => t.id);
-    // Alter verteilen: erst alle altern, dann die letzten wieder anfassen
-    g.glutTakt(800000);
-    const l = ids();
-    g.befehl('waehle', { id: l[3] }); await w(200);
-    g.glutTakt(500000);
-    g.befehl('waehle', { id: l[5] }); await w(200);
-    g.glutTakt(300000);
-    await w(800);
-    log('kuehl', JSON.stringify(g.zustand().tabs.map((t) => [t.titel, t.kuehl])));
-    await foto('kuehl');
     // Rechtsklick-Menü am Tab
     await ui("(() => { const t = document.querySelectorAll('.tabs .tab')[2]; const r = t.getBoundingClientRect(); t.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: r.left + 40, clientY: r.top + 20 })); })()");
     await w(500); await foto('tabmenue');
     await ui("schliesseMenue()"); g.befehl('menueZu'); await w(300);
-    // Jetzt fallen die ältesten in die Glut
-    g.glutTakt(200000);
-    await w(450); await foto('flug', 200);
-    await w(1500); await foto('glut');
-    log('glut', JSON.stringify(g.zustand().glut.map((x) => x.titel)));
-    await ui("teile.glut.click()"); await w(600); await foto('glutmenue');
-    await ui("schliesseMenue()"); await w(300);
+    log('tabs', ids().length);
     // Bühnen
     await ui("teile.buehne.click()"); await w(600); await foto('buehnenmenue');
     await ui("schliesseMenue(); neueBuehne(null)"); await w(500);

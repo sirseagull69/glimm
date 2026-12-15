@@ -41,9 +41,7 @@ module.exports = function (g) {
       await szene('Design wechseln', async () => g.befehl('design', { wert: 'ozean' }), 1200);
       await szene('Leiste breit', async () => { g.befehl('layout', { schluessel: 'seite', wert: 'breit' }); await w(900); g.befehl('layout', { schluessel: 'seite', wert: 'schmal' }); }, 900);
       await szene('KI-Seite auf/zu', async () => { g.befehl('ki', { an: true }); await w(1400); g.befehl('ki', { an: false }); }, 1200);
-      g.befehl('glutZeit', { min: 30 });
-      await szene('Glut fällt ab', async () => { g.glutTakt(4000000); }, 2500);
-      await szene('Glut-Menü', async () => { await ui('teile.glut && teile.glut.click(); 1'); await w(700); await ui('schliesseMenue(); 1'); }, 700);
+      await szene('Funken-Sammlung', async () => { await ui('teile.funkenK && teile.funkenK.click(); 1'); await w(700); await ui('schliesseMenue(); 1'); }, 700);
       await szene('Neue Bühne (Umbau)', async () => {
         await ui("neueBuehne(null); 1"); await w(500);
         await ui("(() => { const b = [...document.querySelectorAll('.bneu .fch')].find((x) => x.textContent === 'Arbeit'); if (b) b.click(); document.querySelector('.bneu').requestSubmit(); })()");

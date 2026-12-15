@@ -1388,71 +1388,68 @@ body.aufbau.ki-an .ki-knoepfe > * { animation: baupopp .5s calc(8.5s + var(--i, 
 body.ruhig #ki, body.ruhig .ki-wahl, body.ruhig .ki-reihe.frisch .ki-wahl { animation: none !important; }
 .ezeile > .kifilter { flex: 0 1 auto; max-width: 58%; flex-wrap: wrap; justify-content: flex-end; }
 .ezeile:has(> .kifilter) .etext { min-width: 220px; }
-=======
-/* ---------- Glut-Tabs ----------
-   Ungenutzte Tabs kühlen ab (--kuehl 0…1 aus main.js): Text und Symbol werden blasser und grauer.
-   Die Glut-Ablage sitzt neben dem Plus (seitlich unter der Tab-Liste) und glimmt in der Akzentfarbe. */
-.tab.kuehl { opacity: calc(1 - var(--kuehl) * .42); }
-.tab.kuehl .fav { filter: grayscale(calc(var(--kuehl) * 100%)); transition: filter .8s var(--weich); }
-.tab.kuehl:hover { opacity: 1; }
-.tab.kuehl:hover .fav { filter: none; }
-/* Kurz vor der Ablage: ein feiner Glutrand unter dem Tab, der langsam atmet */
-.tab.fastglut::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 3px; height: 2px; border-radius: 1px; background: var(--verlauf); opacity: .5; animation: glutatmen 2.4s ease-in-out infinite; }
-#leiste .tab.fastglut:not(.an)::after { left: 14px; right: 14px; top: auto; bottom: 3px; width: auto; height: 2px; background: var(--verlauf); opacity: .5; }
-body.t-seitlich .tab.fastglut::after { left: auto; right: 10px; top: 50%; bottom: auto; width: 5px; height: 5px; margin-top: -2.5px; border-radius: 50%; }
-@keyframes glutatmen { 0%, 100% { opacity: .2; transform: scaleX(.7); } 50% { opacity: .65; transform: none; } }
-.tab .festz { display: flex; color: var(--leise); opacity: .7; }
-.tab .festz .ic { width: 12px; height: 12px; }
-.tab.verglueht { background: color-mix(in srgb, var(--a) 26%, var(--flaeche)); color: var(--text); box-shadow: 0 0 18px color-mix(in srgb, var(--a) 55%, transparent); border-radius: var(--r4); }
-.tab.verglueht .fav { filter: none; }
-
-.glutk { -webkit-app-region: no-drag; position: relative; height: 34px; min-width: 34px; padding: 0 8px; border-radius: var(--r4); display: flex; align-items: center; gap: 6px; color: var(--at); flex: none;
-  transition: background .2s var(--weich), color .2s var(--weich), transform .15s var(--weich); }
-.glutk:hover { background: var(--hover); }
-.glutk:active { transform: scale(.94); }
-.glutbild { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border-radius: 50%; position: relative;
-  background: radial-gradient(circle, color-mix(in srgb, var(--a) 30%, transparent), transparent 70%); }
-.glutbild .ic { width: 17px; height: 17px; position: relative; }
-.glutk:not(.leer) .glutbild::before { content: ""; position: absolute; inset: -3px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--a) 45%, transparent), transparent 68%); animation: glutglimmen 3.2s ease-in-out infinite; }
-@keyframes glutglimmen { 0%, 100% { opacity: .35; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.1); } }
-.glutk.leer { color: var(--leise); }
-.glutk.leer .glutbild { background: none; opacity: .55; }
-.glutzahl { font-family: var(--schrift-kopf); font-size: 13px; font-weight: 700; color: var(--text); }
-.glutzahl:empty { display: none; }
-.glutname { display: none; }
-#leiste .glutk { margin-bottom: 0; align-self: center; margin-top: 6px; }
-.glutk.lodert .glutbild { animation: glutlodern .7s var(--feder); }
-@keyframes glutlodern { 0% { transform: scale(1); } 35% { transform: scale(1.45); } 100% { transform: none; } }
-.glutkorn { position: fixed; z-index: 220; width: 10px; height: 10px; border-radius: 50%; pointer-events: none;
+/* ---------- Funken ----------
+   Knopf in der Adresszeile (Zahl als Punkt wie bei „Alle Tabs“), Sammlung klappt darunter auf.
+   Leer ist der Knopf ruhig und grau, mit Funken glimmt er in der Akzentfarbe. */
+.ib.funkenk { position: relative; color: var(--leise); }
+.ib.funkenk:not(.leer) { color: var(--at); }
+.funkenbild { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border-radius: 50%; position: relative; }
+.funkenbild .ic { width: 17px; height: 17px; position: relative; }
+.funkenk:not(.leer) .funkenbild::before { content: ""; position: absolute; inset: -3px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--a) 38%, transparent), transparent 68%); animation: funkenglimmen 3.2s ease-in-out infinite; }
+@keyframes funkenglimmen { 0%, 100% { opacity: .35; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.1); } }
+.funkenzahl { position: absolute; right: 2px; top: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--a); color: #FFFFFF; font-size: 10.5px; font-weight: 700; line-height: 16px; text-align: center; box-sizing: border-box; }
+.funkenzahl:empty { display: none; }
+.funkenk.lodert .funkenbild { animation: funkenlodern .7s var(--feder); }
+.funkenk.lodert .funkenzahl { animation: funkenlodern .5s .1s var(--feder); }
+@keyframes funkenlodern { 0% { transform: scale(1); } 35% { transform: scale(1.4) rotate(18deg); } 100% { transform: none; } }
+.funkenkorn { position: fixed; z-index: 220; width: 10px; height: 10px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, #FFF3D6, var(--a) 55%, var(--a2)); box-shadow: 0 0 12px var(--a), 0 0 24px color-mix(in srgb, var(--a) 60%, transparent); }
-/* Tabs seitlich: Ablage als ruhige Zeile unter der Tab-Liste */
-body.t-seitlich .glutk { height: 36px; padding: 0 10px; border-radius: var(--r4); color: var(--leise); font-size: 13px; }
-body.t-seitlich .glutk .glutname { display: block; font-weight: 600; }
-body.t-seitlich .glutk .glutzahl { margin-left: auto; order: 3; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r4); background: var(--flaeche2); display: flex; align-items: center; justify-content: center; font-size: 12px; }
-body.t-seitlich .glutk .glutzahl:empty { display: none; }
-body.t-seitlich .glutk:not(.leer) .glutname { color: var(--text); }
 
-.glutmenue { width: 330px; padding: 8px; }
+/* Die Sammlung */
+.funkenmenue { width: 380px; padding: 8px; }
 .gkopf { display: flex; align-items: center; gap: 10px; padding: 6px 8px 10px; }
-.gkopf .glutbild { width: 34px; height: 34px; color: var(--at); background: radial-gradient(circle, color-mix(in srgb, var(--a) 32%, transparent), transparent 72%); }
-.gkopf .glutbild .ic { width: 22px; height: 22px; }
-.gkopf b, .gtext b { display: block; font-family: var(--schrift-kopf); font-weight: 700; font-size: 15px; }
-.gkopf small, .gtext small { display: block; color: var(--leise); font-size: 12px; }
-.gliste { max-height: 330px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
-.glutein { height: 46px; }
-.glutein .fav { width: 20px; height: 20px; border-radius: var(--r2); }
-.glutein .fav img { width: 20px; height: 20px; }
+.funkenmenue .gkopf { padding-right: 4px; }
+.gkopf .funkenbild.gross { width: 34px; height: 34px; flex: none; color: var(--at); background: radial-gradient(circle, color-mix(in srgb, var(--a) 30%, transparent), transparent 72%); }
+.gkopf .funkenbild.gross .ic { width: 21px; height: 21px; }
+.gkopf b { display: block; font-family: var(--schrift-kopf); font-weight: 700; font-size: 15px; }
+.gkopf small { display: block; color: var(--leise); font-size: 12px; }
+.funkenmenue .gkopf small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gkopf .ib.klein { flex: none; }
 .gtext { flex: 1; min-width: 0; }
-.gtext b { font-family: var(--schrift); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gtext small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.glutein .zu { width: 22px; height: 22px; border-radius: var(--r2); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .15s var(--weich), background .15s var(--weich); }
-.glutein:hover .zu { opacity: .6; }
-.glutein .zu:hover { opacity: 1; background: var(--flaeche3); }
-.glutein .zu .ic { width: 12px; height: 12px; color: var(--text); }
-.gleer { padding: 4px 10px 10px; color: var(--leise); font-size: 13px; line-height: 1.5; }
-.glutmenue .kknoepfe { display: flex; gap: 6px; justify-content: flex-end; padding: 8px 4px 2px; border-top: 1px solid var(--linie2); margin-top: 4px; }
-.glutmenue .kknoepfe .knopf2 { height: 30px; padding: 0 12px; font-size: 13px; }
-.glutmenue .kknoepfe .knopf2:first-child { margin-right: auto; }
+.gtext b { display: block; font-family: var(--schrift); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gtext small { display: block; color: var(--leise); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fliste { max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.fein { height: auto; min-height: 50px; padding: 8px 8px; align-items: flex-start; gap: 10px; transition: background .15s var(--weich), opacity .2s var(--weich), transform .2s var(--weich); }
+.fein.geht { opacity: 0; transform: translateX(10px); }
+.fvorne { width: 34px; height: 34px; flex: none; border-radius: var(--r3); display: flex; align-items: center; justify-content: center; background: var(--flaeche2); overflow: hidden; }
+.fvorne .ic { width: 16px; height: 16px; color: var(--at); }
+.fvorne .fav { width: 18px; height: 18px; border-radius: var(--r2); }
+.fvorne .fav img { width: 18px; height: 18px; }
+.fbild img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ftext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; padding-top: 1px; }
+.ftext b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fzitat { font-size: 13px; line-height: 1.4; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
+.ftext small { color: var(--leise); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fein .zu { width: 22px; height: 22px; flex: none; border-radius: var(--r2); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .15s var(--weich), background .15s var(--weich); }
+.fein:hover .zu { opacity: .6; }
+.fein .zu:hover { opacity: 1; background: var(--flaeche3); }
+.fein .zu .ic { width: 12px; height: 12px; color: var(--text); }
+.fleer { display: flex; flex-direction: column; gap: 8px; padding: 2px 8px 10px; }
+.fschritt { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 1.4; color: var(--leise); }
+.fschritt b { color: var(--text); font-weight: 600; }
+.fschritt i { width: 22px; height: 22px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--at); background: color-mix(in srgb, var(--a) 14%, transparent); }
+.fki { border-top: 1px solid var(--linie2); margin-top: 6px; padding: 10px 4px 2px; }
+.fkikopf { display: flex; align-items: center; gap: 7px; padding: 0 4px 8px; font-size: 12px; font-weight: 600; color: var(--leise); }
+.fkikopf .kilogo { width: 16px; height: 16px; }
+.fkikopf .ic { width: 14px; height: 14px; color: var(--at); }
+.fkiraster { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.fkiknopf { height: 38px; padding: 0 12px; border-radius: var(--r4); display: flex; align-items: center; gap: 8px; background: var(--flaeche2); color: var(--text); font-size: 13px; font-weight: 600; font-family: var(--schrift);
+  transition: background .15s var(--weich), transform .15s var(--weich), color .15s var(--weich); }
+.fkiknopf .ic { width: 15px; height: 15px; color: var(--at); flex: none; }
+.fkiknopf:hover { background: color-mix(in srgb, var(--a) 16%, var(--flaeche2)); }
+.fkiknopf:active { transform: scale(.97); }
+.fkiknopf:first-child { background: color-mix(in srgb, var(--a) 22%, var(--flaeche2)); }
+.fkiknopf:first-child:hover { background: color-mix(in srgb, var(--a) 30%, var(--flaeche2)); }
 
 /* ---------- Bühnen ---------- */
 .buehnepille { padding: 0 12px 0 12px; gap: 8px; max-width: 190px; }
@@ -1504,13 +1501,12 @@ body.umbau #zeile > * { animation: baupopp .45s calc(.75s + var(--i, 0) * 45ms) 
 body.umbau .tabs .tab { transform-origin: 50% 0; animation: bauhaengen .8s calc(1s + var(--i, 0) * 70ms) var(--weich) both; }
 body.umbau.t-seitlich .tabs .tab { transform-origin: 0 50%; animation: bauseite .5s calc(1s + var(--i, 0) * 60ms) cubic-bezier(.34, 1.4, .64, 1) both; }
 body.umbau.t-seitlich.l-rechts .tabs .tab { transform-origin: 100% 50%; animation-name: bauseiter; }
-body.umbau .glutk { animation: baupopp .45s 1.2s cubic-bezier(.34, 1.56, .64, 1) both; }
+body.umbau .funkenk { animation: baupopp .45s 1.2s cubic-bezier(.34, 1.56, .64, 1) both; }
 body.umbau #inhalt { animation: bauoeffnen .6s 1.05s cubic-bezier(.65, 0, .35, 1) both; }
 body.umbau #start .favk { animation: baufall .5s calc(1.35s + var(--i, 0) * 60ms) cubic-bezier(.34, 1.4, .64, 1) both; }
 
-/* Bau-Animation der Einrichtung: die Glut-Ablage wird angefacht, die Bühnen-Pille poppt mit der Adresszeile auf */
-body.aufbau .glutk { animation: baupopp .6s 7.05s cubic-bezier(.34, 1.56, .64, 1) both; }
-body.aufbau .glutk .glutbild::before { animation-delay: 7.6s; }
+/* Bau-Animation der Einrichtung: der Funken-Knopf poppt auf, kurz bevor die ersten Funken hineinfliegen */
+body.aufbau .funkenk { animation: baupopp .6s 6.9s cubic-bezier(.34, 1.56, .64, 1) both; }
 
 /* =================== Neues Design nach Nils' Vorlage (15.12.) ===================
    Gleiche Rundungen überall: Knöpfe/Felder 12px, Kacheln 16px, Bühne 18px.
@@ -1527,8 +1523,6 @@ body.aufbau .glutk .glutbild::before { animation-delay: 7.6s; }
 #leiste .tab { height: 36px; border-radius: var(--r5) var(--r5) 0 0; font-weight: 500; }
 #leiste .tab.an::before, #leiste .tab.an::after { display: none; }
 #leiste .plus { width: 30px; height: 30px; margin-bottom: 3px; border-radius: var(--r5); }
-/* Glut-Ablage neben dem Plus nur, wenn wirklich Tabs darin glimmen */
-body:not(.t-seitlich) .glutk.leer { width: 0; min-width: 0; padding: 0; margin: 0; opacity: 0; overflow: hidden; pointer-events: none; }
 .fk { width: 46px; height: 46px; margin-bottom: 0; border-radius: 0; align-self: flex-start; }
 .fk .ic { width: 14px; height: 14px; }
 .fk:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }

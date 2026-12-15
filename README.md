@@ -51,15 +51,16 @@ Beim Sync schlägt Glimm auf dem Mac OneDrive vor (dann treffen sich Mac und Win
 - Sitzung wird gespeichert, Tabs sind nach dem Neustart wieder da (laden erst beim Anklicken)
 - Eigene Fehlerseite, Rechtsklick-Menü, Vollbild für Videos
 
-## Glut-Tabs
+## Funken
 
-Tabs, die du länger nicht anschaust, glühen ab: Sie werden in der Leiste langsam blasser und kühler und fallen nach einer
-einstellbaren Zeit (30 Min. bis 1 Tag, Standard 3 Std.) als Glut in die Ablage neben dem Plus (bei seitlichen Tabs unter der Liste).
-Die Webseite wird dabei geschlossen, der Speicher ist frei. Ein Klick in der Ablage holt den Tab zurück.
+Text, Bilder und Links von jeder Seite mit einem Klick sammeln – die Sammlung liegt hinter dem Funken-Knopf in der Adresszeile.
 
-- Gezählt wird nur, solange Glimm läuft und die Bühne des Tabs zu sehen ist.
-- Nie betroffen: der offene Tab, Tabs mit Ton, Glimm-Seiten, private Fenster und festgehaltene Tabs (Rechtsklick auf den Tab › Festhalten).
-- Rechtsklick › „In die Glut legen“ legt einen Tab sofort ab. Einstellungen › Glut-Tabs schaltet alles aus oder ändert die Zeit.
+- **Text:** markieren, dann auf die kleine Blase „Funke“ klicken (oder Rechtsklick › „Als Funken sammeln“).
+- **Bilder und Links:** Alt+Klick (Mac: ⌥-Klick) oder Rechtsklick › „Bild/Link als Funken sammeln“. Bilder bekommen eine kleine Vorschau.
+- In der Sammlung macht die KI-Seite (Claude oder die gewählte KI) daraus auf Wunsch eine **Zusammenfassung**, eine **Einkaufsliste**, einen **Vergleich** oder nimmt eine eigene Frage dazu.
+- Jede Bühne hat ihre eigene Sammlung (max. 200 Funken). Private Fenster und Glimm-Seiten sammeln nie.
+- Einstellungen › Funken schaltet alles oder nur die Blase beim Markieren aus.
+- Technik: `seite-preload.js` zeichnet Blase und Alt+Klick in einem geschlossenen Shadow-DOM (nur CSSOM, kein innerHTML) und schickt `funke` an `main.js`; die Oberfläche holt die Liste über den Kanal `funken`, sobald `zustand.funkenStand` sich ändert.
 
 ## Bühnen
 
@@ -75,7 +76,7 @@ Bühnen sind eigene Arbeitsbereiche, z. B. „Arbeit“ und „Freizeit“. Jede
 
 Unter **Einstellungen › Sync** auf jedem PC einmal „OneDrive nehmen“ (oder einen anderen Ordner, den Dropbox, Google Drive o. ä. abgleicht) – fertig, kein Konto nötig.
 
-- Abgeglichen werden Lesezeichen mit Ordnern, Favoriten, Apps, Design, Akzentfarbe, Aufbau, Bühnen, Glut-Einstellung, Suchmaschine und Werbeblocker.
+- Abgeglichen werden Lesezeichen mit Ordnern, Favoriten, Apps, Design, Akzentfarbe, Aufbau, Bühnen, Funken-Einstellung, Suchmaschine und Werbeblocker.
   Passwörter, Verlauf, offene Tabs und der Claude-Konnektor bleiben auf jedem PC für sich.
 - Glimm legt dafür den Unterordner `Glimm Sync` an. Jeder PC schreibt nur seine eigene Datei (`geraet-<id>.json`) und liest die der anderen,
   deshalb entstehen keine Konfliktkopien. Zusammengeführt wird Stück für Stück: das zuletzt Geänderte gewinnt, Gelöschtes bleibt gelöscht (`sync.js`).

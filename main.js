@@ -1,7 +1,7 @@
 // Glimm – Hauptprozess
 // Verwaltet das Fenster, die Tabs (je ein WebContentsView), die Bereiche
 // (getrennte Logins), den einfachen Werbeblocker und die Sitzung.
-const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard, shell, screen, safeStorage, dialog, webContents } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard, shell, screen, safeStorage, dialog, webContents, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const BLOCKLISTE = require('./blockliste.js');
@@ -79,14 +79,14 @@ const SUCHMASCHINEN = {
   startpage: { name: 'Startpage', url: 'https://www.startpage.com/do/search?q=' }
 };
 // Stand der Bau-Animation: erhöhen, wenn alle die Einrichtung mit neuem Aufbau noch einmal sehen sollen
-const BAU_STAND = 6;   // 6: Glimm-Zeichen „Kohle“; 5: neues Design nach Nils' Vorlage (dunkel Standard, Inter); 4: neues Logo „Glutstein“ (zeichnet sich in der Bau-Animation ein); 3: KI-Seite kam dazu
+const BAU_STAND = 7;   // 7: Funken statt Glut-Tabs; 6: Glimm-Zeichen „Kohle“; 5: neues Design nach Nils' Vorlage (dunkel Standard, Inter); 4: neues Logo „Glutstein“ (zeichnet sich in der Bau-Animation ein); 3: KI-Seite kam dazu
 const STANDARD_FAVORITEN = [
   { name: 'GitHub', url: 'https://github.com' },
   { name: 'YouTube', url: 'https://www.youtube.com' },
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { buehnen: [], buehneName: '', glutAn: true, glutZeit: 180, suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'dunkel', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false,
+const einst = { buehnen: [], buehneName: '', funkenAn: true, funkenBlase: true, suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'dunkel', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false,
   ki: { standard: 'claude', zeigen: ['claude', 'chatgpt', 'gemini', 'lechat', 'perplexity', 'copilot'], breite: 'mittel', menue: true, offen: false } };
 const DESIGN_FARBE = { hell: '#FFF7F6', sand: '#F1E8DA', nebel: '#EEF1F6', daemmerung: '#363034', dunkel: '#1B171E', schwarz: '#0E0E10', ozean: '#172234', wald: '#17241D', pflaume: '#24192C' };
 const FARBMUSTER = /^#[0-9a-f]{6}(,#[0-9a-f]{6})?$/i;
@@ -492,8 +492,6 @@ function neuerTab(adresse, opt) {
     frage: null,                 // offene Erlaubnis-Frage dieser Seite
     suche: null,                 // Suche auf der Seite (Strg+F)
     schlafend: false,            // noch nicht geladen (nach Neustart)
-    ruhe: Number(o.ruhe) || 0,   // so lange (ms) liegt der Tab schon unbenutzt herum (Glut-Tabs)
-    fest: !!o.fest,              // glüht nie ab
     fehler: null
   };
   tabs.set(tab.id, tab);
@@ -668,11 +666,15 @@ function zeigeMenue(tab, p) {
   const r = seitenRahmen();
   const punkte = [];
   const kurz = (t) => { const s = String(t || '').trim().replace(/\s+/g, ' '); return s.length > 28 ? s.slice(0, 27) + '…' : s; };
+  const funkeOk = !tab.privat && !tab.intern && einst.funkenAn;
+  const f0 = aktuellesF;
+  const funke = (d) => () => { nimm(f0); funkeSammeln(tab, d); };
   if (p.linkURL && /^https?:/i.test(p.linkURL)) {
     punkte.push({ text: 'Link in neuem Tab öffnen', sym: 'tabneu', tu: () => neuerTab(p.linkURL, { bereich: tab.bereich, aktivieren: false }) });
     punkte.push({ text: 'Link in neuem Fenster öffnen', sym: 'fenster2', tu: () => (aktuellesF.privat ? privatesFenster(p.linkURL) : neuesFenster(p.linkURL)) });
     if (!aktuellesF.privat) punkte.push({ text: 'Link im privaten Fenster öffnen', sym: 'maske', tu: () => privatesFenster(p.linkURL) });
     punkte.push({ text: 'Link-Adresse kopieren', sym: 'kopie', tu: () => clipboard.writeText(p.linkURL) });
+    if (funkeOk && !(p.mediaType === 'image' && p.srcURL)) punkte.push({ text: 'Link als Funken sammeln', sym: 'funke', kuerzel: process.platform === 'darwin' ? '⌥-Klick' : 'Alt+Klick', tu: funke({ art: 'link', ziel: p.linkURL, text: p.linkText }) });
     punkte.push('-');
   }
   if (p.mediaType === 'image' && p.srcURL) {
@@ -680,6 +682,7 @@ function zeigeMenue(tab, p) {
     punkte.push({ text: 'Bild speichern', sym: 'runter', tu: () => wc.downloadURL(p.srcURL) });
     punkte.push({ text: 'Bild kopieren', sym: 'kopie', tu: () => wc.copyImageAt(p.x, p.y) });
     punkte.push({ text: 'Bildadresse kopieren', sym: 'kette', tu: () => clipboard.writeText(p.srcURL) });
+    if (funkeOk) punkte.push({ text: 'Bild als Funken sammeln', sym: 'funke', kuerzel: process.platform === 'darwin' ? '⌥-Klick' : 'Alt+Klick', tu: funke({ art: 'bild', ziel: p.srcURL, text: p.titleText || '' }) });
     punkte.push('-');
   }
   if (p.isEditable) {
@@ -694,6 +697,7 @@ function zeigeMenue(tab, p) {
   } else if (p.selectionText && p.selectionText.trim()) {
     punkte.push({ text: 'Kopieren', sym: 'kopie', kuerzel: 'Strg+C', tu: () => wc.copy() });
     punkte.push({ text: 'Nach „' + kurz(p.selectionText) + '“ suchen', sym: 'lupe', tu: () => neuerTab(suchAdresse(p.selectionText), { bereich: tab.bereich }) });
+    if (funkeOk) punkte.push({ text: 'Als Funken sammeln', sym: 'funke', tu: funke({ art: 'text', text: p.selectionText }) });
     punkte.push('-');
     if (kiImMenue(tab)) {
       const name = ki.kiVon(aktuellesF.ki.wahl).name;
@@ -847,7 +851,6 @@ function waehle(id) {
   aktiv = id;
   bereich = tab.bereich;
   zuletztAktiv[bereich] = id;
-  tab.ruhe = 0;
   if (!tab.privat) erw.tabGewaehlt(tab.view.webContents);
   uebersicht = false;
   ueberlagert = false;
@@ -913,84 +916,119 @@ function wechsleBereich(id) {
   merke();
 }
 
-/* ---------- Glut-Tabs ----------
-   Tabs, die man nicht benutzt, glühen langsam ab: erst werden sie in der Leiste blasser und kühler,
-   nach einstellbarer Zeit fallen sie als „Glut“ in die Ablage (Webseite wird geschlossen, Speicher frei).
-   Ein Klick holt sie zurück. Gezählt wird nur die Zeit, in der Glimm läuft und die Bühne des Tabs zu
-   sehen ist. Nie abglühen: aktiver Tab, Tabs mit Ton, eigene Seiten, private Fenster, festgehaltene Tabs. */
-const GLUT_ZEITEN = [30, 60, 180, 480, 1440];   // Minuten bis zur Ablage
-const GLUT_MAX = 60;
-let glutListe = [];          // [{ id, url, titel, symbol, bereich, zeit }], neueste zuerst
-let naechsteGlut = 1;
-let glutUhr = null;
-let glutLetzter = 0;
-function glutMs() { return einst.glutZeit * 60000; }
-function glutAusgenommen(t, f) {
-  return !f || f.privat || t.privat || t.intern || t.fest || t.ton || t.frage || t.id === f.aktiv || t.bereich !== f.bereich;
+/* ---------- Funken ----------
+   Text, Bilder und Links von jeder Seite mit einem Klick sammeln: Blase beim Markieren,
+   Alt+Klick auf Bild oder Link (seite-preload.js) oder Rechtsklick. Die Sammlung gehört zur
+   Bühne. Die KI macht daraus auf Wunsch eine Zusammenfassung, eine Einkaufsliste oder einen
+   Vergleich. Private Fenster und Glimm-Seiten sammeln nie. */
+const FUNKEN_MAX = 200;
+const FUNKEN_ARTEN = ['text', 'bild', 'link'];
+let funkenListe = [];        // [{ id, art, text, ziel, url, titel, symbol, bild, bereich, zeit }], neueste zuerst
+let naechsterFunke = 1;
+let funkenStand = 1;         // zählt hoch, sobald sich die Sammlung ändert (Oberfläche holt sie dann neu)
+function funkenGeaendert() { funkenStand++; meldeZustand(); merke(); }
+function datenBild(x) { return typeof x === 'string' && x.length < 60000 && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(x) ? x : ''; }
+function pruefeFunken(liste) {
+  return liste.filter((f) => f && FUNKEN_ARTEN.includes(f.art)).slice(0, FUNKEN_MAX).map((f) => ({
+    id: naechsterFunke++, art: f.art,
+    text: String(f.text || '').slice(0, 4000),
+    ziel: typeof f.ziel === 'string' && /^https?:/i.test(f.ziel) ? f.ziel.slice(0, 2000) : '',
+    url: typeof f.url === 'string' && erlaubteAdresse(f.url) ? f.url : '',
+    titel: String(f.titel || '').slice(0, 300),
+    symbol: datenBild(f.symbol), bild: datenBild(f.bild),
+    bereich: String(f.bereich || 'privat'), zeit: Number(f.zeit) || Date.now()
+  })).filter((f) => f.text || f.ziel || f.bild);
 }
-// 0 = frisch, 1 = gleich in der Ablage. Abglühen beginnt nach 40 % der Zeit.
-function kuehle(t) {
-  if (!einst.glutAn || t.intern || t.privat || t.fest) return 0;
-  const k = ((t.ruhe || 0) - glutMs() * 0.4) / (glutMs() * 0.6);
-  return k <= 0 ? 0 : Math.min(1, Math.round(k * 20) / 20);
+function funkenDerBuehne(b) { return funkenListe.filter((f) => f.bereich === b); }
+// Kleine Vorschau für Bild-Funken (lädt über die Sitzung des Tabs, also mit dessen Anmeldung)
+async function funkenVorschau(f, quelle, ses) {
+  try {
+    let img;
+    if (/^data:image\//.test(quelle)) img = nativeImage.createFromDataURL(quelle);
+    else {
+      const r = await ses.fetch(quelle);
+      if (!r.ok) return;
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length > 25 * 1024 * 1024) return;
+      img = nativeImage.createFromBuffer(buf);
+    }
+    if (!img || img.isEmpty()) return;
+    const g = img.getSize();
+    const k = Math.min(1, 240 / Math.max(g.width, g.height));
+    const klein = k < 1 ? img.resize({ width: Math.max(1, Math.round(g.width * k)), height: Math.max(1, Math.round(g.height * k)), quality: 'good' }) : img;
+    f.bild = 'data:image/jpeg;base64,' + klein.toJPEG(78).toString('base64');
+    if (f.bild.length > 60000) f.bild = '';
+    funkenGeaendert();
+  } catch (e) { /* ohne Vorschau, nicht schlimm */ }
 }
-function pruefeGlut(liste) {
-  return liste.filter((g) => g && typeof g.url === 'string' && erlaubteAdresse(g.url)).slice(0, GLUT_MAX).map((g) => ({
-    id: naechsteGlut++, url: g.url, titel: String(g.titel || '').slice(0, 300),
-    symbol: typeof g.symbol === 'string' && g.symbol.length < 30000 && /^data:image\//.test(g.symbol) ? g.symbol : '',
-    bereich: String(g.bereich || 'privat'), zeit: Number(g.zeit) || Date.now()
-  }));
-}
-// Tab in die Glut-Ablage legen (Fenster muss schon genommen sein)
-function ablegen(tab) {
-  if (!tab || tab.intern || tab.privat || !/^https?:/i.test(tab.url)) return false;
-  glutListe = glutListe.filter((g) => !gleicheUrl(g.url, tab.url));
-  glutListe.unshift({ id: naechsteGlut++, tabId: tab.id, url: tab.url, titel: tab.titel, symbol: tab.symbol && tab.symbol.length < 30000 ? tab.symbol : '', bereich: tab.bereich, zeit: Date.now() });
-  glutListe = glutListe.slice(0, GLUT_MAX);
-  if (aktiv === tab.id) {
-    // Von Hand abgelegt: erst zum Nachbarn wechseln
-    const imB = reihenfolge.filter((t) => tabs.get(t).bereich === tab.bereich);
-    const i = imB.indexOf(tab.id);
-    const rest = imB.filter((t) => t !== tab.id);
-    if (rest.length) waehle(rest[Math.min(i, rest.length - 1)]);
-    else neuerTab(START, { bereich: tab.bereich });
+// Einen Funken in die Sammlung legen. d = { art, text, ziel }
+function funkeSammeln(tab, d) {
+  if (!tab || tab.privat || tab.intern || !einst.funkenAn || !d) return false;
+  const art = FUNKEN_ARTEN.includes(d.art) ? d.art : 'text';
+  const text = String(d.text || '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, 4000);
+  const roh = String(d.ziel || '');
+  const ziel = /^https?:/i.test(roh) ? roh.slice(0, 2000) : '';
+  const datenQuelle = art === 'bild' && /^data:image\//.test(roh) && roh.length < 3000000 ? roh : '';
+  if (art === 'text' && !text) return false;
+  if (art !== 'text' && !ziel && !datenQuelle) return false;
+  // Schon gesammelt? Dann nur nach oben holen
+  const gleich = funkenListe.find((f) => f.bereich === tab.bereich && f.art === art && (art === 'text' ? f.text === text : f.ziel === ziel && ziel));
+  if (gleich) {
+    funkenListe = [gleich, ...funkenListe.filter((f) => f !== gleich)];
+    gleich.zeit = Date.now();
+    funkenGeaendert();
+    return true;
   }
-  beantworte(tab, false);
-  reihenfolge = reihenfolge.filter((t) => t !== tab.id);
-  tabs.delete(tab.id);
-  clearTimeout(tab.parkTimer);
-  try { fenster.contentView.removeChildView(tab.view); tab.view.webContents.close(); } catch (e) { /* schon weg */ }
+  const f = {
+    id: naechsterFunke++, art: art, text: text, ziel: ziel, url: tab.url, titel: tab.titel,
+    symbol: tab.symbol && tab.symbol.length < 30000 ? tab.symbol : '', bild: '', bereich: tab.bereich, zeit: Date.now()
+  };
+  funkenListe.unshift(f);
+  funkenListe = funkenListe.slice(0, FUNKEN_MAX);
+  funkenGeaendert();
+  if (art === 'bild') funkenVorschau(f, ziel || datenQuelle, tab.view.webContents.session);
   return true;
 }
-// Alle paar Sekunden: Ruhezeit hochzählen, Abgeglühtes ablegen
-function glutTakt(schritt) {
-  const jetzt = Date.now();
-  // Schlaf des Rechners zählt nicht mit: höchstens eine Minute pro Takt
-  const dt = Number.isFinite(schritt) ? schritt : Math.min(60000, Math.max(0, jetzt - (glutLetzter || jetzt)));
-  glutLetzter = jetzt;
-  if (!einst.glutAn || !dt) return;
-  let geaendert = false;
-  alleFenster((f) => {
-    for (const id of [...reihenfolge]) {
-      const t = tabs.get(id);
-      if (!t || glutAusgenommen(t, f)) continue;
-      const vorher = kuehle(t);
-      t.ruhe = (t.ruhe || 0) + dt;
-      if (t.ruhe >= glutMs()) { if (ablegen(t)) geaendert = true; } else if (kuehle(t) !== vorher) geaendert = true;
-    }
-  });
-  if (geaendert) { meldeZustand(); merke(); }
+// Die Sammlung als Text für die KI (älteste zuerst, damit die Reihenfolge stimmt)
+function funkenText(liste) {
+  let n = 0;
+  return liste.slice().reverse().map((f) => {
+    n++;
+    const quelle = (f.titel ? f.titel + ' – ' : '') + (hostVon(f.url) || f.url || '');
+    if (f.art === 'bild') return n + '. Bild' + (f.text ? ': ' + f.text : '') + (f.ziel ? '\n   ' + f.ziel : '') + '\n   (von ' + quelle + ')';
+    if (f.art === 'link') return n + '. Link: ' + (f.text || f.ziel) + '\n   ' + f.ziel + '\n   (von ' + quelle + ')';
+    return n + '. „' + f.text + '“\n   (von ' + quelle + ')';
+  }).join('\n\n').slice(0, 14000);
 }
-function glutHolen(g) {
-  if (!g) return;
-  glutListe = glutListe.filter((x) => x !== g);
-  const b = gibtBuehne(g.bereich) ? g.bereich : bereich;
-  if (b !== bereich) wechsleBereich(b);
-  const tab = tabs.get(aktiv);
-  if (tab && tab.intern === 'start') { lade(tab, g.url); tab.titel = g.titel || tab.titel; uebersicht = false; ordneAn(); }
-  else neuerTab(g.url, { bereich: b, titel: g.titel });
-  meldeZustand(); merke();
+const FUNKEN_AUFTRAEGE = {
+  zusammenfassen: 'Hier sind Funken, die ich beim Surfen gesammelt habe (Ausschnitte aus verschiedenen Webseiten). Fasse sie kurz auf Deutsch zusammen: erst ein Satz, worum es insgesamt geht, dann die wichtigsten Punkte als Liste. Sag dazu, was sich widerspricht.',
+  einkaufsliste: 'Hier sind Funken, die ich beim Surfen gesammelt habe (Rezepte, Produkte, Ausschnitte). Mach daraus eine Einkaufsliste auf Deutsch: als Checkliste, nach Bereichen im Laden geordnet, gleiche Zutaten zusammengezählt, mit Mengen, wo sie drinstehen.',
+  vergleich: 'Hier sind Funken, die ich beim Surfen gesammelt habe (Produkte, Angebote oder Optionen). Vergleiche sie auf Deutsch in einer übersichtlichen Tabelle mit den wichtigsten Merkmalen (z. B. Preis, Vor- und Nachteile) und gib am Ende eine klare Empfehlung mit kurzer Begründung.',
+  fragen: 'Hier sind Funken, die ich beim Surfen gesammelt habe. Ich habe eine Frage dazu.'
+};
+async function funkenKi(was) {
+  const f = aktuellesF;
+  if (!f || f.privat || !f.ki || !FUNKEN_AUFTRAEGE[was]) return;
+  const liste = funkenDerBuehne(bereich);
+  if (!liste.length) return;
+  if (!f.ki.offen) kiSchalten(true);
+  const senden = was !== 'fragen';
+  const text = FUNKEN_AUFTRAEGE[was] + '\n\n' + funkenText(liste) + (senden ? '' : '\n\n');
+  nimm(f);
+  await ki.gib(f, text, senden);
 }
+ipcMain.on('funke', (ereignis, d) => {
+  const tab = tabVonInhalt(ereignis.sender.id);
+  if (!tab || !ereignis.senderFrame || ereignis.senderFrame.parent) return;
+  const f = fensterVon(tab);
+  if (!f) return;
+  nimm(f);
+  funkeSammeln(tab, d);
+});
+ipcMain.handle('funke-info', (ereignis) => {
+  const tab = tabVonInhalt(ereignis.sender.id);
+  return { an: !!(tab && !tab.privat && !tab.intern && einst.funkenAn), blase: einst.funkenBlase !== false };
+});
 
 /* ---------- Bühnen anlegen, ändern, löschen ---------- */
 function pruefeBuehnen(liste) {
@@ -1032,7 +1070,7 @@ function buehneWeg(id) {
   alleFenster(() => { if (bereich === id) wechsleBereich('privat'); });
   alleFenster(() => { reihenfolge.filter((t) => tabs.get(t).bereich === id).forEach((t) => schliesse(t)); });
   einst.buehnen = einst.buehnen.filter((b) => b.id !== id);
-  glutListe = glutListe.filter((g) => g.bereich !== id);
+  funkenListe = funkenListe.filter((g) => g.bereich !== id);
   delete farben[id];
   delete zuletztAktiv[id];
   meldeZustand(); merke();
@@ -1245,7 +1283,8 @@ function zustand() {
   return {
     bereich: bereich,
     bereiche: buehnen().map((b) => ({ id: b.id, name: b.name, farbe: farben[b.id] || ERSTE_BUEHNE.farbe, design: B(b.id).design, eigeneFarbe: B(b.id).eigeneFarbe, eigeneLogins: !!b.eigeneLogins, tabs: [...tabs.values()].filter((t) => t.bereich === b.id && !t.privat).length })),
-    glut: aktuellesF && aktuellesF.privat ? [] : glutListe.filter((g) => g.bereich === bereich).slice(0, 40),
+    funken: aktuellesF && aktuellesF.privat ? 0 : funkenDerBuehne(bereich).length,
+    funkenStand: funkenStand + ':' + bereich,
     aktiv: aktiv,
     uebersicht: uebersicht,
     ueberlagert: ueberlagert,
@@ -1257,7 +1296,7 @@ function zustand() {
     laden: (() => { const t = tabs.get(aktiv); return !!(t && t.laedt && !t.intern); })(),
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, glutAn: einst.glutAn, glutZeit: einst.glutZeit, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, funkenAn: einst.funkenAn, funkenBlase: einst.funkenBlase, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki },
     konnektor: konnektorStand(),
     ki: ki.stand(aktuellesF, kiSichtbar()),
     sync: sync.stand(),
@@ -1276,8 +1315,7 @@ function zustand() {
       return {
         id: t.id, bereich: t.bereich, titel: t.titel, url: t.intern === 'start' ? '' : t.url, symbol: t.symbol,
         laedt: t.laedt, ton: t.ton, geblockt: t.geblockt, intern: t.intern, schlafend: t.schlafend,
-        fehler: t.fehler, frage: t.frage ? t.frage.text : '', suche: t.suche, zurueck: v.zurueck, vor: v.vor,
-        kuehl: kuehle(t), fest: t.fest
+        fehler: t.fehler, frage: t.frage ? t.frage.text : '', suche: t.suche, zurueck: v.zurueck, vor: v.vor
       };
     })
   };
@@ -1310,7 +1348,7 @@ function speichere() {
     blockerAn: blockerAn,
     einst: einst,
     geschlossen: geschlossen,
-    glut: glutListe,
+    funken: funkenListe,
     fenster: [...fensterListe.values()].filter((f) => f.win && !f.win.isDestroyed() && !f.privat).map((f) => ({
       bounds: f.win.getNormalBounds(),
       max: f.win.isMaximized(),
@@ -1318,7 +1356,7 @@ function speichere() {
       aktiv: f.reihenfolge.indexOf(f.aktiv),
       tabs: f.reihenfolge.filter((id) => tabs.has(id)).map((id) => {
         const t = tabs.get(id);
-        return { url: t.url, titel: t.titel, bereich: t.bereich, ruhe: Math.round(t.ruhe || 0), fest: t.fest || undefined };
+        return { url: t.url, titel: t.titel, bereich: t.bereich };
       })
     }))
   };
@@ -1364,12 +1402,12 @@ function ladeSitzung() {
   if (daten && daten.einst) {
     if (Array.isArray(daten.einst.buehnen)) einst.buehnen = pruefeBuehnen(daten.einst.buehnen);
     if (typeof daten.einst.buehneName === 'string') einst.buehneName = daten.einst.buehneName.trim().slice(0, 30);
-    if (typeof daten.einst.glutAn === 'boolean') einst.glutAn = daten.einst.glutAn;
-    if (GLUT_ZEITEN.includes(Number(daten.einst.glutZeit))) einst.glutZeit = Number(daten.einst.glutZeit);
+    if (typeof daten.einst.funkenAn === 'boolean') einst.funkenAn = daten.einst.funkenAn;
+    if (typeof daten.einst.funkenBlase === 'boolean') einst.funkenBlase = daten.einst.funkenBlase;
   }
   einst.buehnen.forEach((b) => { farben[b.id] = farben[b.id] || '#8FB8FF'; });
   if (daten && daten.farben) buehnen().forEach((b) => { if (FARBMUSTER.test(daten.farben[b.id] || '')) farben[b.id] = daten.farben[b.id]; });
-  if (daten && Array.isArray(daten.glut)) glutListe = pruefeGlut(daten.glut);
+  if (daten && Array.isArray(daten.funken)) funkenListe = pruefeFunken(daten.funken);
   if (daten && typeof daten.blockerAn === 'boolean') blockerAn = daten.blockerAn;
   if (daten && daten.einst) {
     if (SUCHMASCHINEN[daten.einst.suche]) einst.suche = daten.einst.suche;
@@ -1433,7 +1471,7 @@ function stelleWiederHer(daten) {
       if (!t || typeof t.url !== 'string') return;
       const b = gibtBuehne(t.bereich) ? t.bereich : 'privat';
       const ok = seiteVon(t.url) || erlaubteAdresse(t.url);
-      ids.push(neuerTab(ok ? t.url : START, { bereich: b, aktivieren: false, schlafend: true, titel: String(t.titel || ''), ruhe: Math.max(0, Number(t.ruhe) || 0), fest: t.fest === true }).id);
+      ids.push(neuerTab(ok ? t.url : START, { bereich: b, aktivieren: false, schlafend: true, titel: String(t.titel || '') }).id);
     });
     if (!ids.length) neuerTab(START, { bereich: bereich });
     else waehle(ids[g.aktiv] || ids[0]);
@@ -1669,14 +1707,12 @@ function befehl(typ, d) {
       wechsleBereich(l[(l.indexOf(bereich) + (d && d.richtung < 0 ? -1 : 1) + l.length) % l.length]);
       break;
     }
-    case 'glutHolen': glutHolen(d && glutListe.find((g) => g.id === d.id)); break;
-    case 'glutAlle': glutListe.filter((g) => g.bereich === bereich).reverse().forEach((g) => glutHolen(g)); break;
-    case 'glutWeg': if (d) { glutListe = glutListe.filter((g) => g.id !== d.id); meldeZustand(); merke(); } break;
-    case 'glutLeeren': glutListe = glutListe.filter((g) => g.bereich !== bereich); meldeZustand(); merke(); break;
-    case 'glutAn': einst.glutAn = !einst.glutAn; meldeZustand(); merke(); break;
-    case 'glutZeit': if (d && GLUT_ZEITEN.includes(Number(d.min))) { einst.glutZeit = Number(d.min); meldeZustand(); merke(); } break;
-    case 'tabFest': { const t = d && tabs.get(d.id); if (t) { t.fest = !t.fest; t.ruhe = 0; meldeZustand(); merke(); } break; }
-    case 'tabAblegen': { const t = d && tabs.get(d.id); if (t && ablegen(t)) { meldeZustand(); merke(); } break; }
+    case 'funkenHolen': if (aktuellesF) aktuellesF.win.webContents.send('funken', aktuellesF.privat ? [] : funkenDerBuehne(bereich)); break;
+    case 'funkeWeg': if (d) { funkenListe = funkenListe.filter((g) => g.id !== d.id); funkenGeaendert(); } break;
+    case 'funkenLeeren': funkenListe = funkenListe.filter((g) => g.bereich !== bereich); funkenGeaendert(); break;
+    case 'funkenKi': if (d) funkenKi(d.was); break;
+    case 'funkenAn': einst.funkenAn = !einst.funkenAn; meldeZustand(); merke(); break;
+    case 'funkenBlase': einst.funkenBlase = !einst.funkenBlase; meldeZustand(); merke(); break;
     case 'farbe':
       if (d && farben[d.id] !== undefined && FARBMUSTER.test(String(d.farbe))) { farben[d.id] = d.farbe; meldeZustand(); merke(); }
       break;
@@ -2409,7 +2445,7 @@ function syncLies() {
       einstellungen: { suche: einst.suche, blockerAn: blockerAn },
       ki: { standard: einst.ki.standard, zeigen: einst.ki.zeigen, breite: einst.ki.breite, menue: einst.ki.menue },
       // Bühnen mit Design, Apps und Favoriten (Tabs bleiben auf jedem PC für sich)
-      buehnen: { name: einst.buehneName, liste: einst.buehnen, glutAn: einst.glutAn, glutZeit: einst.glutZeit, farben: Object.fromEntries(einst.buehnen.map((b) => [b.id, farben[b.id]])) }
+      buehnen: { name: einst.buehneName, liste: einst.buehnen, funkenAn: einst.funkenAn, funkenBlase: einst.funkenBlase, farben: Object.fromEntries(einst.buehnen.map((b) => [b.id, farben[b.id]])) }
     },
     lesezeichen: einst.lesezeichen,
     ordner: einst.ordner
@@ -2439,8 +2475,8 @@ function syncUebernimm(r) {
   if (bu && typeof bu === 'object' && Array.isArray(bu.liste)) {
     einst.buehnen = pruefeBuehnen(bu.liste);
     if (typeof bu.name === 'string') einst.buehneName = bu.name.trim().slice(0, 30);
-    if (typeof bu.glutAn === 'boolean') einst.glutAn = bu.glutAn;
-    if (GLUT_ZEITEN.includes(Number(bu.glutZeit))) einst.glutZeit = Number(bu.glutZeit);
+    if (typeof bu.funkenAn === 'boolean') einst.funkenAn = bu.funkenAn;
+    if (typeof bu.funkenBlase === 'boolean') einst.funkenBlase = bu.funkenBlase;
     einst.buehnen.forEach((b) => { const f = bu.farben && bu.farben[b.id]; farben[b.id] = FARBMUSTER.test(String(f || '')) ? f : (farben[b.id] || '#8FB8FF'); });
     // Auf einem anderen PC gelöschte Bühne: ihre Tabs ziehen auf die erste Bühne um
     tabs.forEach((t) => { if (!t.privat && !gibtBuehne(t.bereich)) t.bereich = 'privat'; });
@@ -2693,8 +2729,6 @@ function starteGlimm() {
   update.starte(meldeZustand, einst.autoUpdate);
   if (einst.konnektor) konnektorSchalten(true);
   sync.starte();
-  glutLetzter = Date.now();
-  glutUhr = setInterval(() => glutTakt(), 15000);
 
   // Nur für die Entwicklung, siehe test/rauchtest.js
   if (process.env.GLIMM_TEST) {
@@ -2709,7 +2743,8 @@ function starteGlimm() {
       lade: (u) => tabs.get(aktiv).view.webContents.downloadURL(u),
       sync: sync,
       update: update,
-      glutTakt: glutTakt,
+      funkeSammeln: (d) => { const t = tabs.get(aktiv); return funkeSammeln(t, d); },
+      funken: () => funkenListe,
       tabWc: (f) => { if (f) nimm(f); sichere(); const t = tabs.get(aktiv); return t ? t.view.webContents : null; }
     });
   }

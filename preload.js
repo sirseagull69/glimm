@@ -2,7 +2,7 @@
 // Die Oberfläche bekommt nur diese wenigen Funktionen, keinen Node-Zugriff.
 const { contextBridge, ipcRenderer } = require('electron');
 
-const KANAELE = ['zustand', 'vorschau', 'adresse-fokus', 'vorschlaege', 'suche-fokus', 'schwebe', 'schwebe-versatz', 'menue-wahl', 'logos'];
+const KANAELE = ['zustand', 'vorschau', 'adresse-fokus', 'vorschlaege', 'suche-fokus', 'schwebe', 'schwebe-versatz', 'menue-wahl', 'logos', 'funken'];
 
 contextBridge.exposeInMainWorld('glimm', {
   // 'darwin' auf dem Mac, 'win32' unter Windows (für Ampelknöpfe und Cmd-Kürzel)
