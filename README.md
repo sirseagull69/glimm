@@ -128,6 +128,24 @@ Perplexity, Copilot, Grok oder DeepSeek (`ki.js`).
 - Private Fenster haben keine KI-Seite. Glimm gibt nur weiter, was du selbst anklickst.
 - Test: `GLIMM_TEST_DATEI=./test/ki.js` (startet selbst einen kleinen Webserver und lädt `test/ki-seite.html` statt der echten KIs).
 
+### Claude sieht mit (über den Glimm-Konnektor)
+
+Ist der Glimm-Konnektor in claude.ai eingetragen, liest Claude in der KI-Seite selbst, was du gerade in Glimm offen hast,
+statt dass Glimm Text einfügt. Kein API-Schlüssel, es bleibt dein normaler claude.ai-Login.
+
+- **Verbinden:** Hinweis oben in der KI-Seite oder Einstellungen › KI › „Claude sieht mit“. Glimm schaltet Konnektor und
+  „Auch über claude.ai“ ein, öffnet die Konnektor-Seite von claude.ai in der KI-Seite, kopiert die Adresse und zeigt eine
+  kurze Anleitung (Adresse, Anmeldung „API key“, Schlüssel). „Fertig, testen“ fragt Claude nach der offenen Seite.
+  Sobald der erste Werkzeug-Aufruf über die Brücke ankommt, gilt Claude als verbunden (grüner Punkt am Logo).
+- **Neue Werkzeuge:** `aktuelle_seite` (sichtbarer Tab mit Titel, Adresse, markiertem Text und Seitentext) und
+  `funken_liste` (gesammelte Funken der Bühne, optional nach Thema).
+- **Ein Klick, kurzer Auftrag:** Zusammenfassen, Seite geben, Vergleichen (geteilte Ansicht) und die Funken-Aufträge
+  schicken nur noch einen kurzen Satz, Claude holt sich den Inhalt selbst. Ohne Verbindung (oder mit einer anderen KI) wie bisher per Einfügen.
+- **Claude fragen in der Adresszeile:** Frage tippen und „Claude fragen“ wählen (steht bei einem Fragezeichen am Ende oben),
+  **Umschalt+Enter**, oder der KI-Knopf im Adressfeld („Frag Claude …“). Die Frage landet in der KI-Seite.
+- Liest Claude gerade aus der KI-Seite heraus mit, glimmt dort das Claude-Logo statt der „Claude“-Pille in der Adresszeile.
+- Test: `GLIMM_BRUECKE=http://127.0.0.1:8799 GLIMM_TEST=1 GLIMM_TEST_DATEI=./test/ki-konnektor.js electron .` (Brücke lokal, Test-KI statt claude.ai).
+
 ## Claude-Konnektor
 
 Glimm hat einen eingebauten Konnektor (MCP-Server), über den Claude den Browser bedienen kann:

@@ -69,7 +69,7 @@ module.exports = function (g) {
     const disc = await rufe('server/discover', {});
     pruefe('server/discover', disc.result && disc.result.supportedVersions.includes('2026-07-28'));
     const liste = await rufe('tools/list', { _meta: { 'io.modelcontextprotocol/protocolVersion': '2026-07-28' } });
-    pruefe('tools/list', liste.result.tools.length === 11, liste.result.tools.map((t) => t.name));
+    pruefe('tools/list', liste.result.tools.length === 13, liste.result.tools.map((t) => t.name));
 
     // Werkzeuge
     let r = await werkzeug('tab_oeffnen', { adresse: 'http://127.0.0.1:8766/' });

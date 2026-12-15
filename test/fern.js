@@ -60,7 +60,7 @@ module.exports = function (g) {
     const init = await rufe('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
     pruefe('initialize', init && init.result && init.result.serverInfo.name === 'glimm', init);
     let liste = await rufe('tools/list');
-    pruefe('11 Werkzeuge', liste.result.tools.length === 11, liste.result.tools.map((t) => t.name));
+    pruefe('13 Werkzeuge', liste.result.tools.length === 13, liste.result.tools.map((t) => t.name));
 
     let r = await werkzeug('tab_oeffnen', { adresse: 'http://127.0.0.1:8767/' });
     pruefe('tab_oeffnen über Brücke', !r.fehler && /Testladen/.test(r.text), r.text);
@@ -81,7 +81,7 @@ module.exports = function (g) {
     // Werkzeug abschalten: verschwindet auch über die Brücke
     g.befehl('konnektorWerkzeug', { name: 'klicken' }); await w(1200);
     liste = await rufe('tools/list');
-    pruefe('klicken abgeschaltet', !liste.result.tools.some((t) => t.name === 'klicken') && liste.result.tools.length === 10);
+    pruefe('klicken abgeschaltet', !liste.result.tools.some((t) => t.name === 'klicken') && liste.result.tools.length === 12);
     r = await rufe('tools/call', { name: 'klicken', arguments: { element: 1 } });
     pruefe('klicken verweigert', !!r.error, r);
 
@@ -91,7 +91,7 @@ module.exports = function (g) {
     await w(800);
     await foto('einstellungen');
     g.befehl('konnektorWerkzeug', { name: 'klicken' }); await w(800);
-    pruefe('klicken wieder an', (await rufe('tools/list')).result.tools.length === 11);
+    pruefe('klicken wieder an', (await rufe('tools/list')).result.tools.length === 13);
 
     // Neue Schlüssel: alter fliegt raus, neuer geht
     const alt = datei().fern.claude;

@@ -360,12 +360,23 @@ function baue() {
   teile.chip = el('button', { type: 'button', klasse: 'chip', title: 'Werbeblocker ein- oder ausschalten', klick: () => sende('blocker') });
   teile.stern = el('button', { type: 'button', klasse: 'stern', 'aria-label': 'Lesezeichen', title: 'Lesezeichen setzen (Strg+D)', klick: (e) => sternFeld(e) }, symbol('stern'));
   teile.vbox = el('div', { klasse: 'vorschl', role: 'listbox', hidden: true });
-  const formular = el('form', { klasse: 'adr' }, teile.adrSymbol, teile.adresse, teile.stern, teile.chip, teile.vbox);
+  // KI-Knopf im Adressfeld: mit Text fragt er Claude, leer schaltet er das Feld auf „Frag Claude …“
+  teile.adrKi = el('button', { type: 'button', klasse: 'adrki', 'aria-label': 'KI fragen', klick: () => {
+    const text = teile.adresse.value.trim();
+    if (text && !kiFrageModus && !istAdresseText(text)) { frageKi(text); return; }
+    if (text && kiFrageModus) { frageKi(text); return; }
+    kiFrageModus = true;
+    teile.adresse.value = '';
+    zeichneAdrKi();
+    teile.adresse.focus();
+  } });
+  const formular = el('form', { klasse: 'adr' }, teile.adrSymbol, teile.adresse, teile.adrKi, teile.stern, teile.chip, teile.vbox);
   teile.erw = el('div', { klasse: 'erwleiste', role: 'toolbar', 'aria-label': 'Erweiterungen' });
   formular.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = teile.adresse.value.trim();
     if (!text) return;
+    if (kiFrageModus) { frageKi(text); return; }
     sende('gehe', { text: text });
     teile.adresse.blur();
   });
@@ -379,7 +390,7 @@ function baue() {
     baueVorschlaege();
     sende('vorschlaege', { text: vs.text });
   });
-  teile.adresse.addEventListener('blur', () => schliesseVorschlaege());
+  teile.adresse.addEventListener('blur', () => { schliesseVorschlaege(); if (kiFrageModus) { kiFrageModus = false; zeichneAdrKi(); } });
   teile.adresse.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (!vs.offen || !vs.liste.length) return;
@@ -387,6 +398,10 @@ function baue() {
       const n = vs.liste.length;
       vs.auswahl = e.key === 'ArrowDown' ? (vs.auswahl + 1) % n : (vs.auswahl <= 0 ? n - 1 : vs.auswahl - 1);
       zeichneVorschlaege();
+    } else if (e.key === 'Enter' && e.shiftKey && teile.adresse.value.trim() && !z.privat) {
+      // Umschalt+Enter: Claude fragen statt suchen
+      e.preventDefault();
+      frageKi(teile.adresse.value.trim());
     } else if (e.key === 'Enter' && vs.offen && vs.auswahl >= 0) {
       e.preventDefault();
       waehleVorschlag(vs.liste[vs.auswahl]);
@@ -548,7 +563,8 @@ function baue() {
   teile.kiKnoepfe = el('div', { klasse: 'ki-knoepfe' });
   teile.kiMeldung = el('div', { klasse: 'ki-meldung', hidden: true });
   teile.kiKoerper = el('div', { klasse: 'ki-koerper' });
-  document.getElementById('ki').append(el('div', { klasse: 'ki-kopf' }, teile.kiReihe, teile.kiKnoepfe), teile.kiMeldung, teile.kiKoerper);
+  teile.kiAnleitung = el('div', { klasse: 'ki-anleitung', hidden: true });
+  document.getElementById('ki').append(el('div', { klasse: 'ki-kopf' }, teile.kiReihe, teile.kiKnoepfe), teile.kiMeldung, teile.kiAnleitung, teile.kiKoerper);
   // Geteilte Ansicht: Trenner in der Fuge zwischen den Seiten, leiser Rahmen um die Seite mit dem Fokus
   teile.teilFokus = el('div', { klasse: 'teilfokus', hidden: true });
   teile.teiler = el('div', { id: 'teiler', role: 'separator', 'aria-orientation': 'vertical', 'aria-label': 'Trenner: ziehen ändert die Breite, Doppelklick macht beide gleich breit', title: 'Ziehen: Breite ändern · Doppelklick: gleich breit · Rechtsklick: mehr', hidden: true }, el('i'));
@@ -773,7 +789,10 @@ function zeichne() {
   // Privates Fenster: kühles Grau-Blau statt Koralle, Hinweis neben der Adresszeile
   document.body.classList.toggle('privat', !!z.privat);
   teile.privatHinweis.hidden = !z.privat;
-  teile.claude.hidden = !z.claudeAktiv;
+  // Liest Claude aus der offenen KI-Seite heraus mit, glimmt dort das Logo statt einer zweiten „Claude“-Pille
+  const kiLiest = !!(z.claudeAktiv && z.ki && z.ki.an && z.ki.wahl === 'claude');
+  teile.claude.hidden = !z.claudeAktiv || kiLiest;
+  document.body.classList.toggle('ki-liest', kiLiest);
   // Ladebalken: läuft beim Laden durch, springt am Ende auf voll und blendet aus
   const lb = teile.ladebalken;
   if (z.laden && !lb.classList.contains('laeuft')) { lb.classList.remove('fertig'); void lb.offsetWidth; lb.classList.add('laeuft'); }
@@ -1077,7 +1096,12 @@ function baueVorschlaege() {
   favoriten().filter((f) => passt(f.name, f.url)).slice(0, 2)
     .forEach((f) => dazu({ art: 'fav', titel: f.name, url: f.url, info: 'Favorit' }));
   vs.verlauf.forEach((v) => dazu({ art: 'verlauf', titel: v.titel, url: v.url, info: '' }));
-  vs.liste = liste.slice(0, 8);
+  vs.liste = liste.slice(0, 7);
+  // Frage an die KI: steht ganz oben, wenn der Text wie eine Frage aussieht (Fragezeichen am Ende), sonst unten
+  if (!istAdresse && z.ki && !z.privat) {
+    const k = { art: 'ki', titel: t, text: t, info: kiGewaehlt().name + ' fragen' + (MAC ? ' ⇧↩' : ' ⇧Enter') };
+    if (/\?\s*$/.test(t) || kiFrageModus) { vs.liste.unshift(k); if (vs.auswahl < 0 && vs.liste.length) vs.auswahl = 0; } else vs.liste.push(k);
+  }
   if (vs.auswahl >= vs.liste.length) vs.auswahl = vs.liste.length - 1;
   zeichneVorschlaege();
 }
@@ -1092,8 +1116,9 @@ function zeichneVorschlaege() {
     if (v.art === 'suche') sym = el('span', { klasse: 'vsym' }, symbol('suche'));
     else if (v.art === 'adresse') sym = el('span', { klasse: 'vsym' }, symbol('pfeil'));
     else if (v.art === 'tab') sym = el('span', { klasse: 'vsym' }, symbol('raster'));
+    else if (v.art === 'ki') sym = el('span', { klasse: 'vsym' }, kiLogo(kiGewaehlt(), 16));
     else sym = fav({ url: v.url, titel: v.titel, symbol: '' });
-    const zeile = el('div', { klasse: 'vpunkt' + (i === vs.auswahl ? ' an' : ''), role: 'option', 'aria-selected': i === vs.auswahl ? 'true' : 'false' },
+    const zeile = el('div', { klasse: 'vpunkt' + (i === vs.auswahl ? ' an' : '') + (v.art === 'ki' ? ' vki' : ''), role: 'option', 'aria-selected': i === vs.auswahl ? 'true' : 'false' },
       sym,
       el('span', { klasse: 'el vt', text: v.titel || v.url }),
       v.url ? el('span', { klasse: 'el leise vu', text: v.url.replace(/^https?:\/\/(www\.)?/, '') }) : el('span', { klasse: 'vu' }),
@@ -1112,10 +1137,38 @@ function schliesseVorschlaege() {
 }
 
 function waehleVorschlag(v) {
+  if (v.art === 'ki') { frageKi(v.text); return; }
   if (v.art === 'tab') sende('waehle', { id: v.tabId });
   else sende('gehe', { text: v.url || v.text });
   schliesseVorschlaege();
   teile.adresse.blur();
+}
+
+// Frage aus der Adresszeile an die KI (landet in der KI-Seite, die dafür aufgeht)
+let kiFrageModus = false;
+function istAdresseText(t) { return /^[a-z][a-z0-9+.-]*:\/\//i.test(t) || (!/\s/.test(t) && /^[^\s/]+\.[a-z]{2,}(:\d+)?(\/.*)?$/i.test(t)); }
+function frageKi(text) {
+  if (!text || z.privat) return;
+  sende('kiAuftrag', { was: 'frage', text: text });
+  kiFrageModus = false;
+  teile.adresse.value = '';
+  schliesseVorschlaege();
+  teile.adresse.blur();
+  zeichneAdrKi();
+}
+function zeichneAdrKi() {
+  if (!z || !z.ki || !teile.adrKi) return;
+  const k = kiGewaehlt();
+  teile.adrKi.hidden = !!z.privat;
+  const sig = [k.id, logoStand, kiFrageModus].join('|');
+  if (teile.adrKiSig !== sig) {
+    teile.adrKiSig = sig;
+    teile.adrKi.replaceChildren(kiLogo(k, 16));
+    teile.adrKi.title = k.name + ' fragen (Text tippen, dann ' + (MAC ? '⇧↩' : 'Umschalt+Enter') + ')';
+  }
+  teile.adrKi.classList.toggle('an', kiFrageModus);
+  document.querySelector('.adr').classList.toggle('kimodus', kiFrageModus);
+  teile.adresse.placeholder = kiFrageModus ? 'Frag ' + k.name + ' etwas …' : 'Suchen oder Adresse eingeben';
 }
 
 function zeichneApps() {
@@ -1467,6 +1520,7 @@ function zeichneKi() {
   // Knopf in der Adresszeile: Logo und Name der gewählten KI
   teile.kiKnopf.hidden = !!z.privat;
   teile.startKi.hidden = !!z.privat;
+  zeichneAdrKi();
   const kSig = [wahl.id, an, logoStand].join('|');
   if (kSig !== teile.kiKnopfSig) {
     teile.kiKnopfSig = kSig;
@@ -1485,14 +1539,16 @@ function zeichneKi() {
   if (!gezeigt.some((x) => x.id === wahl.id)) gezeigt.unshift(wahl);
   const tl = teilung();
   const vergleich = !!(tl && [tl.links, tl.rechts].every((id) => { const t = z.tabs.find((x) => x.id === id); return t && !t.intern && !t.fehler; }));
-  const sig = JSON.stringify([wahl.id, k.einst.zeigen, k.laedt, k.fehler, k.meldung, webseite, logoStand, vergleich]);
+  const ks = k.konnektor || {};
+  const sig = JSON.stringify([wahl.id, k.einst.zeigen, k.laedt, k.fehler, k.meldung, webseite, logoStand, vergleich, ks]);
   if (sig === teile.kiSig) return;
   const ersteMal = !teile.kiSig;
   teile.kiSig = sig;
   teile.kiReihe.replaceChildren(...gezeigt.map((x, i) => el('button', {
     klasse: 'ki-wahl' + (x.id === wahl.id ? ' an' : ''), role: 'tab', 'aria-selected': x.id === wahl.id ? 'true' : 'false',
     title: x.name, stil: { '--i': i }, klick: () => sende('kiWahl', { id: x.id })
-  }, kiLogo(x, 18), el('span', { klasse: 'ki-name', text: x.name }))));
+  }, el('span', { klasse: 'kilogo-hut' + (x.id === 'claude' && ks.bereit ? ' verbunden' : ''), title: x.id === 'claude' && ks.bereit ? 'Mit Glimm verbunden: Claude sieht, was du liest' : null }, kiLogo(x, 18)), el('span', { klasse: 'ki-name', text: x.name }))));
+  zeichneKiAnleitung(ks, wahl);
   teile.kiReihe.classList.toggle('frisch', ersteMal);
   teile.kiKnoepfe.replaceChildren(...[
     el('button', { klasse: 'ib klein', 'aria-label': 'Seite zusammenfassen', title: webseite ? 'Seite von ' + wahl.name + ' zusammenfassen lassen' : 'Öffne eine Webseite, dann fasst ' + wahl.name + ' sie zusammen', aus: !webseite, klick: () => sende('kiAuftrag', { was: 'zusammenfassen' }) }, symbol('zettel')),
@@ -1510,6 +1566,34 @@ function zeichneKi() {
   }
 }
 
+// Glimm-Konnektor in claude.ai: Hinweis-Streifen bzw. Anleitung zum Einrichten unter dem Kopf der KI-Seite.
+// Die Höhen müssen zu KI_HINWEIS_H / KI_ANLEITUNG_H in main.js passen (die Webseite der KI liegt darunter).
+function zeichneKiAnleitung(ks, wahl) {
+  const a = teile.kiAnleitung;
+  a.hidden = !ks.einrichtung && !ks.hinweis;
+  a.className = 'ki-anleitung' + (ks.einrichtung ? ' voll' : '');
+  if (a.hidden) { a.replaceChildren(); return; }
+  if (ks.hinweis) {
+    a.replaceChildren(
+      el('span', { klasse: 'kifaden' }, el('i'), symbol('ki')),
+      el('span', { klasse: 'kah-text', text: wahl.name + ' kann deine Seite und Funken selbst lesen.' }),
+      el('button', { klasse: 'knopf2 voll klein', klick: () => sende('kiEinrichten', { was: 'start' }) }, 'Verbinden'),
+      el('button', { klasse: 'ib klein', 'aria-label': 'Hinweis ausblenden', title: 'Ausblenden (geht später in Einstellungen › KI)', klick: () => sende('kiEinrichten', { was: 'hinweisWeg' }) }, symbol('x')));
+    return;
+  }
+  const schritt = (n, text, knopf) => el('li', {}, el('b', { klasse: 'kan', text: String(n) }), el('span', { text: text }), knopf || null);
+  a.replaceChildren(
+    el('div', { klasse: 'kakopf' }, el('span', { klasse: 'kifaden' }, el('i'), symbol('ki')), el('b', { text: 'Glimm mit Claude verbinden' }),
+      el('button', { klasse: 'ib klein', 'aria-label': 'Anleitung schließen', title: 'Schließen', klick: () => sende('kiEinrichten', { was: 'zu' }) }, symbol('x'))),
+    el('ol', {},
+      schritt(1, 'Bei claude.ai „Eigenen Konnektor hinzufügen“.'),
+      schritt(2, 'Adresse einfügen.', el('button', { klasse: 'knopf2 klein', klick: () => sende('kiEinrichten', { was: 'adresse' }) }, symbol('kopie'), 'Adresse')),
+      schritt(3, 'Anmeldung „API key“, Schlüssel einfügen.', el('button', { klasse: 'knopf2 klein', klick: () => sende('kiEinrichten', { was: 'schluessel' }) }, symbol('kopie'), 'Schlüssel'))),
+    el('div', { klasse: 'kafuss' },
+      el('span', { klasse: 'leise', text: ks.status === 'fehler' ? (ks.fehler || 'Glimm-Brücke nicht erreichbar') : (ks.meldung || '') }),
+      el('button', { klasse: 'knopf2 voll klein', klick: () => sende('kiEinrichten', { was: 'testen' }) }, symbol('haken'), 'Fertig, testen')));
+}
+
 // Einstellungen › KI
 function karteKi() {
   const k = z.ki;
@@ -1525,12 +1609,21 @@ function karteKi() {
   return karte('KI',
     zeile('KI-Seite', 'Deine KI sitzt rechts neben der Webseite. Du meldest dich dort mit deinem normalen Konto an, kein API-Schlüssel nötig.',
       el('button', { klasse: 'knopf2' + (k.an ? '' : ' voll'), klick: () => sende('ki') }, symbol('ki'), k.an ? 'Schließen' : 'Öffnen', el('span', { klasse: 'taste', text: 'Strg+Umschalt+K' }))),
+    zeileKiKonnektor(k),
     zeile('Standard', 'Diese KI ist da, wenn du die KI-Seite öffnest. Umschalten geht oben in der KI-Seite mit einem Klick.', standard),
     zeile('Zur Auswahl', 'Welche KIs oben in der KI-Seite stehen.', auswahl),
     zeile('Breite', 'Wie viel Platz die KI-Seite neben der Webseite bekommt.', breite),
     zeile('Im Rechtsklick-Menü', 'Text markieren: „Frag ' + name + ' dazu“, Erklären, Übersetzen. Auf der Seite: Zusammenfassen oder dazu fragen.',
       el('button', { klasse: 'tg' + (e.menue ? ' an' : ''), 'aria-label': 'KI im Rechtsklick-Menü', 'aria-pressed': e.menue ? 'true' : 'false', klick: () => sende('kiEinst', { schluessel: 'menue' }) })),
-    zeile('Was die KI sieht', 'Nur, was du ihr selbst gibst: per Knopf, Rechtsklick oder Tippen. Glimm liest nichts heimlich mit, und private Fenster haben keine KI-Seite.', null));
+    zeile('Was die KI sieht', 'Ohne Konnektor nur, was du ihr selbst gibst: per Knopf, Rechtsklick oder Tippen. Mit Konnektor liest Claude die offene Seite und deine Funken, wenn du danach fragst. Private Fenster sieht keine KI.', null));
+}
+function zeileKiKonnektor(k) {
+  const ks = k.konnektor || {};
+  const status = ks.bereit ? 'Verbunden: Claude sieht, was du in Glimm liest.' : (ks.ok && !ks.an ? 'Eingerichtet, aber gerade aus (Einstellungen › Claude).' : (ks.status === 'fehler' ? (ks.fehler || 'Glimm-Brücke nicht erreichbar') : 'Noch nicht verbunden.'));
+  return zeile('Claude sieht mit', 'Über den Glimm-Konnektor liest Claude in claude.ai selbst die Seite, die du offen hast, und deine Funken. Dann reicht ein Klick, statt Text einzufügen. Einmal einrichten, dauert eine halbe Minute.',
+    el('div', { klasse: 'upd' },
+      el('span', { klasse: 'kstatus' + (ks.bereit ? ' an' : (ks.status === 'fehler' ? ' fehl' : '')) }, el('i'), status),
+      ks.bereit ? null : el('button', { klasse: 'knopf2 voll', klick: () => sende('kiEinrichten', { was: 'start' }) }, symbol('ki'), ks.ok ? 'Wieder verbinden' : 'Verbinden')));
 }
 
 // Glimm über claude.ai (Web, Handy, Projekte): läuft über die Glimm-Brücke, siehe fern.js
@@ -2332,7 +2425,7 @@ let laufenderBau = null;
 //   Start   8,3 – 12,3 sMarke, Überschrift, Gruß, Suche, Favoriten, Uhr, Wetter, Funken-Karten
 function funkenSpruehen(x, y, anzahl, weite) { funken(x, y, anzahl, weite); }
 const BAU = {
-  flug: 2700, status: 3000, apps: 3600, zeile: 4200, tabs: 4600, korn: 5400, naht: 5600, ki: 7000,
+  flug: 2700, status: 3000, apps: 3600, zeile: 4200, tabs: 4600, korn: 5400, naht: 5600, ki: 7000, kiLesen: 9000,
   teilung: 7300, start: 8300, suche: 9600, kiAus: 8400, fertig: 11800, ende: 13100
 };
 // Eine Kurve für alles, was sich bewegt (Flug, Naht, Teilung), eine für alles, was sich einblendet
@@ -2496,6 +2589,28 @@ function spieleAufbau() {
       if (!r.width) return;
       const kante = document.body.classList.contains('l-rechts') ? r.right : r.left;
       [0.3, 0.7].forEach((t, k) => setTimeout(() => funken(kante, r.top + r.height * t, 5, 26), k * 120));
+    });
+    // Lesefaden: ein Glutkorn wandert von der Bühne hinüber zu Claude – die KI sieht, was du liest
+    spaeter(BAU.kiLesen, () => {
+      const von = document.getElementById('inhalt').getBoundingClientRect();
+      const ziel = document.querySelector('#ki .ki-wahl.an .kilogo-hut') || document.querySelector('#ki .kilogo-hut');
+      if (!von.width || !ziel) return;
+      const r = ziel.getBoundingClientRect();
+      const x0 = von.left + von.width * 0.62, y0 = von.top + von.height * 0.34;
+      const x1 = r.left + r.width / 2, y1 = r.top + r.height / 2;
+      const korn = el('i', { klasse: 'baulese' });
+      Object.assign(korn.style, { left: x0 + 'px', top: y0 + 'px' });
+      document.body.append(korn);
+      const dx = x1 - x0, dy = y1 - y0;
+      korn.animate([
+        { transform: 'translate(0, 0) scale(.4)', opacity: 0 },
+        { transform: 'translate(' + dx * 0.5 + 'px, ' + (dy * 0.5 - 40) + 'px) scale(1)', opacity: 1, offset: 0.5 },
+        { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.6)', opacity: 0.9 }
+      ], { duration: 1100, easing: BAU_FAHRT, fill: 'forwards' }).onfinish = () => {
+        korn.remove();
+        ziel.classList.add('blitz');
+        setTimeout(() => ziel.classList.remove('blitz'), 900);
+      };
     });
     spaeter(BAU.kiAus + 600, () => sende('kiBau', { an: false }));
   }

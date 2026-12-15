@@ -132,7 +132,7 @@ module.exports = function erstelleKi(h) {
     Object.keys(f.ki.views).forEach((id) => {
       const v = f.ki.views[id];
       if (id !== sichtbar || !f.ki.bereit[id] || f.ki.fehler[id]) { v.setVisible(false); return; }
-      const kopf = KOPF + (f.ki.meldung ? MELDUNG : 0);
+      const kopf = KOPF + (f.ki.meldung ? MELDUNG : 0) + (h.zusatz(f) || 0);
       v.setBounds({ x: r.x + INNEN, y: r.y + kopf, width: Math.max(100, r.width - INNEN * 2), height: Math.max(100, r.height - kopf - INNEN) });
       v.setVisible(true);
     });

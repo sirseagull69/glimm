@@ -90,7 +90,7 @@ const STANDARD_FAVORITEN = [
 ];
 const einst = { buehnen: [], buehneName: '', funkenAn: true, funkenBlase: true, suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'dunkel', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false, konnektorFern: false, konnektorAus: [],
   paare: [],   // gemerkte Paare der geteilten Ansicht: [{ id, a: { name, url }, b: { name, url } }]
-  ki: { standard: 'claude', zeigen: ['claude', 'chatgpt', 'gemini', 'lechat', 'perplexity', 'copilot'], breite: 'mittel', menue: true, offen: false },
+  ki: { standard: 'claude', zeigen: ['claude', 'chatgpt', 'gemini', 'lechat', 'perplexity', 'copilot'], breite: 'mittel', menue: true, offen: false, konnektorOk: false, hinweisWeg: false },
   // Startseite: Uhr, Wetter, Tagesgruß und zuletzt gesammelte Funken (alles einzeln abschaltbar), Name für den Gruß, Ort fürs Wetter (null = ungefähr)
   start: { uhr: true, wetter: true, gruss: true, funken: true, name: '', ort: null } };
 const START_TEILE = ['uhr', 'wetter', 'gruss', 'funken'];
@@ -1064,7 +1064,10 @@ async function funkenKi(was) {
   if (!liste.length) return;
   if (!f.ki.offen) kiSchalten(true);
   const senden = was !== 'fragen';
-  const text = FUNKEN_AUFTRAEGE[was] + '\n\n' + funkenText(liste) + (senden ? '' : '\n\n');
+  // Mit Glimm-Konnektor holt Claude sich die Funken selbst (funken_liste), sonst kommt die Liste mit
+  const text = kiKonnektorBereit(f)
+    ? FUNKEN_AUFTRAEGE[was].replace(/^Hier sind Funken, die ich beim Surfen gesammelt habe/, 'Hol dir meine Funken aus Glimm (funken_liste). Das sind Dinge, die ich beim Surfen gesammelt habe') + (senden ? '' : ' ')
+    : FUNKEN_AUFTRAEGE[was] + '\n\n' + funkenText(liste) + (senden ? '' : '\n\n');
   nimm(f);
   await ki.gib(f, text, senden);
 }
@@ -1344,6 +1347,9 @@ async function kiAuftrag(was, auswahlText, tabArg) {
   if (!f.ki.offen) kiSchalten(true);
   let text = '';
   let senden = true;
+  // Claude mit Glimm-Konnektor: nur ein kurzer Auftrag, den Inhalt holt sich Claude selbst
+  const kurz = kiKonnektorBereit(f) ? kiKurzAuftrag(f, was, auswahlText, tab) : null;
+  if (kurz) { nimm(f); await ki.gib(f, kurz.text, kurz.senden); return; }
   if (was === 'vergleichen') {
     // Geteilte Ansicht: beide Seiten lesen und vergleichen lassen
     const paar = paarVon(tab);
@@ -1368,6 +1374,87 @@ async function kiAuftrag(was, auswahlText, tabArg) {
   }
   nimm(f);
   await ki.gib(f, text, senden);
+}
+/* ---------- KI-Seite + Glimm-Konnektor ----------
+   Ist der Glimm-Konnektor in claude.ai eingetragen (über die Glimm-Brücke, fern.js), liest Claude
+   die offene Seite und die Funken selbst. Dann schickt Glimm nur kurze Aufträge statt eingefügter Texte.
+   „Eingerichtet“ merkt sich Glimm, sobald zum ersten Mal ein Werkzeug-Aufruf über die Brücke kam. */
+function kiKonnektorAn() { return !!(einst.konnektor && einst.konnektorFern); }
+function kiKonnektorBereit(f) {
+  if (!f || f.privat || !f.ki || f.ki.wahl !== 'claude' || !kiKonnektorAn() || !einst.ki.konnektorOk) return false;
+  const s = fern.stand().status;
+  return s === 'verbunden' || s === 'verbindet';
+}
+function kiKonnektorStand(f) {
+  const claude = !!(f && f.ki && f.ki.wahl === 'claude' && !f.privat);
+  const fs2 = fern.stand();
+  return {
+    an: kiKonnektorAn(), ok: !!einst.ki.konnektorOk, bereit: kiKonnektorBereit(f), status: fs2.status, fehler: fs2.fehler || '',
+    einrichtung: !!(claude && f.ki.einrichtung),
+    hinweis: !!(claude && !f.ki.einrichtung && !einst.ki.hinweisWeg && !(einst.ki.konnektorOk && kiKonnektorAn())),
+    meldung: (f && f.ki && f.ki.einrichtMeldung) || ''
+  };
+}
+// Zusätzlicher Platz unter dem Kopf der KI-Seite (Anleitung bzw. Hinweis), muss zu app.css passen
+function kiZusatz(f) {
+  const s = kiKonnektorStand(f);
+  return s.einrichtung ? KI_ANLEITUNG_H : (s.hinweis ? KI_HINWEIS_H : 0);
+}
+const KI_ANLEITUNG_H = 184;
+const KI_HINWEIS_H = 44;
+function kiKurzAuftrag(f, was, auswahlText, tab) {
+  const a = String(auswahlText || '').trim().slice(0, 8000);
+  const webseite = !!(tab && !tab.intern && !tab.fehler);
+  if (was === 'zusammenfassen') return { text: 'Fass die Seite zusammen, die ich gerade in Glimm offen habe (aktuelle_seite): erst ein Satz, worum es geht, dann die wichtigsten Punkte als Liste.', senden: true };
+  if (was === 'seite') return { text: 'Schau dir die Seite an, die ich gerade in Glimm offen habe (aktuelle_seite). Meine Frage: ', senden: false };
+  if (was === 'vergleichen') {
+    const paar = paarVon(tab);
+    if (!paar) return null;
+    return { text: 'Ich habe in Glimm zwei Seiten nebeneinander offen: Tab ' + paar.links.id + ' und Tab ' + paar.rechts.id + '. Lies beide mit seite_lesen und vergleiche sie: erst je ein Satz, worum es geht, dann Gemeinsamkeiten und Unterschiede als kurze Liste und zum Schluss, was wofür besser passt.', senden: true };
+  }
+  if (was === 'frage' && a) return { text: a + (webseite && tab.titel ? '\n\n(Gerade offen in Glimm: „' + tab.titel.slice(0, 120) + '“)' : ''), senden: true };
+  return null;   // Erklären, Übersetzen, Fragen zu markiertem Text: der kurze Text geht wie bisher direkt mit
+}
+function kiEinrichten(was) {
+  const f = aktuellesF;
+  if (!f || f.privat || !f.ki) return;
+  if (was === 'start') {
+    if (!einst.konnektorFern) einst.konnektorFern = true;
+    if (!einst.konnektor) konnektorSchalten(true); else fernSchalten();
+    f.ki.wahl = 'claude';
+    f.ki.einrichtung = true;
+    f.ki.einrichtMeldung = 'Adresse ist kopiert.';
+    clipboard.writeText(fern.stand().adresse);
+    if (!f.ki.offen) kiSchalten(true);
+    ki.view(f, 'claude').webContents.loadURL(process.env.GLIMM_TEST && process.env.GLIMM_KI_URL ? process.env.GLIMM_KI_URL + '?ki=claude&einrichten=1' : 'https://claude.ai/settings/connectors').catch(() => {});
+    merke();
+  } else if (was === 'adresse') {
+    clipboard.writeText(fern.stand().adresse);
+    f.ki.einrichtMeldung = 'Adresse ist kopiert.';
+  } else if (was === 'schluessel') {
+    clipboard.writeText(konnektorDaten().fern.claude);
+    f.ki.einrichtMeldung = 'Schlüssel ist kopiert. Nicht weitergeben.';
+  } else if (was === 'testen') {
+    f.ki.einrichtMeldung = 'Test läuft: Claude soll deine Seite nennen …';
+    ki.zeigeStart(f, 'claude');
+    setTimeout(() => { if (!fensterListe.has(f.id)) return; nimm(f); ki.gib(f, 'Kurzer Test für den Glimm-Konnektor: Welche Seite habe ich gerade in Glimm offen? Nutz dafür aktuelle_seite und antworte in einem Satz.', true); }, 600);
+  } else if (was === 'zu') {
+    f.ki.einrichtung = false;
+    f.ki.einrichtMeldung = '';
+  } else if (was === 'hinweisWeg') {
+    einst.ki.hinweisWeg = true;
+    merke();
+  }
+  ordneAn(); meldeZustand();
+}
+// Erster Werkzeug-Aufruf über die Brücke: Konnektor gilt als eingerichtet
+function kiKonnektorGesehen() {
+  const z = konnektor.stand().zuletztFern;
+  if (!z || einst.ki.konnektorOk) return;
+  einst.ki.konnektorOk = true;
+  alleFenster((f) => { if (f.ki && f.ki.einrichtung) { f.ki.einrichtung = false; f.ki.einrichtMeldung = ''; ki.melde(f, 'Verbunden: Claude sieht jetzt, was du in Glimm liest.', 7000); } });
+  alleFenster(() => ordneAn());
+  merke();
 }
 function kiMenue(x, y) {
   const f = aktuellesF;
@@ -1407,7 +1494,8 @@ const ki = erstelleKi({
     if (neuOrdnen && !kiOrdnenTimer) kiOrdnenTimer = setTimeout(() => { kiOrdnenTimer = null; alleFenster(() => ordneAn()); }, 0);
     meldeZustand();
   },
-  testUrl: () => (process.env.GLIMM_TEST ? process.env.GLIMM_KI_URL || '' : '')
+  testUrl: () => (process.env.GLIMM_TEST ? process.env.GLIMM_KI_URL || '' : ''),
+  zusatz: (f) => kiZusatz(f)
 });
 
 // Ein Tab, der gerade nicht zu sehen sein soll, wird erst ein paar Sekunden aus dem Bild
@@ -1513,7 +1601,7 @@ function zustand() {
     wetter: einst.start.wetter ? wetterStand : null,
     teilung: uebersicht ? null : teilungStand(),
     konnektor: konnektorStand(),
-    ki: ki.stand(aktuellesF, kiSichtbar()),
+    ki: Object.assign(ki.stand(aktuellesF, kiSichtbar()), { konnektor: kiKonnektorStand(aktuellesF) }),
     sync: sync.stand(),
     erw: erwStand(),
     claudeAktiv: !!(einst.konnektor && aktuellesF && !aktuellesF.privat && Date.now() - (aktuellesF.claudeZeit || 0) < CLAUDE_ANZEIGE),
@@ -1644,6 +1732,9 @@ function kiEinstLesen(k, mitOffen) {
   if (ki.BREITEN[k.breite]) einst.ki.breite = k.breite;
   if (typeof k.menue === 'boolean') einst.ki.menue = k.menue;
   if (mitOffen && typeof k.offen === 'boolean') einst.ki.offen = k.offen;
+  // Nur auf diesem PC: ob der Glimm-Konnektor in claude.ai schon einmal geantwortet hat
+  if (mitOffen && typeof k.konnektorOk === 'boolean') einst.ki.konnektorOk = k.konnektorOk;
+  if (mitOffen && typeof k.hinweisWeg === 'boolean') einst.ki.hinweisWeg = k.hinweisWeg;
 }
 function ladeSitzung() {
   ladeVerlauf();
@@ -2216,6 +2307,7 @@ function befehl(typ, d) {
     case 'paarWeg': if (d) { einst.paare = einst.paare.filter((x) => x.id !== d.id); meldeZustand(); merke(); } break;
     case 'kiMenue': if (d) kiMenue(Number(d.x) || 0, Number(d.y) || 0); break;
     case 'kiNeuLaden': if (aktuellesF.ki) { ki.zeigeStart(aktuellesF, aktuellesF.ki.wahl); meldeZustand(); } break;
+    case 'kiEinrichten': if (d && ['start', 'adresse', 'schluessel', 'testen', 'zu', 'hinweisWeg'].includes(d.was)) kiEinrichten(d.was); break;
     case 'kiBau': if (aktuellesF.ki) { aktuellesF.ki.bau = !!(d && d.an); ordneAn(); } break;
     case 'kiEinst': {
       if (!d) break;
@@ -3002,7 +3094,19 @@ const konnektor = erstelleKonnektor({
     clearTimeout(claudeTimer);
     claudeTimer = setTimeout(meldeZustand, CLAUDE_ANZEIGE + 100);
   },
-  gemeldet() { meldeZustand(); },
+  funken(n, thema) {
+    const f = claudeFenster()[0];
+    if (!f) return '';
+    let liste = funkenDerBuehne(f.bereich);
+    // Themen kommen aus dem Funken-Umbau (funkenThemen); gibt es sie noch nicht, gilt der Filter nicht
+    if (thema && typeof funkenThemen !== 'undefined') {
+      const t = funkenThemen.find((x) => x.bereich === f.bereich && x.name.toLowerCase() === thema.toLowerCase());
+      if (t) liste = liste.filter((x) => x.thema === t.id);
+    }
+    liste = liste.slice(0, n);
+    return liste.length ? funkenText(liste) : '';
+  },
+  gemeldet() { kiKonnektorGesehen(); meldeZustand(); },
   erlaubt(name) { return !einst.konnektorAus.includes(name); }
 });
 
