@@ -78,6 +78,21 @@ Zwei Webseiten nebeneinander in einem Tab, z. B. Rezept und Einkaufsliste oder z
 - Technik: `tab.partner` und `tab.anteil` in `main.js` (Abschnitt „Geteilte Ansicht“), die Oberfläche zeichnet Fuge, Trenner und „Was kommt daneben?“ aus `zustand.teilung`.
 - Test: `GLIMM_TEST_DATEI=./test/teilen.js` (eigener Webserver Port 8769, zieht den Trenner mit `xdotool`).
 
+## Schlafende Tabs, Leseansicht, Bild-in-Bild
+
+- **Schlafende Tabs:** Tabs, die eine Weile (Standard 30 Minuten, einstellbar unter Einstellungen › Allgemein › Tabs & Videos) nicht zu sehen waren,
+  geben ihren Arbeitsspeicher frei. In der Tableiste werden sie blasser. Ein Klick weckt sie: gleiche Adresse, Zurück-Verlauf und Scrollstelle sind wieder da.
+  Nie schlafen: Tabs mit Ton, laufendem Video oder Bild-in-Bild, angefangener Eingabe in einem Formular, offener Abfrage oder Entwicklerwerkzeugen.
+  Rechtsklick auf einen Tab: „Schlafen legen“ oder „Immer wach lassen“ (z. B. für WhatsApp Web). Nach dem Neustart laden Tabs ohnehin erst beim Anklicken.
+  Technik: `schlafenLegen()` in `main.js` merkt sich `navigationHistory.getAllEntries()`, schließt den Seitenprozess und setzt eine leere Ansicht ein; `lade()` holt den Verlauf mit `navigationHistory.restore()` zurück.
+- **Leseansicht:** Bei Artikeln erscheint ein Buch im Adressfeld (oder **F9**, Mac **⇧⌘R**, oder Rechtsklick › „Leseansicht“). Die Seite wird zu ruhigem Text ohne Werbung und Menüs,
+  mit Schrift größer/kleiner, Serif oder ohne, Hell/Sepia/Dunkel (Standard passend zum Glimm-Design) und Lesefortschritt oben. Esc oder × bringt die Seite unverändert zurück.
+  Technik: Mozillas Readability (`leseansicht.js`) läuft in einer abgeschotteten Welt der Seite, `seite-preload.js` baut den Text Knoten für Knoten nach (nur harmlose Tags, kein innerHTML) und legt ihn in einem geschlossenen Shadow-DOM über die Seite.
+- **Bild-in-Bild:** Bei Videos erscheint ein Knopf im Adressfeld (oder **Strg+Umschalt+P**, Mac **⌥⌘P**, oder Rechtsklick aufs Video). Läuft ein Video und du wechselst den Tab,
+  schwebt es automatisch weiter und kommt zurück auf die Seite, wenn du wieder hinwechselst (abschaltbar). Klappt auch mit Videos in eingebetteten Rahmen.
+- Knöpfe abschaltbar unter Anpassen › Knöpfe. Einstellungen werden mit dem Sync abgeglichen.
+- Test: `GLIMM_TEST_DATEI=./test/leistung.js` (eigener Webserver Port 8771 mit Artikel, Leinwand-Video und Formular).
+
 ## Funken
 
 Text, Bilder und Links von jeder Seite mit einem Klick sammeln – die Sammlung liegt hinter dem Funken-Knopf in der Adresszeile.
@@ -200,6 +215,8 @@ Glimm kann Chrome-Erweiterungen (Manifest V3) aus dem Chrome Web Store installie
 | Strg+Umschalt+A | ⇧⌘A | Tab-Übersicht |
 | Strg+Umschalt+K | ⇧⌘K | KI-Seite |
 | Strg+Umschalt+S | ⇧⌘S | Geteilte Ansicht an/aus |
+| F9 | ⇧⌘R | Leseansicht |
+| Strg+Umschalt+P | ⌥⌘P | Bild-in-Bild |
 | Strg+Tab | ⌃Tab, ⇧⌘] oder ⌥⌘→ | Nächster Tab |
 | – | ⌘1 … ⌘9 | Tab 1 … 8, letzter Tab |
 | Strg+H | ⌘Y | Verlauf |
