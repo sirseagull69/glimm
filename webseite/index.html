@@ -61,47 +61,15 @@
 
 <section class="buehne-zeigen" aria-label="So sieht Glimm aus">
   <div class="fenster" id="fenster">
-    <div class="m-tabs">
-      <div class="m-tab"><img src="logos/github.svg" alt=""><span>GitHub</span></div>
-      <div class="m-tab an"><svg class="flamme"><use href="#glutstein"/></svg><span>Neuer Tab</span><i>×</i></div>
-      <div class="m-tab m-plus">+</div>
-      <div class="m-ampel"><b></b><b></b><s>×</s></div>
-    </div>
-    <div class="m-zeile">
-      <div class="m-nav"><b></b><b></b><b></b></div>
-      <div class="m-adresse"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg><span>Suchen oder Adresse eingeben</span><em>Blocker an</em></div>
-      <div class="m-pille m-claude"><img src="logos/claude.svg" alt="">Claude</div>
-      <div class="m-pille m-bue"><i></i>Alltag</div>
-      <div class="m-pille m-alle">Alle Tabs <small>2</small></div>
-    </div>
-    <div class="m-koerper">
-      <div class="m-leiste">
-        <div class="m-app m-heim"><svg class="flamme"><use href="#glutstein"/></svg></div>
-        <div class="m-app"><img src="logos/github.svg" alt=""></div>
-        <div class="m-app"><img src="logos/youtube.svg" alt=""></div>
-        <div class="m-app"><img src="logos/notion.svg" alt=""></div>
-        <div class="m-app"><img src="logos/spotify.svg" alt=""></div>
-        <div class="m-luft"></div>
-        <div class="m-app m-klein"><svg viewBox="0 0 24 24"><path d="m12 4 2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/></svg></div>
-        <div class="m-app m-klein"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
-        <div class="m-app m-klein"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg></div>
-      </div>
-      <div class="m-seite">
-        <div class="m-start">
-          <svg class="flamme m-startflamme"><use href="#glutstein"/></svg>
-          <div class="m-gruss" id="gruss" aria-label="Wohin heute?"></div>
-          <div class="m-suche"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg><span>Suchen oder Adresse eingeben</span></div>
-          <div class="m-favs">
-            <div class="m-fav"><img src="logos/github.svg" alt=""><span>GitHub</span></div>
-            <div class="m-fav"><img src="logos/youtube.svg" alt=""><span>YouTube</span></div>
-            <div class="m-fav"><img src="logos/notion.svg" alt=""><span>Notion</span></div>
-            <div class="m-fav"><img src="logos/spotify.svg" alt=""><span>Spotify</span></div>
-            <div class="m-fav m-dazu"><b>+</b><span>Hinzufügen</span></div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <video id="bauFilm" muted playsinline preload="auto" poster="bilder/dunkel.jpg" aria-label="Glimm baut sich beim ersten Start auf">
+      <source src="bilder/bau.mp4" type="video/mp4">
+    </video>
+    <img id="designBild" alt="" hidden>
+    <button class="nochmal" id="nochmal" type="button" hidden>
+      <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4"/></svg>Nochmal aufbauen
+    </button>
   </div>
+  <p class="fenster-unter" id="fensterUnter">Echte Aufnahme: So baut sich Glimm beim ersten Start auf.</p>
 </section>
 
 <section class="abschnitt" id="kann">
@@ -188,7 +156,7 @@
 <section class="abschnitt" id="designs">
   <p class="vorzeile">Mach Glimm zu deinem</p>
   <h2>13 Designs und ein eigenes.</h2>
-  <p class="unterzeile">Tipp eins an, oben baut sich das Fenster im neuen Look auf. Genau so wie in Glimm.</p>
+  <p class="unterzeile">Tipp eins an und sieh Glimm oben im neuen Look. Echte Bildschirmfotos, nichts nachgebaut.</p>
   <div class="designs" id="designs-liste" role="radiogroup" aria-label="Design auswählen"></div>
 </section>
 

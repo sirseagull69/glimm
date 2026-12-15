@@ -1,4 +1,4 @@
-// Glimm-Webseite: Bau-Animation der Vorschau, Funken, Designs, passender Download.
+// Glimm-Webseite: Funken am Logo, echter Bau-Film aus Glimm, Designs, passender Download.
 'use strict';
 
 const RELEASE = 'https://github.com/sirseagull69/glimm/releases/download/aktuell/';
@@ -6,46 +6,18 @@ const API = 'https://api.github.com/repos/sirseagull69/glimm/releases/tags/aktue
 const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fenster = document.getElementById('fenster');
 
-// Gleiche Werte wie die Designs in ui/app.css
+// Designs wie in ui/app.css: Name, Bild (bilder/<datei>.jpg), Grundfarbe, Fläche
 const DESIGNS = [
-  ['Dunkel', '#151214', '#1E1A1D', '#2A2529', '#342E32', '#3A3338', '#F6F2F4', '#C2B8BD'],
-  ['Dämmerung', '#2B2629', '#363034', '#433C41', '#4F474C', '#5A5157', '#FAF7F8', '#D3CACE'],
-  ['Schwarz', '#000000', '#0E0E10', '#1A1A1D', '#252528', '#2E2E33', '#F7F7F9', '#B4B4BC'],
-  ['Graphit', '#1B1C1E', '#242528', '#303235', '#3B3D41', '#45484D', '#F4F5F7', '#B8BCC3'],
-  ['Mokka', '#1C1511', '#261D18', '#332821', '#40332B', '#4A3B31', '#F8F1EC', '#C9B6A8'],
-  ['Ozean', '#0F1724', '#172234', '#213047', '#2B3C57', '#36496D', '#F0F5FC', '#B2C0D6'],
-  ['Wald', '#101A15', '#17241D', '#213329', '#2B4135', '#36533F', '#F0F7F2', '#B3C8BA'],
-  ['Pflaume', '#1A1220', '#24192C', '#32233D', '#3F2D4C', '#4C385B', '#F8F0FB', '#C8B5D4'],
-  ['Mitternacht', '#11112A', '#191936', '#232347', '#2E2E58', '#383868', '#F1F1FD', '#B4B4DA'],
-  ['Hell', '#FFFFFF', '#F4F0ED', '#E9E3DF', '#DDD5D0', '#D6CEC9', '#1F1A1C', '#5E5459'],
-  ['Sand', '#FBF6EE', '#F1E8DA', '#E6DAC8', '#D9CBB5', '#D3C4AE', '#2A2118', '#64553F'],
-  ['Nebel', '#FFFFFF', '#EEF1F6', '#E1E6EE', '#D3DAE5', '#CDD5E1', '#171B24', '#525C6E'],
-  ['Rosé', '#FFF9FA', '#FBEFF2', '#F4E1E6', '#EBD1D9', '#E6CAD2', '#2A1A20', '#6E5560'],
+  ['Dunkel', 'dunkel', '#151214', '#2A2529'], ['Dämmerung', 'daemmerung', '#2B2629', '#433C41'],
+  ['Schwarz', 'schwarz', '#000000', '#1A1A1D'], ['Graphit', 'graphit', '#1B1C1E', '#303235'],
+  ['Mokka', 'mokka', '#1C1511', '#332821'], ['Ozean', 'ozean', '#0F1724', '#213047'],
+  ['Wald', 'wald', '#101A15', '#213329'], ['Pflaume', 'pflaume', '#1A1220', '#32233D'],
+  ['Mitternacht', 'mitternacht', '#11112A', '#232347'], ['Hell', 'hell', '#FFFFFF', '#E9E3DF'],
+  ['Sand', 'sand', '#FBF6EE', '#E6DAC8'], ['Nebel', 'nebel', '#FFFFFF', '#E1E6EE'],
+  ['Rosé', 'rose', '#FFF9FA', '#F4E1E6'],
 ];
-const HELL = new Set(['Hell', 'Sand', 'Nebel', 'Rosé']);
 
-/* ---------- Funken ---------- */
-function funken(wo, x, y, anzahl, weite) {
-  if (ruhig) return;
-  for (let i = 0; i < anzahl; i++) {
-    const f = document.createElement('span');
-    f.className = 'funke';
-    wo.appendChild(f);
-    const w = Math.random() * Math.PI * 2;
-    const d = weite * (.45 + Math.random() * .7);
-    const dx = Math.cos(w) * d, dy = Math.sin(w) * d - weite * .35;
-    const s = .6 + Math.random() * .9;
-    f.animate([
-      { transform: `translate(${x}px, ${y}px) scale(${s})`, opacity: 1 },
-      { transform: `translate(${x + dx}px, ${y + dy}px) scale(${s * .3})`, opacity: 0 },
-    ], { duration: 650 + Math.random() * 500, easing: 'cubic-bezier(.22, 1, .36, 1)' }).onfinish = () => f.remove();
-  }
-}
-function funkenAn(wo, el, anzahl, weite) {
-  const a = wo.getBoundingClientRect(), r = el.getBoundingClientRect();
-  if (r.width) funken(wo, r.left - a.left + r.width / 2, r.top - a.top + r.height / 2, anzahl, weite);
-}
-
+/* ---------- Funken am Logo ---------- */
 // Logo oben: ab und zu steigt ein Funke auf
 const heldLogo = document.getElementById('heldLogo');
 function aufsteigen() {
@@ -63,54 +35,46 @@ function aufsteigen() {
 }
 setInterval(aufsteigen, 520);
 
-/* ---------- Bau-Animation der Vorschau ---------- */
-const gruss = document.getElementById('gruss');
-[...'Wohin heute?'].forEach((z, i) => {
-  const s = document.createElement('span');
-  s.textContent = z;
-  s.style.setProperty('--i', i);
-  gruss.appendChild(s);
-});
-for (const sel of ['.m-tab', '.m-pille', '.m-app', '.m-fav']) {
-  fenster.querySelectorAll(sel).forEach((el, i) => el.style.setProperty('--i', i));
-}
-
-let bauUhren = [];
-function baue() {
-  if (ruhig) return;
-  bauUhren.forEach(clearTimeout);
-  fenster.classList.remove('baut');
-  fenster.classList.add('bau');
-  void fenster.offsetWidth; // Neustart der Animationen erzwingen
-  fenster.classList.add('baut');
-  const spaeter = (ms, f) => bauUhren.push(setTimeout(f, ms));
-  spaeter(500, () => funkenAn(fenster, fenster.querySelector('.m-tab.an'), 6, 22));
-  spaeter(950, () => funkenAn(fenster, fenster.querySelector('.m-heim'), 8, 28));
-  spaeter(1650, () => funkenAn(fenster, fenster.querySelector('.m-startflamme'), 14, 48));
-  spaeter(2600, () => fenster.querySelectorAll('.m-fav').forEach((f, i) =>
-    bauUhren.push(setTimeout(() => funkenAn(fenster, f, 4, 18), i * 85))));
-  spaeter(3600, () => fenster.classList.remove('bau', 'baut'));
-}
-
-// Erst bauen, wenn die Vorschau zu sehen ist
-if (!ruhig) {
-  fenster.classList.add('bau');
-  new IntersectionObserver((e, b) => {
-    if (e[0].isIntersecting) { b.disconnect(); setTimeout(baue, 400); }
-  }, { threshold: 0 }).observe(fenster);
-}
-
-/* ---------- Designs ---------- */
+/* ---------- Echtes Glimm: Bau-Film + Designs ---------- */
+const film = document.getElementById('bauFilm');
+const bild = document.getElementById('designBild');
+const nochmal = document.getElementById('nochmal');
 const liste = document.getElementById('designs-liste');
-function setzeDesign(d, knopf) {
-  const [name, grund, fl, fl2, fl3, linie, text, leise] = d;
-  const st = fenster.style;
-  st.setProperty('--m-grund', grund); st.setProperty('--m-flaeche', fl);
-  st.setProperty('--m-flaeche2', fl2); st.setProperty('--m-flaeche3', fl3);
-  st.setProperty('--m-linie', linie); st.setProperty('--m-text', text); st.setProperty('--m-leise', leise);
-  st.setProperty('--m-glut', HELL.has(name) ? .1 : .26);
-  fenster.classList.toggle('hell', HELL.has(name));
+const unter = document.getElementById('fensterUnter');
+const UNTER_FILM = unter.textContent;
+
+function spieleFilm() {
+  bild.classList.remove('da');
+  liste.querySelectorAll('.design').forEach((b, i) => b.setAttribute('aria-checked', i === 0));
+  nochmal.hidden = true;
+  unter.textContent = UNTER_FILM;
+  film.currentTime = 0;
+  film.play().catch(() => { nochmal.hidden = false; });
+}
+film.addEventListener('ended', () => { nochmal.hidden = false; });
+nochmal.onclick = spieleFilm;
+
+// Film starten, sobald das Fenster ins Bild kommt (bei „weniger Bewegung“ bleibt das Endbild stehen)
+if (ruhig) nochmal.hidden = false;
+else new IntersectionObserver((e, b) => {
+  if (e[0].isIntersecting) { b.disconnect(); spieleFilm(); }
+}, { threshold: .25 }).observe(fenster);
+
+function zeigeDesign(d, knopf) {
   liste.querySelectorAll('.design').forEach(b => b.setAttribute('aria-checked', b === knopf));
+  film.pause();
+  nochmal.hidden = false;
+  const neu = new Image();
+  neu.onload = () => {
+    bild.classList.remove('da');
+    void bild.offsetWidth;
+    bild.src = neu.src;
+    bild.alt = 'Glimm im Design ' + d[0];
+    unter.textContent = 'Echtes Bildschirmfoto: Glimm im Design „' + d[0] + '“.';
+    bild.hidden = false;
+    requestAnimationFrame(() => bild.classList.add('da'));
+  };
+  neu.src = 'bilder/' + d[1] + '.jpg';
 }
 DESIGNS.forEach((d, i) => {
   const b = document.createElement('button');
@@ -118,22 +82,21 @@ DESIGNS.forEach((d, i) => {
   b.type = 'button';
   b.setAttribute('role', 'radio');
   b.setAttribute('aria-checked', i === 0);
-  b.innerHTML = `<i style="--g:${d[1]};--f:${d[3]}"></i>${d[0]}`;
+  b.innerHTML = `<i style="--g:${d[2]};--f:${d[3]}"></i>${d[0]}`;
   b.onclick = () => {
-    setzeDesign(d, b);
     const r = fenster.getBoundingClientRect();
     if (r.top < -r.height * .4 || r.top > innerHeight * .6) fenster.scrollIntoView({ behavior: ruhig ? 'auto' : 'smooth', block: 'center' });
-    setTimeout(baue, r.top < -r.height * .4 || r.top > innerHeight * .6 ? 450 : 0);
+    zeigeDesign(d, b);
   };
   liste.appendChild(b);
 });
+// Bilder im Leerlauf vorladen, damit der Wechsel sofort klappt
+addEventListener('load', () => setTimeout(() => DESIGNS.forEach(d => { new Image().src = 'bilder/' + d[1] + '.jpg'; }), 1500));
 
-// ?design=Wald zeigt die Vorschau gleich in einem anderen Design
-const gewuenscht = new URLSearchParams(location.search).get('design');
-if (gewuenscht) {
-  const i = DESIGNS.findIndex(d => d[0].toLowerCase() === gewuenscht.toLowerCase());
-  if (i >= 0) setzeDesign(DESIGNS[i], liste.children[i]);
-}
+// ?design=wald zeigt gleich ein anderes Design
+const gewuenscht = (new URLSearchParams(location.search).get('design') || '').toLowerCase();
+const gIndex = DESIGNS.findIndex(d => d[1] === gewuenscht || d[0].toLowerCase() === gewuenscht);
+if (gIndex > 0) zeigeDesign(DESIGNS[gIndex], liste.children[gIndex]);
 
 /* ---------- Passender Download ---------- */
 function system() {
