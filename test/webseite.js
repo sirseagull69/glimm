@@ -1,4 +1,5 @@
-// Bilder für die Webseite (webseite/bilder): Bau-Animation filmen + Startseite in allen Designs.
+// Bilder für die Webseite (webseite/bilder): Bau-Animation filmen + Startseite in allen Designs und Aufbauten (Baukasten).
+// Scharf in doppelter Auflösung: Xvfb 2880x1800, Electron mit --force-device-scale-factor=2, Wächter mit GROESSE=2880x1800.
 // Wächter außerhalb macht Film/Fotos über Markerdateien (film.start/film.ende, NAME.marke).
 // Für Tabs startet es selbst einen kleinen Webserver (Port 8766) mit test/webseite-seiten.
 // Wetter ohne Netz: GLIMM_WETTER_TEST='{"ort":"Berlin","temp":4,"code":3,"tag":true,"max":6,"min":1,"regen":40}'
@@ -8,7 +9,13 @@ module.exports = function (g) {
   const ziel = process.env.GLIMM_TEST_ZIEL || '/tmp/web';
   const w = (ms) => new Promise((r) => setTimeout(r, ms));
   const ui = (c) => g.fenster().webContents.executeJavaScript(c);
-  const foto = async (n, warte) => { fs.writeFileSync(ziel + '/' + n + '.marke', ''); await w(warte || 1200); };
+  // Wartet, bis der Wächter das Foto gemacht hat (er löscht die Markerdatei danach)
+  const foto = async (n) => {
+    const m = ziel + '/' + n + '.marke';
+    fs.writeFileSync(m, '');
+    for (let i = 0; i < 100 && fs.existsSync(m); i++) await w(100);
+    await w(100);
+  };
   const http = require('http');
   const path = require('path');
   const ordner = path.join(__dirname, 'webseite-seiten');
@@ -45,10 +52,8 @@ module.exports = function (g) {
       await ui("document.activeElement && document.activeElement.blur(); 1");
       // Ein paar Tabs öffnen, Startseite bleibt vorne – dann jedes Design in jedem Aufbau (Baukasten auf der Webseite)
       const start = g.zustand().aktiv;
-      const tabId = {};
-      for (const n of ['rezepte', 'wetter', 'musik', 'nachrichten', 'artikel']) { g.befehl('neuerTab', { url: web(n) }); await w(500); tabId[n] = g.zustand().aktiv; }
+      for (const n of ['rezepte', 'wetter', 'musik', 'nachrichten', 'artikel']) { g.befehl('neuerTab', { url: web(n) }); await w(500); }
       await w(1500);
-      const artikelTab = g.zustand().aktiv;
       g.befehl('waehle', { id: start }); await w(500);
       const AUFBAU = [['o', 'l', 'k'], ['o', 'l', 'b'], ['o', 'r', 'k'], ['o', 'r', 'b'], ['s', 'l', 'k'], ['s', 'r', 'k']];
       const nurDesign = process.env.GLIMM_DESIGNS ? process.env.GLIMM_DESIGNS.split(',') : null;
@@ -63,59 +68,9 @@ module.exports = function (g) {
         }
       }
       g.befehl('layout', { schluessel: 'seite', wert: 'links' });
-
-      // Features: seitliche Tabs (Baukasten), Claude-Konnektor
-      g.befehl('design', { wert: 'dunkel' });
-      g.befehl('waehle', { id: artikelTab });
-      await w(1500);
-      g.befehl('layout', { schluessel: 'tabs', wert: 'seitlich' });
-      g.befehl('layout', { schluessel: 'breite', wert: 'breit' });
-      mausWeg(); await w(1500);
-      await foto('f-seitlich');
       g.befehl('layout', { schluessel: 'tabs', wert: 'oben' });
-      g.befehl('layout', { schluessel: 'breite', wert: 'kompakt' }); await w(800);
-      g.befehl('waehle', { id: start }); await w(300);
-      g.befehl('konnektor'); await w(300);
-      g.befehl('seite', { name: 'einstellungen' }); await w(1200);
-      console.log('Konnektor-Karte:', await ui("(() => { const k = [...document.querySelectorAll('.ekarte .lbl')].find((x) => x.textContent.trim() === 'Claude-Konnektor'); if (k) k.parentNode.scrollIntoView({ block: 'center' }); return !!k; })()"));
-      mausWeg(); await w(900);
-      await foto('f-konnektor');
+      g.befehl('layout', { schluessel: 'breite', wert: 'kompakt' });
 
-      // Geteilte Ansicht: Grill-Artikel links, Rezepte rechts in einem Tab
-      g.befehl('teilen', { id: tabId.rezepte, mit: tabId.artikel }); await w(1500);
-      mausWeg(); await w(500);
-      await foto('f-geteilt');
-      g.befehl('teilenAuf', { id: tabId.rezepte }); await w(600);
-
-      // Funken: Text markieren (Blase), Bild und Link per Alt+Klick, dann die Sammlung öffnen
-      const klick = async (wc, x, y, mod) => {
-        const m = mod ? [mod] : [];
-        wc.sendInputEvent({ type: 'mouseMove', x, y, modifiers: m });
-        wc.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1, modifiers: m });
-        await w(40);
-        wc.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1, modifiers: m });
-      };
-      g.befehl('neuerTab', { url: web('rezept') }); await w(2500);
-      const wc = g.tabWc();
-      const r = await wc.executeJavaScript("(() => { const r = document.getElementById('zutaten').getBoundingClientRect(); return { l: r.left, t: r.top, b: r.bottom, w: r.width }; })()");
-      const sx = Math.round(r.l + 2), sy = Math.round(r.t + 12), ex = Math.round(r.l + r.w - 30), ey = Math.round(r.b - 10);
-      wc.sendInputEvent({ type: 'mouseMove', x: sx, y: sy });
-      wc.sendInputEvent({ type: 'mouseDown', x: sx, y: sy, button: 'left', clickCount: 1 });
-      for (let i = 1; i <= 8; i++) { wc.sendInputEvent({ type: 'mouseMove', x: Math.round(sx + (ex - sx) * i / 8), y: Math.round(sy + (ey - sy) * i / 8), button: 'left', modifiers: ['leftButtonDown'] }); await w(25); }
-      wc.sendInputEvent({ type: 'mouseUp', x: ex, y: ey, button: 'left', clickCount: 1 });
-      await w(700);
-      await foto('f-blase');
-      const sel = await wc.executeJavaScript("(() => { const r = getSelection().getRangeAt(0).getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width }; })()");
-      await klick(wc, Math.round(sel.l + sel.w / 2), Math.round(sel.t - 27)); await w(900);
-      const b = await wc.executeJavaScript("(() => { const r = document.getElementById('bild').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()");
-      await klick(wc, Math.round(b.x), Math.round(b.y), 'alt'); await w(1500);
-      const l = await wc.executeJavaScript("(() => { const r = document.getElementById('link').getBoundingClientRect(); return { x: r.left + 20, y: r.top + r.height / 2 }; })()");
-      await klick(wc, Math.round(l.x), Math.round(l.y), 'alt'); await w(900);
-      g.funkeSammeln({ art: 'text', text: 'Einkauf extra: 500 g Blaubeeren und 1 Becher Schmand' }); await w(500);
-      console.log('Funken gesammelt:', g.funken().length);
-      await ui('teile.funkenK.click(); 1'); mausWeg(); await w(1200);
-      await foto('f-funken');
-      await ui('schliesseMenue(); 1');
     } catch (e) { console.log('TESTFEHLER', e && e.stack || e); }
     console.log('FERTIG'); server.close(); await w(500); require('electron').app.quit();
   })();

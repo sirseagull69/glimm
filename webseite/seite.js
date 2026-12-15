@@ -196,7 +196,7 @@ if (!ruhig) {
     // danach wieder die normalen Hover-Übergänge
     setTimeout(() => { el.classList.remove('zeigen', 'da'); el.style.transitionDelay = ''; }, 1100);
   }), { threshold: .15 });
-  document.querySelectorAll('.abschnitt > h2, .abschnitt > .unterzeile, .karte, .bauen, .spot-text, .spot-bild, .mehr-punkt').forEach((el, i) => {
+  document.querySelectorAll('.abschnitt > h2, .abschnitt > .unterzeile, .karte, .bauen, .spot-text, .spot-bild, .ani, .mehr-punkt').forEach((el, i) => {
     el.classList.add('zeigen');
     el.style.transitionDelay = (el.classList.contains('karte') ? (i % 3) * 80 : 0) + 'ms';
     beob.observe(el);

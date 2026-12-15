@@ -106,7 +106,7 @@
           <div class="f-mark">
             <span class="f-sel s1"></span><span class="f-sel s2"></span>
             <i class="f-zeile"></i><i class="f-zeile mittel"></i>
-            <div class="f-blase"><svg class="strahl" viewBox="0 0 24 24"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.5 3.5M14.9 14.9l3.5 3.5M5.6 18.4l3.5-3.5M14.9 9.1l3.5-3.5"/></svg>Funke</div>
+            <svg class="f-ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14"/></svg>
             <svg class="f-maus" viewBox="0 0 16 20"><path d="M2 1.5v14l3.6-3.4 2.4 5.4 2.6-1.2-2.4-5.2h5z"/></svg>
           </div>
           <i class="f-zeile"></i><i class="f-zeile kurz"></i>
@@ -114,7 +114,7 @@
         <span class="f-flug"></span>
       </div>
       <h3>Funken</h3>
-      <p>Markier Text, klick auf „Funke“, und er landet in deiner Sammlung. Bilder und Links sammelst du mit Alt+Klick. Später macht Claude daraus eine Zusammenfassung, eine Einkaufsliste oder einen Vergleich.</p>
+      <p>Markier Text und halt kurz gedrückt, schon landet er in deiner Sammlung. Mit Alt geht es sofort, auch bei Bildern und Links. Später macht Claude daraus eine Zusammenfassung, eine Einkaufsliste oder einen Vergleich.</p>
     </article>
 
     <article class="karte gross">
@@ -139,9 +139,32 @@
     <div class="spot-text">
       <p class="vorzeile">Funken</p>
       <h3>Sammeln beim Surfen, Claude macht den Rest.</h3>
-      <p>Zutaten aus drei Rezepten, Produkte aus zwei Shops, ein Absatz aus einem Artikel: Alles landet als Funke hinter dem Funken-Knopf, jede Bühne hat ihre eigene Sammlung. Ein Klick auf „Einkaufsliste“ oder „Vergleichen“, und Claude räumt alles für dich zusammen.</p>
+      <p>Zutaten aus drei Rezepten, Produkte aus zwei Shops, ein Absatz aus einem Artikel: Alles landet als Funke in der Leiste neben der Seite, sortiert nach Themen wie „Kochen“ oder „Urlaub“. Ein Klick auf „Einkaufsliste“ oder „Vergleichen“, und Claude räumt alles für dich zusammen.</p>
     </div>
-    <figure class="spot-bild karte-bild hoch"><img src="bilder/funken-sammlung.jpg" alt="Funken-Sammlung in Glimm mit Knöpfen für Claude" loading="lazy"></figure>
+    <div class="ani ani-funken" aria-hidden="true">
+      <div class="m-fenster">
+        <div class="m-kopf"><span class="m-adr"><i></i>omas-kueche.test/pfannkuchen</span><span class="m-funkenk"><svg class="strahl" viewBox="0 0 24 24"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.5 3.5M14.9 14.9l3.5 3.5M5.6 18.4l3.5-3.5M14.9 9.1l3.5-3.5"/></svg></span></div>
+        <div class="m-koerper">
+          <div class="m-seite">
+            <i class="m-titel"></i><i class="m-z"></i><i class="m-z kurz"></i>
+            <div class="m-mark"><span class="m-sel"></span><i class="m-z"></i><i class="m-z mittel"></i>
+              <svg class="m-ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="14"/></svg><svg class="m-maus" viewBox="0 0 16 20"><path d="M2 1.5v14l3.6-3.4 2.4 5.4 2.6-1.2-2.4-5.2h5z"/></svg></div>
+            <i class="m-z"></i><i class="m-z kurz"></i><i class="m-z"></i>
+          </div>
+          <div class="m-leiste">
+            <div class="m-lkopf"><svg class="strahl" viewBox="0 0 24 24"><path d="M12 3v5M12 16v5M3 12h5M16 12h5M5.6 5.6l3.5 3.5M14.9 14.9l3.5 3.5M5.6 18.4l3.5-3.5M14.9 9.1l3.5-3.5"/></svg>Funken</div>
+            <div class="m-themen"><span class="an">Kochen</span><span>Urlaub</span><span>+</span></div>
+            <div class="m-fliste">
+            <div class="m-funke neu"><i class="m-fsym t"></i><span><b>250 g Mehl, 3 Eier, 400 ml Milch</b><em>omas-kueche.test</em></span></div>
+            <div class="m-funke"><i class="m-fsym b"></i><span><b>Pfannkuchen-Stapel</b><em>omas-kueche.test</em></span></div>
+            </div>
+            <div class="m-kis"><span class="k1">Zusammenfassen</span><span class="k2">Einkaufsliste</span></div>
+            <div class="m-claude"><img src="logos/claude.svg" alt=""><span><b>Einkaufsliste</b><i></i><i></i><i class="kurz"></i></span></div>
+          </div>
+        </div>
+        <span class="m-flug"></span>
+      </div>
+    </div>
   </div>
 
   <div class="spot umgekehrt">
@@ -150,7 +173,24 @@
       <h3>Zwei Seiten, ein Tab.</h3>
       <p>Rezept links, Einkaufsliste rechts: Mit einem Klick auf Teilen oder Strg+Umschalt+S liegen zwei Webseiten nebeneinander. Den Trenner ziehst du, wohin du willst, Paare kannst du dir merken, und die KI vergleicht auf Wunsch beide Seiten für dich.</p>
     </div>
-    <figure class="spot-bild"><img src="bilder/geteilt.jpg" alt="Glimm mit zwei Webseiten nebeneinander in einem Tab" loading="lazy"></figure>
+    <div class="ani ani-teilen" aria-hidden="true">
+      <div class="m-fenster">
+        <div class="m-kopf"><span class="m-adr"><i></i>omas-kueche.test/apfelkuchen</span><span class="m-teilk"><i></i><i></i></span></div>
+        <div class="m-koerper">
+          <div class="m-links">
+            <i class="m-titel"></i><span class="m-bild"></span><i class="m-z"></i><i class="m-z mittel"></i><i class="m-z"></i><i class="m-z kurz"></i>
+          </div>
+          <div class="m-rechts">
+            <i class="m-titel kurz"></i>
+            <div class="m-preis"><span class="m-pbild"></span><i class="m-z mittel"></i><b>2,49 €</b></div>
+            <div class="m-preis"><span class="m-pbild b"></span><i class="m-z kurz"></i><b>1,19 €</b></div>
+            <div class="m-preis"><span class="m-pbild c"></span><i class="m-z mittel"></i><b>3,99 €</b></div>
+          </div>
+          <span class="m-naht"></span>
+          <div class="m-vergleich"><img src="logos/claude.svg" alt=""><span><b>Vergleiche beide Seiten</b><i></i><i class="kurz"></i></span></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="spot">
@@ -159,7 +199,26 @@
       <h3>Claude kann Glimm bedienen.</h3>
       <p>Wenn du willst, steuert Claude deinen Browser: Tabs öffnen, Seiten lesen, klicken und tippen. Mit Claude Desktop oder Claude Code bleibt alles auf deinem PC, auf Wunsch geht es auch über claude.ai, sogar vom Handy. Immer mit geheimem Schlüssel, ausgeschaltet, bis du es einschaltest, und jedes Werkzeug einzeln abschaltbar. Private Fenster, Passwörter und Verlauf sieht Claude nie.</p>
     </div>
-    <figure class="spot-bild karte-bild"><img src="bilder/konnektor.jpg" alt="Einstellung Claude-Konnektor in Glimm" loading="lazy"></figure>
+    <div class="ani ani-claude" aria-hidden="true">
+      <div class="m-chat">
+        <div class="m-ckopf"><img src="logos/claude.svg" alt="">Claude</div>
+        <div class="m-frage">Wie wird das Wetter am Wochenende?</div>
+        <div class="m-werkzeug w1"><b>✓</b>Glimm: Tab öffnen</div>
+        <div class="m-werkzeug w2"><b>✓</b>Glimm: Seite lesen</div>
+        <div class="m-antwort"><i></i><i></i><i class="kurz"></i></div>
+      </div>
+      <div class="m-fenster">
+        <div class="m-tabs"><span class="m-tab">Neuer Tab</span><span class="m-tab neu"><i></i>Wetter Berlin</span></div>
+        <div class="m-kopf"><span class="m-adr"><i></i><span class="m-tipp">wetter-heute.test/berlin</span></span><span class="m-pille"><img src="logos/claude.svg" alt="">Claude</span></div>
+        <div class="m-koerper">
+          <div class="m-wetter">
+            <div class="m-wjetzt"><span class="m-sonne"></span><b>4°</b><span><i class="m-z"></i><i class="m-z kurz"></i></span></div>
+            <div class="m-woche"><span>Sa<b>6°</b></span><span>So<b>3°</b></span><span>Mo<b>2°</b></span><span>Di<b>5°</b></span></div>
+          </div>
+          <span class="m-scan"></span>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="klein-karten">
