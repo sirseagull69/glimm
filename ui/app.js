@@ -1486,10 +1486,26 @@ function karteKi() {
     zeile('Was die KI sieht', 'Nur, was du ihr selbst gibst: per Knopf, Rechtsklick oder Tippen. Glimm liest nichts heimlich mit, und private Fenster haben keine KI-Seite.', null));
 }
 
+// Glimm über claude.ai (Web, Handy, Projekte): läuft über die Glimm-Brücke, siehe fern.js
+function zeilenFern(k, schalter) {
+  const f = k.fern || {};
+  const zeilen = [zeile('Auch über claude.ai', 'Dann geht es auch im Browser, am Handy und in Claude-Projekten. Glimm verbindet sich dafür selbst mit der Glimm-Brücke, an deinem PC wird nichts geöffnet. Claude kommt nur mit deinem Schlüssel rein, und nur solange Glimm offen ist.',
+    schalter(!!f.an, 'konnektorFern', 'Auch über claude.ai'))];
+  if (!f.an) return zeilen;
+  const text = { verbunden: 'Verbunden mit der Glimm-Brücke', verbindet: 'Verbindet …', fehler: f.fehler || 'Keine Verbindung', aus: 'Aus' }[f.status] || '';
+  zeilen.push(
+    el('div', { klasse: 'ezeile' }, el('div', { klasse: 'etext' }, el('span', { klasse: 'kstatus' + (f.status === 'fehler' ? ' fehl' : (f.status === 'verbunden' ? ' an' : '')) }, el('i'), text))),
+    zeile('In claude.ai eintragen', 'claude.ai › Einstellungen › Konnektoren › Eigenen Konnektor hinzufügen. Adresse einfügen, als Anmeldung „API key“ wählen und den Schlüssel einfügen. Der Schlüssel gehört nur dir, nicht weitergeben.',
+      el('div', { klasse: 'upd' },
+        el('button', { klasse: 'knopf2 voll', klick: () => sende('konnektorKopieren', { was: 'fernAdresse' }) }, symbol('kopie'), 'Adresse kopieren'),
+        el('button', { klasse: 'knopf2', klick: () => sende('konnektorKopieren', { was: 'fernSchluessel' }) }, symbol('kopie'), 'Schlüssel kopieren'))));
+  return zeilen;
+}
+
 // Karte „Claude“ in den Einstellungen: Glimm-Konnektor
 function karteClaude(schalter) {
   const k = z.konnektor || {};
-  const zeilen = [zeile('Claude darf Glimm bedienen', 'Claude Desktop oder Claude Code können dann Tabs sehen und öffnen, Seiten lesen, klicken und tippen. Nur auf diesem PC erreichbar und mit geheimem Schlüssel. Private Fenster, Passwörter und Verlauf sieht Claude nie.', schalter(!!k.an, 'konnektor', 'Claude darf Glimm bedienen'))];
+  const zeilen = [zeile('Claude darf Glimm bedienen', 'Claude kann dann Tabs sehen und öffnen, Seiten lesen, klicken und tippen. Immer nur mit geheimem Schlüssel. Private Fenster, Passwörter und Verlauf sieht Claude nie.', schalter(!!k.an, 'konnektor', 'Claude darf Glimm bedienen'))];
   if (k.an) {
     const status = k.fehler ? k.fehler : (k.laeuft ? 'Bereit unter ' + k.adresse + (k.zuletzt ? ' · zuletzt benutzt ' + vorWann(k.zuletzt) : ' · noch nicht benutzt') : 'Startet …');
     zeilen.push(
@@ -1500,7 +1516,11 @@ function karteClaude(schalter) {
           el('button', { klasse: 'knopf2', klick: () => sende('konnektorKopieren', { was: 'desktop' }) }, symbol('kopie'), 'Eintrag kopieren'))),
       zeile('Claude Code', 'Befehl kopieren und einmal im Terminal ausführen. Er enthält deinen Schlüssel, also nicht weitergeben.',
         el('button', { klasse: 'knopf2', klick: () => sende('konnektorKopieren', { was: 'code' }) }, symbol('code'), 'Befehl kopieren')),
-      zeile('Neuer Schlüssel', 'Sperrt alle bisherigen Verbindungen aus. Danach Glimm in Claude neu eintragen.',
+      ...zeilenFern(k, schalter),
+      zeile('Was Claude darf', 'Abgeschaltete Werkzeuge sieht Claude gar nicht, weder auf diesem PC noch über claude.ai.',
+        el('div', { klasse: 'filter kifilter' }, ...(k.werkzeuge || []).map((w) =>
+          el('button', { klasse: 'fch' + (w.an ? ' an' : ''), 'aria-pressed': w.an ? 'true' : 'false', text: w.titel, klick: () => sende('konnektorWerkzeug', { name: w.name }) })))),
+      zeile('Neue Schlüssel', 'Sperrt alle bisherigen Verbindungen sofort aus, auch die über claude.ai. Danach Glimm in Claude neu eintragen.',
         el('button', { klasse: 'knopf2', klick: () => sende('konnektorNeu') }, symbol('neu'), 'Neu erzeugen')));
   }
   return karte('Claude-Konnektor', ...zeilen);

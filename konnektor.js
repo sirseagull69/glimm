@@ -253,8 +253,9 @@ module.exports = function erstelleKonnektor(api) {
   }
   const text = (s) => ({ content: [{ type: 'text', text: s }] });
 
-  async function rufe(name, a) {
+  async function rufe(name, a, kontext) {
     a = a || {};
+    kontext = kontext || {};
     switch (name) {
       case 'tabs_liste': {
         const liste = api.tabs();
@@ -361,8 +362,12 @@ module.exports = function erstelleKonnektor(api) {
         if (bild.isEmpty()) { await warte(600); bild = await wc.capturePage(); }
         if (bild.isEmpty()) throw new Error('Kein Bild bekommen. Ist das Fenster minimiert?');
         const g = bild.getSize();
-        if (g.width > 1280) bild = bild.resize({ width: 1280, quality: 'good' });
-        return { content: [{ type: 'image', data: bild.toJPEG(75).toString('base64'), mimeType: 'image/jpeg' }, { type: 'text', text: kurzInfo(t) }] };
+        // Übers Internet (claude.ai) kleiner, Claude nimmt dort nur gut 100 000 Zeichen je Antwort
+        const breite = kontext.fern ? 1024 : 1280;
+        if (g.width > breite) bild = bild.resize({ width: breite, quality: 'good' });
+        let daten = bild.toJPEG(kontext.fern ? 60 : 75);
+        if (kontext.fern && daten.length > 100000) daten = bild.resize({ width: 800, quality: 'good' }).toJPEG(50);
+        return { content: [{ type: 'image', data: daten.toString('base64'), mimeType: 'image/jpeg' }, { type: 'text', text: kurzInfo(t) }] };
       }
       default: {
         const f = new Error('Unbekanntes Werkzeug: ' + name);
@@ -379,7 +384,11 @@ module.exports = function erstelleKonnektor(api) {
     return (m && m['io.modelcontextprotocol/protocolVersion']) || (nachricht.params && nachricht.params.protocolVersion) || '';
   }
 
-  async function bearbeite(n) {
+  // Werkzeuge, die gerade erlaubt sind (in den Einstellungen abschaltbar)
+  const erlaubt = (name) => !api.erlaubt || api.erlaubt(name);
+  const erlaubteWerkzeuge = () => WERKZEUGE.filter((w) => erlaubt(w.name));
+
+  async function bearbeite(n, kontext) {
     if (!n || n.jsonrpc !== '2.0' || typeof n.method !== 'string') return { jsonrpc: '2.0', id: n && n.id !== undefined ? n.id : null, error: { code: -32600, message: 'Ungültige Anfrage' } };
     const istAnfrage = n.id !== undefined && n.id !== null;
     if (!istAnfrage) return null;   // Benachrichtigungen (z. B. notifications/initialized) brauchen keine Antwort
@@ -397,14 +406,15 @@ module.exports = function erstelleKonnektor(api) {
       case 'ping': return antwort({});
       case 'tools/list':
         if (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && !VERSIONEN.includes(v)) return fehlerAntwort(-32022, 'Nicht unterstützte Protokollversion', { supported: VERSIONEN });
-        return antwort({ tools: WERKZEUGE, ttlMs: 3600000, cacheScope: 'private' });
+        return antwort({ tools: erlaubteWerkzeuge(), ttlMs: 3600000, cacheScope: 'private' });
       case 'tools/call': {
         const p = n.params || {};
         if (!WERKZEUGE.some((w) => w.name === p.name)) return fehlerAntwort(-32602, 'Unbekanntes Werkzeug: ' + p.name);
+        if (!erlaubt(p.name)) return antwort({ content: [{ type: 'text', text: 'Dieses Werkzeug ist in Glimm abgeschaltet (Einstellungen › Claude).' }], isError: true });
         zuletzt = Date.now();
         api.gemeldet();
         try {
-          return antwort(await rufe(p.name, p.arguments));
+          return antwort(await rufe(p.name, p.arguments, kontext));
         } catch (e) {
           return antwort({ content: [{ type: 'text', text: String((e && e.message) || e) }], isError: true });
         }
@@ -480,6 +490,9 @@ module.exports = function erstelleKonnektor(api) {
     },
     setzeSchluessel(s) { schluessel = s; },
     stand() { return { laeuft: !!(server && server.listening), fehler: fehler, zuletzt: zuletzt }; },
-    werkzeuge: WERKZEUGE
+    werkzeuge: WERKZEUGE,
+    erlaubteWerkzeuge: erlaubteWerkzeuge,
+    // Für die Brücke ins Internet (fern.js): eine MCP-Nachricht direkt bearbeiten
+    verarbeite(n) { return bearbeite(n, { fern: true }); }
   };
 };

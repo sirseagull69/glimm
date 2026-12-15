@@ -7,6 +7,7 @@ const fs = require('fs');
 const BLOCKLISTE = require('./blockliste.js');
 const update = require('./aktualisierung.js');
 const erstelleKonnektor = require('./konnektor.js');
+const erstelleFern = require('./fern.js');
 const erstelleSync = require('./sync.js');
 const erstelleErweiterungen = require('./erweiterungen.js');
 const erstelleLogos = require('./logos.js');
@@ -87,7 +88,7 @@ const STANDARD_FAVORITEN = [
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { buehnen: [], buehneName: '', funkenAn: true, funkenBlase: true, suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'dunkel', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false,
+const einst = { buehnen: [], buehneName: '', funkenAn: true, funkenBlase: true, suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'dunkel', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false, konnektorFern: false, konnektorAus: [],
   ki: { standard: 'claude', zeigen: ['claude', 'chatgpt', 'gemini', 'lechat', 'perplexity', 'copilot'], breite: 'mittel', menue: true, offen: false },
   // Startseite: Uhr, Wetter, Tagesgruß und zuletzt gesammelte Funken (alles einzeln abschaltbar), Name für den Gruß, Ort fürs Wetter (null = ungefähr)
   start: { uhr: true, wetter: true, gruss: true, funken: true, name: '', ort: null } };
@@ -1326,7 +1327,7 @@ function zustand() {
     laden: (() => { const t = tabs.get(aktiv); return !!(t && t.laedt && !t.intern); })(),
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, funkenAn: einst.funkenAn, funkenBlase: einst.funkenBlase, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki, start: einst.start },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, konnektorFern: einst.konnektorFern, konnektorAus: einst.konnektorAus, funkenAn: einst.funkenAn, funkenBlase: einst.funkenBlase, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki, start: einst.start },
     wetter: einst.start.wetter ? wetterStand : null,
     konnektor: konnektorStand(),
     ki: ki.stand(aktuellesF, kiSichtbar()),
@@ -1484,6 +1485,8 @@ function ladeSitzung() {
     einst.designStand = Number(daten.einst.designStand) || 0;
     if (typeof daten.einst.passwoerter === 'boolean') einst.passwoerter = daten.einst.passwoerter;
     if (typeof daten.einst.konnektor === 'boolean') einst.konnektor = daten.einst.konnektor;
+    if (typeof daten.einst.konnektorFern === 'boolean') einst.konnektorFern = daten.einst.konnektorFern;
+    if (Array.isArray(daten.einst.konnektorAus)) einst.konnektorAus = daten.einst.konnektorAus.filter((n) => typeof n === 'string').slice(0, 50);
     if (daten.einst.ki && typeof daten.einst.ki === 'object') kiEinstLesen(daten.einst.ki, true);
     startEinstLesen(daten.einst.start);
     if (daten.einst.vereint === true) einst.vereint = true;
@@ -1938,9 +1941,18 @@ function befehl(typ, d) {
     case 'erwOptionen': if (d) { const u = erw.optionenAdresse(String(d.id)); if (u) imNormalenFenster(u); } break;
     case 'erwStore': imNormalenFenster('https://chromewebstore.google.com/category/extensions?hl=de'); break;
     case 'konnektor': konnektorSchalten(!einst.konnektor); meldeZustand(); merke(); break;
-    case 'konnektorNeu': konnektorDaten(true); konnektorSchreiben(); konnektor.setzeSchluessel(konnektorDaten().schluessel); konnektorMeldung = 'Neuer Schlüssel. Trag Glimm in Claude neu ein.'; meldeZustand(); break;
+    case 'konnektorNeu': konnektorDaten(true); konnektorSchreiben(); konnektor.setzeSchluessel(konnektorDaten().schluessel); fern.neuAnmelden(); konnektorMeldung = 'Neue Schlüssel. Trag Glimm in Claude neu ein.'; meldeZustand(); break;
+    case 'konnektorFern': einst.konnektorFern = !einst.konnektorFern; konnektorMeldung = ''; fernSchalten(); meldeZustand(); merke(); break;
+    case 'konnektorWerkzeug': {
+      const n = d && String(d.name || '');
+      if (!konnektor.werkzeuge.some((w) => w.name === n)) break;
+      einst.konnektorAus = einst.konnektorAus.includes(n) ? einst.konnektorAus.filter((x) => x !== n) : einst.konnektorAus.concat(n);
+      fern.neuAnmelden(); meldeZustand(); merke(); break;
+    }
     case 'konnektorKopieren':
       if (d && d.was === 'code') { clipboard.writeText(claudeCodeBefehl()); konnektorMeldung = 'Befehl für Claude Code kopiert.'; }
+      else if (d && d.was === 'fernAdresse') { clipboard.writeText(fern.stand().adresse); konnektorMeldung = 'Adresse kopiert. In claude.ai bei „Remote MCP server URL“ einfügen.'; }
+      else if (d && d.was === 'fernSchluessel') { clipboard.writeText(konnektorDaten().fern.claude); konnektorMeldung = 'Schlüssel kopiert. In claude.ai als API key einfügen, nicht weitergeben.'; }
       else { clipboard.writeText(JSON.stringify({ mcpServers: { glimm: claudeDesktopEintrag() } }, null, 2)); konnektorMeldung = 'Eintrag für Claude Desktop kopiert.'; }
       meldeZustand();
       break;
@@ -2450,12 +2462,18 @@ function konnektorDaten(neu) {
     try { konnektorCache = JSON.parse(fs.readFileSync(konnektorDatei(), 'utf8')); } catch (e) { konnektorCache = {}; }
   }
   if (neu || !/^[a-f0-9]{64}$/.test(String(konnektorCache.schluessel || ''))) konnektorCache.schluessel = crypto.randomBytes(32).toString('hex');
+  // Fürs Internet (fern.js): Kanal bleibt, die beiden Geheimnisse werden bei „Neue Schlüssel“ neu gewürfelt
+  const f = konnektorCache.fern && typeof konnektorCache.fern === 'object' ? konnektorCache.fern : {};
+  if (!/^[a-f0-9]{32}$/.test(String(f.kanal || ''))) f.kanal = crypto.randomBytes(16).toString('hex');
+  if (!/^[a-f0-9]{64}$/.test(String(f.glimm || ''))) f.glimm = crypto.randomBytes(32).toString('hex');
+  if (neu || !/^[a-f0-9]{64}$/.test(String(f.claude || ''))) f.claude = crypto.randomBytes(32).toString('hex');
+  konnektorCache.fern = f;
   return konnektorCache;
 }
 function konnektorSchreiben() {
   const d = konnektorDaten();
   try {
-    fs.writeFileSync(konnektorDatei(), JSON.stringify({ an: !!einst.konnektor, port: einst.konnektor ? KONNEKTOR_PORT : 0, schluessel: d.schluessel }), { mode: 0o600 });
+    fs.writeFileSync(konnektorDatei(), JSON.stringify({ an: !!einst.konnektor, port: einst.konnektor ? KONNEKTOR_PORT : 0, schluessel: d.schluessel, fern: d.fern }), { mode: 0o600 });
     fs.writeFileSync(brueckenDatei(), fs.readFileSync(path.join(__dirname, 'konnektor-bruecke.js')));
   } catch (e) { konnektorMeldung = 'Konnte den Glimm-Ordner nicht beschreiben.'; }
 }
@@ -2509,11 +2527,19 @@ function konnektorSchalten(an) {
   konnektorSchreiben();
   if (an) konnektor.starte(KONNEKTOR_PORT, konnektorDaten().schluessel);
   else konnektor.stoppe();
+  fernSchalten();
+}
+// Übers Internet nur, wenn beides an ist: „Claude darf Glimm bedienen“ und „Auch über claude.ai“
+function fernSchalten() {
+  if (einst.konnektor && einst.konnektorFern) fern.starte();
+  else fern.stoppe();
 }
 function konnektorStand() {
   const s = konnektor.stand();
   return {
     an: !!einst.konnektor, laeuft: s.laeuft, fehler: s.fehler, zuletzt: s.zuletzt, meldung: konnektorMeldung,
+    fern: Object.assign({ an: !!einst.konnektorFern }, fern.stand()),
+    werkzeuge: konnektor.werkzeuge.map((w) => ({ name: w.name, titel: w.title, an: !einst.konnektorAus.includes(w.name) })),
     adresse: 'http://127.0.0.1:' + KONNEKTOR_PORT + '/mcp', portabel: !glimmProgramm(),
     desktopDa: (() => { try { return claudeDesktopDateien().length > 0; } catch (e) { return false; } })()
   };
@@ -2718,7 +2744,19 @@ const konnektor = erstelleKonnektor({
     clearTimeout(claudeTimer);
     claudeTimer = setTimeout(meldeZustand, CLAUDE_ANZEIGE + 100);
   },
-  gemeldet() { meldeZustand(); }
+  gemeldet() { meldeZustand(); },
+  erlaubt(name) { return !einst.konnektorAus.includes(name); }
+});
+
+// Glimm-Brücke im Internet (bruecke/, läuft als Supabase-Funktion). Siehe fern.js.
+const BRUECKE = process.env.GLIMM_BRUECKE || 'https://grklnnvkttzfdzqcuwvs.supabase.co/functions/v1/glimm-bruecke';
+const fern = erstelleFern({
+  basis: BRUECKE,
+  holen: (u, o) => net.fetch(u, o),
+  daten: () => konnektorDaten().fern,
+  werkzeuge: () => konnektor.erlaubteWerkzeuge(),
+  verarbeite: (n) => konnektor.verarbeite(n),
+  gemeldet: () => meldeZustand()
 });
 
 /* ---------- Mac: App-Menü oben in der Menüleiste ----------
@@ -2867,5 +2905,5 @@ if (!einzige) {
   });
   app.whenReady().then(starteGlimm);
   app.on('window-all-closed', () => app.quit());
-  app.on('will-quit', () => { konnektor.stoppe(); sync.abgleich(); sync.stoppe(); });
+  app.on('will-quit', () => { konnektor.stoppe(); fern.stoppe(); sync.abgleich(); sync.stoppe(); });
 }

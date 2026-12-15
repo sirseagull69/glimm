@@ -126,6 +126,14 @@ Tabs auflisten, öffnen, wechseln und schließen, Seiten aufrufen, lesen, scroll
 - Sicherheit: nur über `127.0.0.1` erreichbar, jede Anfrage braucht einen geheimen Schlüssel (in den Einstellungen neu erzeugbar),
   Anfragen aus Webseiten werden abgelehnt. Private Fenster, Passwörter, Verlauf und Cookies sieht Claude nie, Passwortfelder füllt der
   Konnektor nicht aus, und es gibt kein freies JavaScript. Solange Claude etwas tut, zeigt die Adresszeile eine „Claude“-Pille.
+- **Auch über claude.ai** (Web, Handy, Claude-Projekte): zweiter Schalter unter Einstellungen › Claude, Standard aus.
+  Glimm verbindet sich dann selbst mit der **Glimm-Brücke** (`fern.js` → `bruecke/`, eine Supabase-Funktion), es wird kein Port geöffnet.
+  In claude.ai: Einstellungen › Konnektoren › Eigenen Konnektor hinzufügen, „Adresse kopieren“ einfügen, Anmeldung „API key“,
+  „Schlüssel kopieren“ einfügen. Die Brücke kennt nur SHA-256-Fingerabdrücke der Schlüssel, Aufträge sind nach der Antwort weg.
+  Ist Glimm zu, bekommt Claude eine klare Meldung statt eines Fehlers. „Neue Schlüssel“ sperrt sofort alles aus.
+- **Was Claude darf:** einzelne Werkzeuge (z. B. Klicken, Tippen) lassen sich abschalten, gilt lokal und über claude.ai.
+- Brücke ausliefern: `bruecke/supabase/migrations/*.sql` einspielen, Funktion `glimm-bruecke` mit `verify_jwt = false` deployen
+  (prüft selbst). Test ohne Internet: `GLIMM_BRUECKE=http://127.0.0.1:8799 GLIMM_TEST=1 GLIMM_TEST_DATEI=./test/fern.js electron .`
 
 ## Erweiterungen
 
