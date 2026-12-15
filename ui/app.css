@@ -1681,3 +1681,65 @@ body.aufbau .funke { opacity: .75; }
 #bau .flamme.zeichnen .fl-a { animation: zeichne 1.9s ease-in-out both, konturweg .6s 2s var(--weich) both; }
 #bau .flamme.zeichnen .fl-f { animation: fuellen .8s 1.5s var(--weich) both; }
 #bau .flamme.zeichnen .fl-g { animation: zuende .7s 2s var(--weich) both; }
+
+/* =================== Lebendige Startseite (15.12.) ===================
+   Uhr und Datum oben links, Wetter oben rechts (ruhig, ohne Fläche), Gruß als Überschrift mit
+   Tagesspruch darunter, die drei neuesten Funken als schmale Karten unter den Favoriten. */
+.tageskopf { position: absolute; top: 24px; left: 30px; right: 22px; display: flex; align-items: flex-start; justify-content: space-between; pointer-events: none; }
+.tageskopf > * { pointer-events: auto; }
+.tuhr { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
+.uzeit { font-family: var(--schrift-kopf); font-size: 40px; font-weight: 600; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.udatum { font-size: 13px; color: var(--leise); }
+.twetter { margin-left: auto; display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 10px; border-radius: var(--r7); text-align: left; color: var(--text); transition: background .2s var(--weich); }
+.twetter:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.twetter .wsym { width: 34px; height: 34px; stroke-width: 1.6; color: var(--at); }
+.wtemp { font-family: var(--schrift-kopf); font-size: 40px; font-weight: 600; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.wtext { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--leise); white-space: nowrap; }
+.wtext b { color: var(--text); font-size: 13px; font-weight: 600; }
+#start h1 + .tagesgruss { margin: -18px 0 30px; max-width: 640px; text-align: center; font-size: 16px; line-height: 1.4; color: var(--leise); min-height: 1.4em; }
+.startfunken { margin-top: 34px; width: min(660px, 100%); display: flex; flex-direction: column; gap: 10px; }
+.sfkopf { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.sflbl { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--leise); }
+.sflbl .ic { width: 14px; height: 14px; color: var(--at); }
+.sfalle { font-size: 12px; font-weight: 600; color: var(--leise); padding: 2px 8px; border-radius: var(--r2); transition: color .2s var(--weich), background .2s var(--weich); }
+.sfalle:hover { color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+.sfreihe { display: flex; justify-content: center; gap: 10px; }
+.sfkarte { flex: 0 1 214px; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 9px 12px 9px 9px; border-radius: var(--r6); text-align: left; color: var(--text);
+  background: var(--kachel, var(--flaeche)); border: 1px solid color-mix(in srgb, var(--linie) 85%, transparent);
+  transition: transform .2s var(--weich), background .2s var(--weich), border-color .2s var(--weich); }
+.sfkarte:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--text) 8%, transparent); border-color: color-mix(in srgb, var(--text) 16%, transparent); }
+.sftext { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sftext b { font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sftext small { font-size: 11px; color: var(--leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Niedrige Fenster: Kopfzeile nicht über das Zeichen schieben */
+@media (max-height: 800px) {
+  #start.mit-kopf { padding-top: 84px; padding-bottom: 40px; }
+  #start .marke { margin-bottom: 16px; font-size: 38px; }
+  #start .marke .flamme { width: 40px; height: 40px; }
+  #start h1 { font-size: 46px; margin-bottom: 26px; }
+  #start .favs { margin-top: 26px; }
+  #start .favk { height: 92px; }
+  #start .startfunken { margin-top: 22px; }
+  /* „Nochmal aufbauen“ nur noch als Symbol, damit es nicht in die Funken-Karten ragt */
+  .nochmal { width: 36px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+}
+@media (max-width: 820px) { .wtext { display: none; } }
+/* Einstellungen › Startseite: Ortssuche */
+.ortform { display: flex; gap: 8px; padding: 0 0 4px; }
+.ortform input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; border-radius: var(--r5); border: 1px solid var(--linie); background: var(--flaeche2); color: var(--text); font: inherit; font-size: 13px; outline: none; }
+.ortform input:focus { border-color: var(--at); }
+.ortwahl:empty { display: none; }
+.ortwahl .fch .ic { width: 14px; height: 14px; }
+
+/* Bau-Animation: Uhr gleitet von links herein und dreht sich auf die Zeit, das Wetter kommt von rechts,
+   sein Symbol zeichnet sich, die Funken-Karten fallen wie die Favoriten ein (Zeiten = ms × 1,35) */
+body.aufbau .tuhr { animation: bauseite 1.08s 12.02s var(--weich) both; }
+body.aufbau .twetter { animation: bauseiter 1.08s 12.49s var(--weich) both; }
+body.aufbau .twetter .wsym path { stroke-dasharray: 1; animation: wzeichnen 1.6s 12.9s var(--weich) both; }
+@keyframes wzeichnen { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+body.aufbau .sfkopf { animation: baupopp .81s 12.6s var(--weich) both; }
+body.aufbau #start .sfkarte { animation: baufall 0.94s calc(12.9s + var(--i, 0) * 162ms) var(--weich) both; }
+body.aufbau .nochmal { animation-delay: 13.8s; }
+/* Bühnenwechsel: Kopfzeile und Funken-Karten kommen mit den Favoriten */
+body.umbau .tageskopf { animation: baufall .5s 1.3s var(--weich) both; }
+body.umbau #start .startfunken { animation: baufall .5s 1.5s var(--weich) both; }

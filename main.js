@@ -1,7 +1,7 @@
 // Glimm – Hauptprozess
 // Verwaltet das Fenster, die Tabs (je ein WebContentsView), die Bereiche
 // (getrennte Logins), den einfachen Werbeblocker und die Sitzung.
-const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard, shell, screen, safeStorage, dialog, webContents, nativeImage } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard, shell, screen, safeStorage, dialog, webContents, nativeImage, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const BLOCKLISTE = require('./blockliste.js');
@@ -11,6 +11,7 @@ const erstelleSync = require('./sync.js');
 const erstelleErweiterungen = require('./erweiterungen.js');
 const erstelleLogos = require('./logos.js');
 const erstelleKi = require('./ki.js');
+const wetter = require('./wetter.js');
 const crypto = require('crypto');
 
 // Mac: Ampelknöpfe statt eigener Fensterknöpfe, Cmd statt Strg, richtiges App-Menü
@@ -79,7 +80,7 @@ const SUCHMASCHINEN = {
   startpage: { name: 'Startpage', url: 'https://www.startpage.com/do/search?q=' }
 };
 // Stand der Bau-Animation: erhöhen, wenn alle die Einrichtung mit neuem Aufbau noch einmal sehen sollen
-const BAU_STAND = 7;   // 7: Funken statt Glut-Tabs; 6: Glimm-Zeichen „Kohle“; 5: neues Design nach Nils' Vorlage (dunkel Standard, Inter); 4: neues Logo „Glutstein“ (zeichnet sich in der Bau-Animation ein); 3: KI-Seite kam dazu
+const BAU_STAND = 8;   // 8: lebendige Startseite (Uhr, Wetter, Tagesgruß, Funken); 7: Funken statt Glut-Tabs; 6: Glimm-Zeichen „Kohle“; 5: neues Design nach Nils' Vorlage (dunkel Standard, Inter); 4: neues Logo „Glutstein“ (zeichnet sich in der Bau-Animation ein); 3: KI-Seite kam dazu
 const STANDARD_FAVORITEN = [
   { name: 'GitHub', url: 'https://github.com' },
   { name: 'YouTube', url: 'https://www.youtube.com' },
@@ -87,7 +88,36 @@ const STANDARD_FAVORITEN = [
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
 const einst = { buehnen: [], buehneName: '', funkenAn: true, funkenBlase: true, suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'dunkel', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false,
-  ki: { standard: 'claude', zeigen: ['claude', 'chatgpt', 'gemini', 'lechat', 'perplexity', 'copilot'], breite: 'mittel', menue: true, offen: false } };
+  ki: { standard: 'claude', zeigen: ['claude', 'chatgpt', 'gemini', 'lechat', 'perplexity', 'copilot'], breite: 'mittel', menue: true, offen: false },
+  // Startseite: Uhr, Wetter, Tagesgruß und zuletzt gesammelte Funken (alles einzeln abschaltbar), Name für den Gruß, Ort fürs Wetter (null = ungefähr)
+  start: { uhr: true, wetter: true, gruss: true, funken: true, name: '', ort: null } };
+const START_TEILE = ['uhr', 'wetter', 'gruss', 'funken'];
+function startEinstLesen(s) {
+  if (!s || typeof s !== 'object') return;
+  START_TEILE.forEach((k) => { if (typeof s[k] === 'boolean') einst.start[k] = s[k]; });
+  if (typeof s.name === 'string') einst.start.name = s.name.trim().slice(0, 30);
+  if ('ort' in s) einst.start.ort = wetter.pruefeOrt(s.ort);
+}
+// Wetter für die Startseite (wetter.js): holt höchstens alle 30 Minuten, nur wenn eine Startseite zu sehen ist
+let wetterStand = null;
+const wetterDienst = wetter.erstelle(async (url) => {
+  const r = await net.fetch(url, { signal: AbortSignal.timeout(9000), headers: { Accept: 'application/json' } });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+});
+function wetterAuffrischen(erzwingen) {
+  if (!einst.start.wetter) return;
+  if (process.env.GLIMM_WETTER_TEST) {
+    try { wetterStand = Object.assign(JSON.parse(process.env.GLIMM_WETTER_TEST), { zeit: Date.now() }); } catch (e) { wetterStand = null; }
+    meldeZustand(); return;
+  }
+  const vorher = wetterStand;
+  wetterDienst.auffrischen(wetterStand, einst.start.ort, erzwingen).then((neu) => {
+    if (neu === vorher) return;
+    wetterStand = neu;
+    meldeZustand(); merke();
+  });
+}
 const DESIGN_FARBE = { hell: '#FFF7F6', sand: '#F1E8DA', nebel: '#EEF1F6', daemmerung: '#363034', dunkel: '#1B171E', schwarz: '#0E0E10', ozean: '#172234', wald: '#17241D', pflaume: '#24192C' };
 const FARBMUSTER = /^#[0-9a-f]{6}(,#[0-9a-f]{6})?$/i;
 Object.assign(DESIGN_FARBE, { rose: '#FBEFF2', graphit: '#242528', mokka: '#261D18', mitternacht: '#191936', eigen: '#2B3A4A' });
@@ -1296,7 +1326,8 @@ function zustand() {
     laden: (() => { const t = tabs.get(aktiv); return !!(t && t.laedt && !t.intern); })(),
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, funkenAn: einst.funkenAn, funkenBlase: einst.funkenBlase, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, funkenAn: einst.funkenAn, funkenBlase: einst.funkenBlase, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki, start: einst.start },
+    wetter: einst.start.wetter ? wetterStand : null,
     konnektor: konnektorStand(),
     ki: ki.stand(aktuellesF, kiSichtbar()),
     sync: sync.stand(),
@@ -1380,6 +1411,7 @@ function speichere() {
     einst: einst,
     geschlossen: geschlossen,
     funken: funkenListe,
+    wetter: wetterStand,
     fenster: [...fensterListe.values()].filter((f) => f.win && !f.win.isDestroyed() && !f.privat).map((f) => ({
       bounds: f.win.getNormalBounds(),
       max: f.win.isMaximized(),
@@ -1440,6 +1472,7 @@ function ladeSitzung() {
   if (daten && daten.farben) buehnen().forEach((b) => { if (FARBMUSTER.test(daten.farben[b.id] || '')) farben[b.id] = daten.farben[b.id]; });
   if (daten && Array.isArray(daten.funken)) funkenListe = pruefeFunken(daten.funken);
   if (daten && typeof daten.blockerAn === 'boolean') blockerAn = daten.blockerAn;
+  if (daten && daten.wetter && typeof daten.wetter === 'object' && Number.isFinite(daten.wetter.temp)) wetterStand = daten.wetter;
   if (daten && daten.einst) {
     if (SUCHMASCHINEN[daten.einst.suche]) einst.suche = daten.einst.suche;
     if (typeof daten.einst.wiederherstellen === 'boolean') einst.wiederherstellen = daten.einst.wiederherstellen;
@@ -1452,6 +1485,7 @@ function ladeSitzung() {
     if (typeof daten.einst.passwoerter === 'boolean') einst.passwoerter = daten.einst.passwoerter;
     if (typeof daten.einst.konnektor === 'boolean') einst.konnektor = daten.einst.konnektor;
     if (daten.einst.ki && typeof daten.einst.ki === 'object') kiEinstLesen(daten.einst.ki, true);
+    startEinstLesen(daten.einst.start);
     if (daten.einst.vereint === true) einst.vereint = true;
     if (/^#[0-9a-f]{6}$/i.test(String(daten.einst.eigeneFarbe || ''))) einst.eigeneFarbe = daten.einst.eigeneFarbe;
     if (DESIGN_FARBE[daten.einst.design]) einst.design = daten.einst.design;
@@ -1744,6 +1778,27 @@ function befehl(typ, d) {
     case 'funkenKi': if (d) funkenKi(d.was); break;
     case 'funkenAn': einst.funkenAn = !einst.funkenAn; meldeZustand(); merke(); break;
     case 'funkenBlase': einst.funkenBlase = !einst.funkenBlase; meldeZustand(); merke(); break;
+    // Startseite: Teile an/aus, Name für den Gruß, Ort fürs Wetter
+    case 'startTeil':
+      if (d && START_TEILE.includes(d.teil)) {
+        einst.start[d.teil] = !einst.start[d.teil];
+        if (d.teil === 'wetter' && einst.start.wetter) wetterAuffrischen(false);
+        meldeZustand(); merke();
+      }
+      break;
+    case 'startName': if (d && typeof d.name === 'string') { einst.start.name = d.name.trim().slice(0, 30); meldeZustand(); merke(); } break;
+    case 'wetterHolen': wetterAuffrischen(false); break;
+    case 'ortSuchen': {
+      const f = aktuellesF;
+      wetterDienst.orteSuchen(d && d.text).then((l) => l, () => null).then((l) => { if (f && f.win && !f.win.isDestroyed()) f.win.webContents.send('orte', { text: d && d.text, liste: l }); });
+      break;
+    }
+    case 'ortSetzen':
+      einst.start.ort = d && d.auto ? null : wetter.pruefeOrt(d && d.ort);
+      wetterStand = null;
+      meldeZustand(); merke();
+      wetterAuffrischen(true);
+      break;
     case 'farbe':
       if (d && farben[d.id] !== undefined && FARBMUSTER.test(String(d.farbe))) { farben[d.id] = d.farbe; meldeZustand(); merke(); }
       break;
@@ -2475,6 +2530,7 @@ function syncLies() {
       start: { favoriten: einst.favoriten, apps: einst.apps || [] },
       einstellungen: { suche: einst.suche, blockerAn: blockerAn },
       ki: { standard: einst.ki.standard, zeigen: einst.ki.zeigen, breite: einst.ki.breite, menue: einst.ki.menue },
+      startseite: einst.start,
       // Bühnen mit Design, Apps und Favoriten (Tabs bleiben auf jedem PC für sich)
       buehnen: { name: einst.buehneName, liste: einst.buehnen, funkenAn: einst.funkenAn, funkenBlase: einst.funkenBlase, farben: Object.fromEntries(einst.buehnen.map((b) => [b.id, farben[b.id]])) }
     },
@@ -2502,6 +2558,11 @@ function syncUebernimm(r) {
     if (typeof e.blockerAn === 'boolean') blockerAn = e.blockerAn;
   }
   if (r.bloecke.ki && typeof r.bloecke.ki === 'object') kiEinstLesen(r.bloecke.ki, false);
+  if (r.bloecke.startseite && typeof r.bloecke.startseite === 'object') {
+    const ortVorher = JSON.stringify(einst.start.ort);
+    startEinstLesen(r.bloecke.startseite);
+    if (JSON.stringify(einst.start.ort) !== ortVorher) { wetterStand = null; wetterAuffrischen(true); }
+  }
   const bu = r.bloecke.buehnen;
   if (bu && typeof bu === 'object' && Array.isArray(bu.liste)) {
     einst.buehnen = pruefeBuehnen(bu.liste);

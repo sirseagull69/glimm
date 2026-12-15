@@ -10,6 +10,15 @@ const FLAMME = 'M32 8A24 24 0 1 1 32 56A24 24 0 1 1 32 8Z';
 const KERN = 'M32 42A13 7 0 1 1 32 56A13 7 0 1 1 32 42Z';
 const KERN_KLEIN = 'M32 40A15 8.5 0 1 1 32 57A15 8.5 0 1 1 32 40Z';
 const SYMBOLE = {
+  // Wetter (Startseite)
+  sonne: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4',
+  mond: 'M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10z',
+  sonnewolke: 'M8.5 3.5v1.3M3.5 8.5h1.3M5 5l.9.9M12 5l-.9.9M5.9 11a3 3 0 0 1 5.3-3.6M9 19.5h8a3.5 3.5 0 0 0 .5-6.96A5 5 0 0 0 8 12.7a3.4 3.4 0 0 0 1 6.8z',
+  mondwolke: 'M11 3.5a4.5 4.5 0 0 0 .9 6.5 4.5 4.5 0 0 1-6.5-1.6A4.5 4.5 0 0 1 11 3.5zM9 19.5h8a3.5 3.5 0 0 0 .5-6.96A5 5 0 0 0 8 12.7a3.4 3.4 0 0 0 1 6.8z',
+  regen: 'M7 14.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 6.1 4.2 4.2 0 0 0 7 14.5zM8.5 17.5l-1 2.5M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5',
+  schnee: 'M7 14.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 6.1 4.2 4.2 0 0 0 7 14.5zM8 18.5h.01M12 18.5h.01M16 18.5h.01M10 21.5h.01M14 21.5h.01',
+  gewitter: 'M7 14.5h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 6.1 4.2 4.2 0 0 0 7 14.5zM13 14.5l-2.5 3.5h3.5l-2.5 3.5',
+  nebel: 'M7 11.5h10a4 4 0 0 0 .6-7.95M4 15h16M6 18.5h12M8 22h8',
   ki: 'M12 3c.7 4.8 2.6 7 7.5 7.6-4.9.6-6.8 2.8-7.5 7.6-.7-4.8-2.6-7-7.5-7.6C9.4 10 11.3 7.8 12 3zM19 15.5c.3 1.6.9 2.3 2.4 2.5-1.5.2-2.1.9-2.4 2.5-.3-1.6-.9-2.3-2.4-2.5 1.5-.2 2.1-.9 2.4-2.5z',
   zettel: 'M6 3h9l4 4v14H6zM9 11h7M9 14.5h7M9 18h4',
   mehr: 'M6 12h.01M12 12h.01M18 12h.01',
@@ -446,7 +455,16 @@ function baue() {
   teile.favs = favs;
   const marke = el('div', { klasse: 'marke' }, logo(48, false, true), el('span', { klasse: 'wort' }, ...['g', 'l', 'i', 'm', 'm'].map((b, n) => el(b === 'i' ? 'i' : 'b', { text: b, stil: { 'animation-delay': (2.15 + n * 0.07).toFixed(2) + 's' } }))));
   teile.nochmal = el('button', { type: 'button', klasse: 'nochmal', title: 'Die Bau-Animation nochmal ansehen', klick: () => spieleAufbau() }, symbol('neu'), 'Nochmal aufbauen');
-  document.getElementById('start').append(marke, el('h1', { text: 'Wohin heute?' }), startForm, favs, teile.nochmal);
+  // Lebendige Startseite: Uhr und Datum oben links, Wetter oben rechts, Gruß als Überschrift mit Tagesspruch darunter,
+  // zuletzt gesammelte Funken unter den Favoriten (alles in Einstellungen › Startseite abschaltbar)
+  teile.uhrZeit = el('b', { klasse: 'uzeit' });
+  teile.uhrDatum = el('span', { klasse: 'udatum' });
+  teile.uhr = el('div', { klasse: 'tuhr' }, teile.uhrZeit, teile.uhrDatum);
+  teile.wetter = el('button', { type: 'button', klasse: 'twetter', hidden: true, klick: () => { springeZu = 'startseite'; sende('seite', { name: 'einstellungen' }); } });
+  teile.startH1 = el('h1', { text: 'Wohin heute?' });
+  teile.gruss = el('p', { klasse: 'tagesgruss' });
+  teile.startFunken = el('div', { klasse: 'startfunken', hidden: true });
+  document.getElementById('start').append(el('div', { klasse: 'tageskopf' }, teile.uhr, teile.wetter), marke, teile.startH1, teile.gruss, startForm, favs, teile.startFunken, teile.nochmal);
 
   // Tab-Übersicht
   teile.seitenl = el('div', { klasse: 'seitenl scroll' });
@@ -766,6 +784,8 @@ function zeichne() {
   zeichneFind();
   wendeLayoutAn();
   zeichneFavoriten();
+  zeichneTag();
+  zeichneStartFunken();
   zeichneAppLeiste();
   zeichneApps();
   zeichneInhalt();
@@ -1304,7 +1324,7 @@ function zeichneEinstellungen() {
     if (u.zustand === 'suche' || u.zustand === 'laedt' || u.zustand === 'aus') knopf.disabled = true;
     return el('div', { klasse: 'upd' }, texte[u.zustand] ? el('span', { klasse: 'upd-t' + (u.zustand === 'fehler' ? ' fehl' : ''), text: texte[u.zustand] }) : null, knopf);
   };
-  const schalter = (an, typ, name) => el('button', { klasse: 'tg' + (an ? ' an' : ''), 'aria-label': name, 'aria-pressed': an ? 'true' : 'false', klick: () => sende(typ) });
+  const schalter = (an, typ, name, daten) => el('button', { klasse: 'tg' + (an ? ' an' : ''), 'aria-label': name, 'aria-pressed': an ? 'true' : 'false', klick: () => sende(typ, daten) });
   const loesch = (was, text) => el('button', { klasse: 'knopf2' + (bestaetigung === was ? ' warn' : ''), text: loeschKnopfText(was, text), klick: () => bestaetige(was) });
   const kuerzel = [['Strg+T', 'Neuer Tab'], ['Strg+W', 'Tab schließen'], ['Strg+N', 'Neues Fenster'], ['Strg+Umschalt+N', 'Privates Fenster'], ['Tab rausziehen', 'Eigenes Fenster'], ['Strg+Umschalt+T', 'Tab wieder öffnen'], ['Strg+L', 'Adresszeile'], ['Strg+F', 'Auf der Seite suchen'], ['Strg+D', 'Lesezeichen setzen'], ['Strg+Umschalt+O', 'Lesezeichen'], ['Strg+Umschalt+A', 'Alle Tabs'], ['Strg+Umschalt+1 … 9', 'Bühne wechseln'], ['Strg+Umschalt+K', 'KI-Seite'], ['Strg+Tab', 'Nächster Tab'], ['Strg+H', 'Verlauf'], ['Strg+J', 'Downloads'], ['Strg+,', 'Einstellungen'], ['F5', 'Neu laden'], ['F11', 'Vollbild'], ['F12', 'Entwicklerwerkzeuge']];
   const tasten = el('div', { klasse: 'tasten' });
@@ -1319,6 +1339,7 @@ function zeichneEinstellungen() {
     karte('Passwörter',
       zeile('Passwörter speichern', z.pw && z.pw.moeglich ? 'Glimm fragt nach dem Anmelden, ob es das Passwort speichern soll, und füllt es beim nächsten Mal ein. ' + (MAC ? 'Verschlüsselt, der Schlüssel liegt im Mac-Schlüsselbund.' : 'Verschlüsselt mit deinem Windows-Konto.') : 'Auf diesem Gerät ist keine Verschlüsselung verfügbar, deshalb speichert Glimm keine Passwörter.', el('button', { klasse: 'tg' + (z.einst.passwoerter !== false ? ' an' : ''), 'aria-label': 'Passwörter speichern', 'aria-pressed': z.einst.passwoerter !== false ? 'true' : 'false', klick: () => sende('passwoerter') })),
       ...((z.pw && z.pw.liste) || []).map((p, i) => zeile(p.host, p.user || 'ohne Benutzername', el('button', { klasse: 'knopf2', klick: () => sende('pwWeg', { index: i }) }, symbol('muell'), 'Löschen')))),
+    karteStartseite(schalter),
     karteKi(),
     karteFunken(schalter),
     karteBuehnen(),
@@ -1340,6 +1361,11 @@ function zeichneEinstellungen() {
       zeile('Glimm ' + z.info.version, 'Chromium ' + z.info.chrome + ' · Electron ' + z.info.electron, updateKnopf()),
       zeile('Automatisch aktualisieren', 'Sucht beim Start und alle zwei Stunden nach einer neuen Version und lädt sie im Hintergrund.', schalter(z.einst.autoUpdate !== false, 'autoUpdate', 'Automatisch aktualisieren')))
   );
+  if (springeZu) {
+    const ziel = document.getElementById('karte-' + springeZu);
+    springeZu = '';
+    if (ziel) requestAnimationFrame(() => ziel.scrollIntoView({ block: 'start', behavior: animiert() ? 'smooth' : 'auto' }));
+  }
 }
 
 function vorWann(zeit) {
@@ -2211,6 +2237,7 @@ function spieleAufbau() {
   nummeriere('.tabs .tab');
   nummeriere('#zeile > *');
   nummeriere('#start .favk');
+  nummeriere('#start .sfkarte');
   nummeriere('.ki-knoepfe > *');
   // KI-Seite offen: ihre Ebene verstecken, bis die Karte hereingefahren ist
   const mitKi = document.body.classList.contains('ki-an');
@@ -2238,7 +2265,8 @@ function spieleAufbau() {
   // Statuszeile zum Takt der Teile
   [[2500, 'Rahmen wird aufgestellt'], [3100, 'Leiste wird eingesetzt'], [3700, 'Apps ziehen ein'], [5100, 'Adresszeile wird verlegt'],
     [5800, 'KI zieht ein'], [6250, 'Tabs werden eingehängt'], [6600, 'Bühne wird aufgezogen'], [7100, 'Funken werden gesammelt'], [7600, mitKi ? 'KI-Seite fährt herein' : 'Begrüßung wird geschrieben'], [8100, 'Suche wird verlegt'],
-    [8500, 'Favoriten rücken ein'], [9600, 'Fertig ✦']].forEach(([ms, t]) => {
+    [8500, 'Favoriten rücken ein'], [8900, 'Uhr wird gestellt'], [9250, 'Wetter zieht auf'], [9550, 'Funken legen sich bereit'], [10100, 'Fertig ✦']]
+    .filter(([ms]) => (ms !== 8900 || !teile.uhr.hidden) && (ms !== 9250 || !teile.wetter.hidden) && (ms !== 9550 || !teile.startFunken.hidden)).forEach(([ms, t]) => {
     spaeter(ms, () => status.children[1].replaceWith(el('span', { text: t })));
   });
   // Die große Flamme fliegt in die Leiste und wird dort zum Startknopf
@@ -2395,6 +2423,42 @@ function spieleAufbau() {
     [...satz].forEach((_, i) => spaeter(5750 + i * 28, () => { eingabe.placeholder = satz.slice(0, i + 1); }));
     spaeter(9100, () => { eingabe.placeholder = satz; });
   }
+  // Lebendige Startseite: der Tagesspruch tippt sich unter den Gruß, die Uhr dreht sich von 00:00 auf jetzt,
+  // das Wettersymbol zeichnet sich und die Temperatur zählt hoch, zuletzt rücken die Funken-Karten ein
+  const spruch = teile.gruss.hidden ? '' : teile.gruss.textContent;
+  if (spruch) {
+    teile.gruss.textContent = '';
+    [...spruch].forEach((_, i) => spaeter(7900 + i * 24, () => { teile.gruss.textContent = spruch.slice(0, i + 1); }));
+  }
+  if (!teile.uhr.hidden) {
+    const jetzt = new Date();
+    uhrRollt = true;
+    teile.uhrZeit.textContent = '00:00';
+    for (let k = 1; k <= 14; k++) spaeter(8900 + 260 + k * 45, () => {
+      const p = 1 - Math.pow(1 - k / 14, 2);
+      const d = new Date(jetzt);
+      const min = Math.round((d.getHours() * 60 + d.getMinutes()) * p);
+      d.setHours(Math.floor(min / 60), min % 60);
+      teile.uhrZeit.textContent = uhrText(d);
+      if (k === 14) { uhrRollt = false; zeichneTag(); }
+    });
+    spaeter(8900 + 260 + 14 * 45, () => {
+      const r = teile.uhrZeit.getBoundingClientRect();
+      if (r.width) funken(r.right - 6, r.top + r.height / 2, 6, 24);
+    });
+  }
+  if (!teile.wetter.hidden && teile.wetterTemp) {
+    const ziel = parseInt(teile.wetterTemp.textContent, 10) || 0;
+    teile.wetter.classList.add('baut');
+    teile.wetterTemp.textContent = '0°';
+    for (let k = 1; k <= 12; k++) spaeter(9250 + 450 + k * 50, () => { teile.wetterTemp.textContent = Math.round(ziel * k / 12) + '°'; });
+    spaeter(9250 + 450 + 12 * 50, () => {
+      teile.wetter.classList.remove('baut');
+      const r = teile.wetter.querySelector('.wsym').getBoundingClientRect();
+      if (r.width) funken(r.left + r.width / 2, r.top + r.height / 2, 6, 26);
+    });
+  }
+  funkenBei('#start .sfkarte', 9550, 120, 420, 5);
   // Startseite: Flamme und Schriftzug erst zeichnen, wenn die Bühne aufgeht
   spaeter(6950, () => {
     document.querySelectorAll('#start .marke, #start .marke *').forEach((x) => x.getAnimations().forEach((a) => { a.cancel(); a.play(); }));
@@ -2411,6 +2475,10 @@ function spieleAufbau() {
     if (mitKi) sende('kiBau', { an: false });
     if (ueberschrift) ueberschrift.textContent = ueberText;
     platzhalter.forEach(([x, satz]) => { x.placeholder = satz; });
+    uhrRollt = false;
+    teile.wetter.classList.remove('baut');
+    teile.wetter.dataset.sig = '';
+    zeichneTag();
   };
   // Klick oder Taste: sofort fertig bauen
   const ueberspringe = (e) => { if (e.type === 'keydown' && ['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return; beende(); };
@@ -2420,7 +2488,7 @@ function spieleAufbau() {
     document.addEventListener('mousedown', ueberspringe, true);
     document.addEventListener('keydown', ueberspringe, true);
   }, 300);
-  spaeter(10700, beende);
+  spaeter(11200, beende);
 }
 
 // Kleine Funken, die von einem Punkt wegspringen und verglühen. Jedes Design hat seine eigene Sorte:
@@ -2491,6 +2559,7 @@ let funkenBuehneVorher = '';
 const FUNKEN_AKTIONEN = [['zusammenfassen', 'zettel', 'Zusammenfassen'], ['einkaufsliste', 'haken', 'Einkaufsliste'], ['vergleich', 'raster', 'Vergleichen'], ['fragen', 'ki', 'Eigene Frage']];
 window.glimm.bei('funken', (liste) => {
   funkenSammlung = Array.isArray(liste) ? liste : [];
+  zeichneStartFunken();
   const offen = document.querySelector('.funkenmenue');
   if (offen && menue && menue.knoten === offen) fuelleFunken(offen);
 });
@@ -2573,6 +2642,190 @@ function funkenMenue(e) {
   document.body.append(knoten);
   const breite = knoten.offsetWidth || 380;
   oeffneSchwebend({ preventDefault() {}, stopPropagation() {}, clientX: Math.max(8, r.right - breite), clientY: r.bottom + 8 }, knoten);
+}
+
+/* ---------- Lebendige Startseite: Uhr, Wetter, Tagesgruß, zuletzt gesammelte Funken ----------
+   Die Uhr läuft nur, solange die Startseite zu sehen ist. Das Wetter holt der Hauptprozess (wetter.js,
+   Open-Meteo, ohne Konto); die Oberfläche fragt höchstens alle 10 Minuten nach, der Hauptprozess
+   lädt höchstens alle 30 Minuten wirklich neu. Der Tagesgruß entsteht hier aus Uhrzeit, Datum und Wetter. */
+let springeZu = '';
+let uhrRollt = false;     // während der Bau-Animation stellt sich die Uhr selbst
+let wetterGefragt = 0;
+let startFunkenSig = '';
+// WMO-Wettercodes von Open-Meteo → Symbol und Wort
+function wetterArt(w) {
+  const c = w.code;
+  if (c >= 95) return ['gewitter', 'Gewitter'];
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return ['schnee', 'Schnee'];
+  if (c >= 80) return ['regen', 'Schauer'];
+  if (c >= 61) return ['regen', 'Regen'];
+  if (c >= 51) return ['regen', 'Nieselregen'];
+  if (c === 45 || c === 48) return ['nebel', 'Nebel'];
+  if (c === 3) return ['wolke', 'Bewölkt'];
+  if (c === 1 || c === 2) return [w.tag ? 'sonnewolke' : 'mondwolke', c === 1 ? 'Heiter' : 'Teils bewölkt'];
+  return [w.tag ? 'sonne' : 'mond', w.tag ? 'Sonnig' : 'Klar'];
+}
+function begruessung(d, name) {
+  const h = d.getHours();
+  const gruss = h < 5 ? 'Gute Nacht' : h < 11 ? 'Guten Morgen' : h < 17 ? 'Guten Tag' : h < 22 ? 'Guten Abend' : 'Gute Nacht';
+  return name ? gruss + ', ' + name : gruss;
+}
+// Ein, höchstens zwei kurze Sätze für heute: besonderer Tag, dann Wetter, sonst Wochentag oder ein Satz des Tages
+function tagesspruch(d, w) {
+  const tag = d.getDate(), monat = d.getMonth() + 1, h = d.getHours(), wt = d.getDay();
+  const saetze = [];
+  if (monat === 12 && tag < 24) {
+    const bis = Math.round((new Date(d.getFullYear(), 11, 24) - new Date(d.getFullYear(), 11, tag)) / 86400000);
+    saetze.push(bis === 1 ? 'Morgen ist Heiligabend.' : 'Noch ' + bis + ' Tage bis Weihnachten.');
+  } else if (monat === 12 && tag === 24) saetze.push('Frohe Weihnachten!');
+  else if (monat === 12 && (tag === 25 || tag === 26)) saetze.push('Schöne Feiertage.');
+  else if (monat === 12 && tag === 31) saetze.push('Guten Rutsch ins neue Jahr!');
+  else if (monat === 1 && tag === 1) saetze.push('Frohes neues Jahr!');
+  if (w && Number.isFinite(w.temp) && !w.alt) {
+    const art = wetterArt(w)[0];
+    if (art === 'gewitter') saetze.push('Heute kann es gewittern.');
+    else if (art === 'schnee') saetze.push('Draußen schneit es – Zeit für einen Tee.');
+    else if (art === 'regen' || (w.regen || 0) >= 60) saetze.push('Heute wird es nass, Schirm nicht vergessen.');
+    else if ((w.max || w.temp) >= 28) saetze.push('Heiß heute, trink genug.');
+    else if ((w.min === null ? w.temp : w.min) <= -5) saetze.push('Eisig draußen, zieh dich warm an.');
+    else if (art === 'sonne' && h >= 8 && h < 17 && !saetze.length) saetze.push('Die Sonne scheint – vielleicht ein kleiner Spaziergang?');
+  }
+  if (!saetze.length) {
+    if (h >= 23 || h < 5) saetze.push('Schon spät. Nicht mehr zu lange wach bleiben.');
+    else if (wt === 1 && h < 14) saetze.push('Neue Woche, neue Ideen.');
+    else if (wt === 5) saetze.push('Fast geschafft, bald ist Wochenende.');
+    else if (wt === 0 || wt === 6) saetze.push('Schönes Wochenende!');
+    else {
+      const satz = ['Schön, dass du da bist.', 'Was steht heute an?', 'Mach was Schönes draus.', 'Eins nach dem anderen.', 'Heute ist ein guter Tag für etwas Neues.', 'Kleine Schritte zählen auch.', 'Bereit, wenn du es bist.'];
+      const nr = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 86400000);
+      saetze.push(satz[nr % satz.length]);
+    }
+  }
+  return saetze.slice(0, 2).join(' ');
+}
+function uhrText(d) { return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function zeichneTag() {
+  if (!z || !gebaut) return;
+  const s = z.einst.start || {};
+  const d = new Date();
+  // Uhr und Datum
+  teile.uhr.hidden = s.uhr === false;
+  if (!uhrRollt) setzeText(teile.uhrZeit, uhrText(d));
+  setzeText(teile.uhrDatum, d.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }));
+  // Wetter: ein großes Symbol, die Temperatur und darunter Ort, Höchstwert und Regen
+  const w = z.wetter;
+  const zeigWetter = s.wetter !== false && !!w && Number.isFinite(w.temp);
+  teile.wetter.hidden = !zeigWetter;
+  if (zeigWetter) {
+    const [art, wort] = wetterArt(w);
+    const unten = [w.ort, w.max !== null && w.max !== undefined ? 'bis ' + w.max + '°' : '', (w.regen || 0) >= 20 ? 'Regen ' + w.regen + ' %' : ''].filter(Boolean).join(' · ');
+    const sig = [art, w.temp, wort, unten, w.fehler ? 1 : 0].join('|');
+    if (teile.wetter.dataset.sig !== sig && !teile.wetter.classList.contains('baut')) {
+      teile.wetter.dataset.sig = sig;
+      const ic = symbol(art, 'wsym');
+      ic.firstChild.setAttribute('pathLength', '1');
+      teile.wetterTemp = el('b', { klasse: 'wtemp', text: w.temp + '°' });
+      teile.wetter.replaceChildren(ic, teile.wetterTemp, el('span', { klasse: 'wtext' }, el('b', { text: wort }), el('span', { text: unten })));
+      teile.wetter.title = (w.auto ? 'Ort ungefähr bestimmt' : 'Ort: ' + w.ort) + (w.fehler ? ' · Gerade kein neues Wetter bekommen' : '') + ' – Klick: Startseite einstellen';
+      teile.wetter.setAttribute('aria-label', 'Wetter: ' + wort + ', ' + w.temp + ' Grad, ' + unten);
+    }
+  }
+  // Gruß als Überschrift und der Tagesspruch darunter (während der Bau-Animation tippen sie sich selbst)
+  const gruss = s.gruss !== false;
+  if (!laufenderBau) {
+    setzeText(teile.startH1, gruss ? begruessung(d, s.name || '') : 'Wohin heute?');
+    setzeText(teile.gruss, gruss ? tagesspruch(d, zeigWetter ? w : null) : '');
+  }
+  teile.gruss.hidden = !gruss;
+  document.getElementById('start').classList.toggle('mit-kopf', s.uhr !== false || zeigWetter);
+  // Wetter auffrischen lassen, solange die Startseite offen ist
+  if (s.wetter !== false && !document.getElementById('start').hidden && Date.now() - wetterGefragt > 10 * 60 * 1000) {
+    wetterGefragt = Date.now();
+    sende('wetterHolen');
+  }
+}
+function setzeText(k, t) { if (k.textContent !== t) k.textContent = t; }
+setInterval(() => { if (z && gebaut && !document.getElementById('start').hidden) zeichneTag(); }, 1000);
+
+function zeichneStartFunken() {
+  if (!z || !gebaut) return;
+  const s = z.einst.start || {};
+  const liste = s.funken !== false && z.einst.funkenAn !== false && !z.privat ? funkenSammlung.slice(0, 3) : [];
+  const n = Math.max(z.funken || 0, liste.length);
+  const sig = n + '|' + liste.map((f) => f.id + ':' + (f.bild ? 1 : 0)).join(',');
+  teile.startFunken.hidden = !liste.length;
+  if (sig === startFunkenSig) return;
+  startFunkenSig = sig;
+  teile.startFunken.replaceChildren(
+    el('div', { klasse: 'sfkopf' },
+      el('span', { klasse: 'sflbl' }, symbol('funken'), 'Zuletzt gesammelt'),
+      n > liste.length ? el('button', { type: 'button', klasse: 'sfalle', text: 'Alle ' + n, klick: (e) => funkenMenue(e) }) : null),
+    el('div', { klasse: 'sfreihe' }, ...liste.map((f) => {
+      const ziel = f.art === 'link' ? f.ziel : (f.url || f.ziel);
+      const vorne = f.art === 'bild'
+        ? (f.bild ? el('span', { klasse: 'fvorne fbild' }, el('img', { src: f.bild, alt: '', draggable: 'false' })) : el('span', { klasse: 'fvorne fsym' }, symbol('bild')))
+        : f.art === 'link' ? el('span', { klasse: 'fvorne fsym' }, symbol('kette'))
+          : el('span', { klasse: 'fvorne fquelle' }, fav({ url: f.url, titel: f.titel, symbol: f.symbol }));
+      const text = f.art === 'text' ? '„' + f.text + '“' : (f.text || (f.art === 'bild' ? 'Bild' : host(f.ziel)));
+      return el('button', { type: 'button', klasse: 'sfkarte', title: ziel ? 'Öffnen: ' + ziel : '', klick: () => { if (ziel) sende('gehe', { text: ziel }); } },
+        vorne, el('span', { klasse: 'sftext' }, el('b', { text: text }), el('small', { text: (host(f.url) || 'Webseite') + ' · ' + vorWann(f.zeit) })));
+    })));
+}
+
+// Einstellungen › Startseite
+let ortSuche = { text: '', liste: null, laeuft: false };
+let ortEingabe = '';
+window.glimm.bei('orte', (d) => {
+  if (!d || d.text !== ortSuche.text) return;
+  ortSuche.liste = Array.isArray(d.liste) ? d.liste : [];
+  ortSuche.fehler = !Array.isArray(d.liste);
+  ortSuche.laeuft = false;
+  const k = document.querySelector('.ortwahl');
+  if (k) fuelleOrtwahl(k);
+});
+function fuelleOrtwahl(k) {
+  const l = ortSuche.liste;
+  k.replaceChildren(...(ortSuche.laeuft ? [el('span', { klasse: 'leise', text: 'Suche …' })]
+    : !l ? []
+      : ortSuche.fehler ? [el('span', { klasse: 'leise', text: 'Gerade keine Verbindung zur Ortssuche.' })]
+        : !l.length ? [el('span', { klasse: 'leise', text: 'Nichts gefunden.' })]
+          : l.map((o) => el('button', { type: 'button', klasse: 'fch', klick: () => { ortSuche = { text: '', liste: null, laeuft: false }; ortEingabe = ''; sende('ortSetzen', { ort: o }); } },
+            symbol('standort'), el('span', { text: o.name + (o.land ? ' · ' + o.land : '') })))));
+}
+function karteStartseite(schalter) {
+  const s = z.einst.start || {};
+  const w = z.wetter;
+  const ortText = s.ort ? s.ort.name + (s.ort.land ? ' (' + s.ort.land + ')' : '') : 'Ungefähr' + (w && w.auto && w.ort ? ': ' + w.ort : '');
+  // Die Einstellungen zeichnen sich bei jeder Änderung neu: Eingabe und Fokus des Suchfelds mitnehmen
+  const alt = document.activeElement;
+  const hatteFokus = !!(alt && alt.classList && alt.classList.contains('ortfeld'));
+  const feld = el('input', { type: 'text', klasse: 'ortfeld', placeholder: 'Stadt suchen', 'aria-label': 'Stadt fürs Wetter suchen', spellcheck: 'false', value: ortEingabe, maxlength: '80' });
+  feld.addEventListener('input', () => { ortEingabe = feld.value; });
+  if (hatteFokus) requestAnimationFrame(() => { feld.focus(); feld.setSelectionRange(feld.value.length, feld.value.length); });
+  const ortForm = el('form', { klasse: 'ortform' }, feld, el('button', { type: 'submit', klasse: 'knopf2', text: 'Suchen' }),
+    s.ort ? el('button', { type: 'button', klasse: 'knopf2', text: 'Wieder ungefähr', klick: () => sende('ortSetzen', { auto: true }) }) : null);
+  ortForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const t = feld.value.trim();
+    if (t.length < 2) { feld.focus(); return; }
+    ortSuche = { text: t, liste: [], laeuft: true };
+    fuelleOrtwahl(ortForm.nextSibling);
+    sende('ortSuchen', { text: t });
+  });
+  const wahl = el('div', { klasse: 'ortwahl filter' });
+  fuelleOrtwahl(wahl);
+  return el('section', { klasse: 'ekarte', id: 'karte-startseite' }, el('div', { klasse: 'lbl', text: 'Startseite' }), el('div', { klasse: 'ezeilen' },
+    zeile('Uhr und Datum', 'Oben links auf der Startseite.', schalter(s.uhr !== false, 'startTeil', 'Uhr und Datum', { teil: 'uhr' })),
+    zeile('Gruß', 'Begrüßt dich passend zur Tageszeit und hat einen kurzen Satz für heute, je nach Tag und Wetter.', schalter(s.gruss !== false, 'startTeil', 'Gruß', { teil: 'gruss' })),
+    s.gruss !== false ? zeile('Dein Name', s.name ? 'Glimm sagt „' + begruessung(new Date(), s.name) + '“.' : 'Wenn du magst, begrüßt dich Glimm mit Namen.',
+      el('div', { klasse: 'filter' },
+        el('button', { klasse: 'knopf2', klick: (e) => frageName(e, 'Wie soll Glimm dich nennen?', s.name || '', 'Speichern', (n) => sende('startName', { name: n })) }, symbol('stift'), s.name ? 'Ändern' : 'Eintragen'),
+        s.name ? el('button', { klasse: 'ib klein', 'aria-label': 'Namen entfernen', title: 'Namen entfernen', klick: () => sende('startName', { name: '' }) }, symbol('muell')) : null)) : null,
+    zeile('Wetter', 'Oben rechts, von Open-Meteo, ganz ohne Konto. Glimm fragt höchstens alle 30 Minuten nach, und nur, wenn eine Startseite offen ist.', schalter(s.wetter !== false, 'startTeil', 'Wetter', { teil: 'wetter' })),
+    s.wetter !== false ? zeile('Ort fürs Wetter', s.ort ? 'Gewählt: ' + ortText + '.' : ortText + '. Ohne eigenen Ort bestimmt Glimm die Stadt grob über deine IP-Adresse (über get.geojs.io).', null) : null,
+    s.wetter !== false ? ortForm : null,
+    s.wetter !== false ? wahl : null,
+    zeile('Zuletzt gesammelt', 'Deine drei neuesten Funken unter den Favoriten, ein Klick öffnet sie wieder.', schalter(s.funken !== false, 'startTeil', 'Zuletzt gesammelt', { teil: 'funken' }))));
 }
 
 /* ---------- Bühnen ----------

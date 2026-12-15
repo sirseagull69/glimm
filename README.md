@@ -51,6 +51,17 @@ Beim Sync schlägt Glimm auf dem Mac OneDrive vor (dann treffen sich Mac und Win
 - Sitzung wird gespeichert, Tabs sind nach dem Neustart wieder da (laden erst beim Anklicken)
 - Eigene Fehlerseite, Rechtsklick-Menü, Vollbild für Videos
 
+## Startseite
+
+Jeder neue Tab zeigt oben links Uhr und Datum, oben rechts das Wetter, als Überschrift einen Gruß passend zur Tageszeit
+(auf Wunsch mit deinem Namen) und darunter einen kurzen Satz für heute (Feiertage, Wetter, Wochentag).
+Unter den Favoriten liegen die drei zuletzt gesammelten Funken.
+
+- Alles einzeln abschaltbar unter **Einstellungen › Startseite**, dort auch Name und Ort fürs Wetter.
+- Wetter von [Open-Meteo](https://open-meteo.com), ohne Konto und Schlüssel, höchstens alle 30 Minuten und nur bei offener Startseite (`wetter.js`, läuft im Hauptprozess).
+  Ohne eigenen Ort bestimmt Glimm die Stadt grob über die IP-Adresse (get.geojs.io).
+- Test: `GLIMM_TEST_DATEI=./test/startseite.js` mit `GLIMM_WETTER_TEST='{"ort":"Berlin","temp":4,"code":3,"tag":true,"max":6,"min":1,"regen":40}'` (kein Netz nötig).
+
 ## Funken
 
 Text, Bilder und Links von jeder Seite mit einem Klick sammeln – die Sammlung liegt hinter dem Funken-Knopf in der Adresszeile.
