@@ -1293,6 +1293,37 @@ function meldeZustand() {
   }, 30);
 }
 
+/* ---------- Windows: Verknüpfungen zeigen nach einem Logo-Wechsel das neue Symbol ----------
+   Windows merkt sich Symbole von Verknüpfungen in seinem Symbol-Speicher und zeigt nach einem Update oft
+   weiter das alte. Einmal je Symbol-Stand: Desktop-, Startmenü- und Taskleisten-Verknüpfung auf die
+   aktuelle Glimm.exe neu schreiben und den Symbol-Speicher auffrischen lassen (ie4uinit, ohne Adminrechte). */
+const SYMBOL_STAND = 2;   // 2: Glimm-Zeichen „Kohle“ (15.12.)
+function windowsSymboleAuffrischen() {
+  if (process.platform !== 'win32' || !app.isPackaged) return;
+  const merker = path.join(app.getPath('userData'), 'symbol-stand.txt');
+  let stand = 0;
+  try { stand = Number(fs.readFileSync(merker, 'utf8')) || 0; } catch (e) { stand = 0; }
+  if (stand >= SYMBOL_STAND) return;
+  const exe = process.execPath;
+  const roaming = app.getPath('appData');
+  const orte = [
+    path.join(app.getPath('desktop'), 'Glimm.lnk'),
+    path.join(roaming, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Glimm.lnk'),
+    path.join(roaming, 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar', 'Glimm.lnk')
+  ];
+  orte.forEach((lnk) => {
+    try {
+      if (!fs.existsSync(lnk)) return;
+      const alt = shell.readShortcutLink(lnk);
+      // Nur unsere eigenen Verknüpfungen anfassen (zeigen auf Glimm.exe)
+      if (!/glimm\.exe$/i.test(String(alt.target || ''))) return;
+      shell.writeShortcutLink(lnk, 'update', { target: exe, icon: exe, iconIndex: 0 });
+    } catch (e) { /* egal, nächster Ort */ }
+  });
+  try { require('child_process').execFile('ie4uinit.exe', ['-show'], { windowsHide: true }, () => {}); } catch (e) { /* egal */ }
+  try { fs.writeFileSync(merker, String(SYMBOL_STAND)); } catch (e) { /* nächstes Mal wieder */ }
+}
+
 /* ---------- Sitzung speichern und wiederherstellen ---------- */
 
 function merke() {
@@ -2691,6 +2722,7 @@ function starteGlimm() {
   try { erw.starte(); } catch (e) { console.error('Erweiterungen nicht gestartet:', e); }
   stelleWiederHer(daten);
   update.starte(meldeZustand, einst.autoUpdate);
+  windowsSymboleAuffrischen();
   if (einst.konnektor) konnektorSchalten(true);
   sync.starte();
   glutLetzter = Date.now();
