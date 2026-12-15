@@ -1908,3 +1908,52 @@ body.t-seitlich .tab.mit { background-color: color-mix(in srgb, var(--flaeche2) 
   background: linear-gradient(180deg, var(--a), var(--a2)); box-shadow: 0 0 14px var(--a); }
 body.aufbau .teilenk { animation: baupopp 0.81s 13.7s var(--weich) both; }
 body.umbau .teilenk { animation: baupopp .45s 1.25s cubic-bezier(.34, 1.56, .64, 1) both; }
+
+/* =================== Bau-Animation aus einem Guss (15.12.) ===================
+   Ein Takt, passend zu BAU in app.js. Alle Teile kommen mit derselben weichen Kurve (--weich),
+   alles, was fährt, mit derselben Fahrt-Kurve. Keine Pausen zwischen den Abschnitten,
+   kein Zählen und Tippen außer in den beiden Suchfeldern. Gilt nach allen älteren Aufbau-Regeln. */
+body.aufbau { --bau-fahrt: cubic-bezier(.65, 0, .35, 1); }
+/* Kohle (0 – 2,8 s) */
+#bau { animation: bauweg 1s 2.8s cubic-bezier(.4, 0, .2, 1) forwards; }
+#bau h2 { animation: steig .9s .6s var(--weich) both; }
+.baubalken { animation: steig .9s .8s var(--weich) both; }
+.baubalken i { animation: baufuell 1.9s .9s var(--bau-fahrt, cubic-bezier(.65, 0, .35, 1)) both; }
+#baustatus { animation: statusauf .7s 3s var(--weich) both, statusweg .7s 12.3s ease-in forwards; }
+/* Rahmen (2,7 – 5,5 s) */
+body.aufbau #leiste { animation: bauoben 1.1s 3s var(--weich) both; }
+body.aufbau #apps { animation: baulinks 1.2s 3.1s var(--weich) both; }
+body.aufbau.l-rechts #apps { animation-name: baurechts; }
+body.aufbau #apps .neutab, body.aufbau #apps .app { animation: baufall .9s calc(3.6s + var(--i, 0) * 110ms) var(--weich) both; }
+body.aufbau #apps .heim { animation: bauheim .5s 4s ease-out both; }
+body.aufbau #apps .heim .heimwort, body.aufbau .aueber { animation: steig .8s 4.2s var(--weich) both; }
+body.aufbau.l-breit .unten { animation: baulinie .8s 4.4s var(--weich) both; }
+body.aufbau #zeile { animation: bauzeile 1.2s 3.8s var(--weich) both; }
+body.aufbau #zeile > * { animation: baupopp .7s calc(4.2s + var(--i, 0) * 90ms) var(--weich) both; }
+body.aufbau .adr .stern, body.aufbau .erwleiste > * { animation: baupopp .7s 4.7s var(--weich) both; }
+body.aufbau .funkenk, body.aufbau .teilenk { animation: baupopp .8s 4.8s var(--weich) both; }
+body.aufbau .tabs .tab { transform-origin: 50% 0; animation: bauhaengen 1.1s calc(4.6s + var(--i, 0) * 150ms) var(--weich) both; }
+body.aufbau.t-seitlich .tabs .tab { transform-origin: 0 50%; animation: bauseite .9s calc(4.6s + var(--i, 0) * 150ms) var(--weich) both; }
+body.aufbau.t-seitlich.l-rechts .tabs .tab { transform-origin: 100% 50%; animation-name: bauseiter; }
+/* Bühne (5,4 – 8,8 s): Naht ab 5,6 s, Öffnen ab 6,2 s, Teilung 7,3 – 8,8 s */
+body.aufbau #inhalt { animation: bauoeffnen 1.1s 6.2s var(--bau-fahrt) both; }
+body.aufbau #inhalt::after { animation: bauglanz 2s 11.2s ease-in-out both; }
+body.aufbau.ki-an #ki { animation: bauki 1.2s 7s var(--weich) both; }
+body.aufbau.ki-an.l-rechts #ki { animation-name: baukil; }
+body.aufbau.ki-an .ki-wahl { animation: baufall .9s calc(7.6s + var(--i, 0) * 110ms) var(--weich) both; }
+body.aufbau.ki-an .ki-knoepfe > * { animation: baupopp .7s calc(7.9s + var(--i, 0) * 100ms) var(--weich) both; }
+/* Start (8,3 – 12,3 s) */
+body.aufbau #start h1 .bauzeichen { animation: baubuchstabe .9s calc(8.8s + var(--j, 0) * 45ms) var(--weich) both; }
+body.aufbau #start .tagesgruss { animation: steig .9s 9.4s var(--weich) both; }
+body.aufbau #start .such { animation: bausuche 1s 9.6s var(--weich) both; }
+body.aufbau #start .such .ic { animation: baupopp .7s 10s var(--weich) both; }
+body.aufbau #start .startki { animation: baupopp .7s 10.2s var(--weich) both; }
+body.aufbau #start .favk { animation: baufall .9s calc(10.1s + var(--i, 0) * 110ms) var(--weich) both; }
+body.aufbau .tuhr { animation: bauseite 1s 10.5s var(--weich) both; }
+body.aufbau .twetter { animation: bauseiter 1s 10.7s var(--weich) both; }
+body.aufbau .twetter .wsym { animation: baupopp .9s 11s var(--weich) both; }
+body.aufbau .sfkopf { animation: baupopp .8s 10.8s var(--weich) both; }
+body.aufbau #start .sfkarte { animation: baufall .9s calc(11s + var(--i, 0) * 110ms) var(--weich) both; }
+body.aufbau .nochmal { pointer-events: none; animation: baupopp .8s 11.8s var(--weich) both; }
+/* Marke bleibt unsichtbar, bis die Bühne frei ist (app.js spielt ihr Zeichnen bei BAU.start neu ab) */
+body.aufbau #start .marke { animation: bauheim .01s 8.3s both; }
