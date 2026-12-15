@@ -180,7 +180,7 @@ body.gerollt .kopf::before { border-bottom-color: var(--linie2); }
 .karte h3 { font-size: 21px; font-weight: 600; }
 .karte p { margin: 8px 0 0; color: var(--leise); font-size: 15px; }
 
-.gross-karten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 44px; }
+.gross-karten { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 44px; }
 .karte.gross { padding: 14px 14px 26px; }
 .karte.gross h3, .karte.gross p { padding: 0 12px; }
 .karte.gross h3 { margin-top: 22px; }
@@ -205,24 +205,6 @@ body.gerollt .kopf::before { border-bottom-color: var(--linie2); }
 .blase.ki i:nth-child(2) { animation-delay: .25s; }
 .blase.ki i.kurz { width: 55%; animation-delay: .5s; }
 @keyframes schreiben { 0% { transform: scaleX(0); } 35%, 85% { transform: scaleX(1); } 100% { transform: scaleX(1); opacity: 0; } }
-
-/* Bild: Glut-Tabs */
-.bild-glut { gap: 18px; }
-.g-tabs { display: flex; flex-direction: column; gap: 8px; }
-.g-tab { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 12px; border-radius: var(--r4); background: var(--flaeche3); font-size: 14px; }
-.g-tab b { width: 16px; height: 16px; border-radius: var(--r1); background: var(--a); }
-.g-tab.t2 { opacity: .78; } .g-tab.t2 b { background: #F2A65A; }
-.g-tab.t3 { opacity: .55; filter: saturate(.5); } .g-tab.t3 b { background: #E9C46A; }
-.g-tab.t4 { opacity: .35; filter: saturate(.2); animation: abglimmen 4.5s var(--weich) infinite; } .g-tab.t4 b { background: #B9A3D9; }
-@keyframes abglimmen {
-  0%, 30% { transform: none; opacity: .35; }
-  60% { transform: translateY(26px) scale(.6); opacity: 0; }
-  61%, 75% { transform: translateY(-10px); opacity: 0; }
-  100% { transform: none; opacity: .35; }
-}
-.g-ablage { position: absolute; right: 16px; bottom: 14px; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--grund); border: 1px solid var(--linie); font-size: 14px; font-weight: 600; }
-.g-ablage .flamme { font-size: 14px; }
-.g-ablage small { color: var(--leise); font-weight: 500; }
 
 /* Bild: Bühnen */
 .bild-buehnen { align-items: center; }
@@ -322,7 +304,6 @@ a.dl-neben:hover { color: var(--text); text-decoration: underline; text-underlin
 /* ---------- Schmal ---------- */
 @media (max-width: 900px) {
   .gross-karten, .klein-karten { grid-template-columns: 1fr 1fr; }
-  .gross-karten .karte:last-child { grid-column: 1 / -1; }
   .fakten { grid-template-columns: 1fr 1fr; row-gap: 22px; }
   .spot, .spot.umgekehrt { grid-template-columns: 1fr; gap: 28px; margin-top: 72px; }
   .spot.umgekehrt .spot-text { order: 0; }
