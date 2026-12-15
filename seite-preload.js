@@ -227,3 +227,136 @@ if (istGoogle) {
     });
   } catch (e) { /* ältere Umgebung: dann nur die Kennung */ }
 }
+
+// Funken: Text mit gedrückter Alt-Taste (Mac: ⌥) markieren sammelt ihn sofort. Oder normal
+// markieren und die Maus am Ende kurz still halten: ein kleiner Ring füllt sich, und wenn er
+// voll ist, ist der Text gesammelt. Loslassen oder Bewegen vorher bricht ab. Alt+Klick auf ein
+// Bild oder einen Link sammelt direkt. Ring und Funken leben in einem geschlossenen Shadow-DOM
+// und werden nur per CSSOM gebaut (kein innerHTML, keine <style>-Blöcke), so stört CSP nicht.
+if (window.top === window) {
+  const AKZENT = '#E8603C';
+  const WARTEN = 350;     // so lange still halten, bis der Ring erscheint
+  const FUELLEN = 650;    // so lange füllt sich der Ring
+  let info = null;
+  let infoZeit = 0;
+  const frage = () => {
+    if (info && Date.now() - infoZeit < 5000) return Promise.resolve(info);
+    return ipcRenderer.invoke('funke-info').then((d) => { info = d || { an: false }; infoZeit = Date.now(); return info; }).catch(() => ({ an: false }));
+  };
+  frage();
+  const setze = (e, stil) => { Object.assign(e.style, stil); return e; };
+  let wirt = null, wurzel = null;
+  const baue = () => {
+    if (wirt && wirt.isConnected) return;
+    wirt = document.createElement('glimm-funke');
+    setze(wirt, { all: 'initial', position: 'fixed', left: '0', top: '0', width: '0', height: '0', zIndex: '2147483647', pointerEvents: 'none' });
+    wurzel = wirt.attachShadow({ mode: 'closed' });
+    (document.body || document.documentElement).append(wirt);
+  };
+  // Funken stieben auseinander und ein Kern fliegt nach oben rechts (Richtung Funken-Leiste)
+  const spruehen = (x, y) => {
+    baue();
+    for (let i = 0; i < 10; i++) {
+      const k = setze(document.createElement('i'), { all: 'initial', position: 'fixed', left: x - 2.5 + 'px', top: y - 2.5 + 'px', width: '5px', height: '5px', borderRadius: '50%', pointerEvents: 'none',
+        background: i % 3 ? AKZENT : '#FFD2B8', boxShadow: '0 0 8px ' + AKZENT });
+      wurzel.append(k);
+      const w = (Math.PI * 2 * i) / 10 + Math.random() * 0.5, d = 16 + Math.random() * 18;
+      k.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: 'translate(' + Math.cos(w) * d + 'px,' + (Math.sin(w) * d - 8) + 'px) scale(.3)', opacity: 0 }],
+        { duration: 480 + Math.random() * 220, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' }).onfinish = () => k.remove();
+    }
+    const kern = setze(document.createElement('i'), { all: 'initial', position: 'fixed', left: x - 5 + 'px', top: y - 5 + 'px', width: '10px', height: '10px', borderRadius: '50%', pointerEvents: 'none',
+      background: 'radial-gradient(circle, #FFF3D6, ' + AKZENT + ' 60%)', boxShadow: '0 0 14px ' + AKZENT });
+    wurzel.append(kern);
+    const dx = window.innerWidth - x, dy = -y - 20;
+    kern.animate([{ transform: 'translate(0,0) scale(.6)', opacity: 0 }, { transform: 'translate(' + dx * 0.35 + 'px,' + (dy * 0.35 - 30) + 'px) scale(1.2)', opacity: 1, offset: 0.35 },
+      { transform: 'translate(' + dx + 'px,' + dy + 'px) scale(.5)', opacity: 0 }], { duration: 650, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' }).onfinish = () => kern.remove();
+  };
+  // Der Ring an der Maus: zwei Halbkreise per conic-gradient wären CSS-Text, darum ein SVG-Kreis
+  let ring = null, kreis = null;
+  const ringBauen = () => {
+    baue();
+    if (ring) return;
+    const ns = 'http://www.w3.org/2000/svg';
+    ring = document.createElementNS(ns, 'svg');
+    ring.setAttribute('width', '34'); ring.setAttribute('height', '34'); ring.setAttribute('viewBox', '0 0 34 34');
+    setze(ring, { position: 'fixed', left: '0', top: '0', pointerEvents: 'none', display: 'none', filter: 'drop-shadow(0 2px 6px rgba(0,0,0,.35))' });
+    const grund = document.createElementNS(ns, 'circle');
+    grund.setAttribute('cx', '17'); grund.setAttribute('cy', '17'); grund.setAttribute('r', '13');
+    grund.setAttribute('fill', 'rgba(30,27,26,.88)'); grund.setAttribute('stroke', 'rgba(255,255,255,.18)'); grund.setAttribute('stroke-width', '3');
+    kreis = document.createElementNS(ns, 'circle');
+    kreis.setAttribute('cx', '17'); kreis.setAttribute('cy', '17'); kreis.setAttribute('r', '13');
+    kreis.setAttribute('fill', 'none'); kreis.setAttribute('stroke', AKZENT); kreis.setAttribute('stroke-width', '3'); kreis.setAttribute('stroke-linecap', 'round');
+    kreis.setAttribute('stroke-dasharray', String(2 * Math.PI * 13)); kreis.setAttribute('transform', 'rotate(-90 17 17)');
+    const funke = document.createElementNS(ns, 'path');
+    funke.setAttribute('d', 'M17 11v3M17 20v3M11 17h3M20 17h3M13 13l1.5 1.5M19.5 19.5L21 21M21 13l-1.5 1.5M14.5 19.5L13 21');
+    funke.setAttribute('stroke', '#FFD2B8'); funke.setAttribute('stroke-width', '1.6'); funke.setAttribute('stroke-linecap', 'round');
+    ring.append(grund, kreis, funke);
+    wurzel.append(ring);
+  };
+  const imFeld = (n) => {
+    const e = n && (n.nodeType === 1 ? n : n.parentElement);
+    return !!(e && e.closest && e.closest('input, textarea, select, [contenteditable=""], [contenteditable=true]'));
+  };
+  const auswahl = () => {
+    const sel = window.getSelection();
+    const text = sel && !sel.isCollapsed ? sel.toString().trim() : '';
+    return text.length >= 2 && !imFeld(sel.anchorNode) ? text.slice(0, 4000) : '';
+  };
+  const sammleText = (text, x, y) => { ipcRenderer.send('funke', { art: 'text', text: text }); spruehen(x, y); };
+  // Halten: Zustand der laufenden Markierung
+  let gedrueckt = false, mx = 0, my = 0, still = 0, uhr = 0, gesammelt = false;
+  const ringWeg = () => { if (ring) ring.style.display = 'none'; };
+  const takt = () => {
+    uhr = 0;
+    if (!gedrueckt || gesammelt || !info || !info.an || info.halten === false) { ringWeg(); return; }
+    const t = Date.now() - still;
+    const text = t >= WARTEN ? auswahl() : '';
+    if (!text) { ringWeg(); uhr = requestAnimationFrame(takt); return; }
+    ringBauen();
+    const anteil = Math.min(1, (t - WARTEN) / FUELLEN);
+    const rx = mx + 44 > window.innerWidth ? mx - 44 : mx + 10, ry = my - 40 < 4 ? my + 14 : my - 40;
+    setze(ring, { display: 'block', left: rx + 'px', top: ry + 'px' });
+    kreis.setAttribute('stroke-dashoffset', String(2 * Math.PI * 13 * (1 - anteil)));
+    if (anteil >= 1) { gesammelt = true; ringWeg(); sammleText(text, rx + 17, ry + 17); return; }
+    uhr = requestAnimationFrame(takt);
+  };
+  document.addEventListener('mousedown', (e) => {
+    if (e.button !== 0) return;
+    gedrueckt = true; gesammelt = false; mx = e.clientX; my = e.clientY; still = Date.now();
+    frage();
+    if (!uhr) uhr = requestAnimationFrame(takt);
+  }, true);
+  document.addEventListener('mousemove', (e) => {
+    if (!gedrueckt) return;
+    if (Math.abs(e.clientX - mx) > 3 || Math.abs(e.clientY - my) > 3) { still = Date.now(); ringWeg(); }
+    mx = e.clientX; my = e.clientY;
+    if (!(e.buttons & 1)) gedrueckt = false;
+  }, true);
+  document.addEventListener('mouseup', (e) => {
+    if (e.button !== 0) return;
+    gedrueckt = false; ringWeg();
+    // Mit Alt markiert: gleich sammeln
+    if (e.altKey && !gesammelt) setTimeout(() => {
+      const text = auswahl();
+      if (!text) return;
+      frage().then((i) => { if (i.an) sammleText(text, e.clientX, e.clientY); });
+    }, 10);
+  }, true);
+  window.addEventListener('blur', () => { gedrueckt = false; ringWeg(); });
+  // Alt+Klick auf Bild oder Link
+  document.addEventListener('click', (e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+    if (String(getSelection() || '').trim()) return;   // war eine Alt-Markierung, kein Klick
+    const t = e.target && e.target.closest ? e.target : null;
+    if (!t) return;
+    const bild = t.closest('img, picture');
+    const img = bild && (bild.tagName === 'IMG' ? bild : bild.querySelector('img'));
+    const link = t.closest('a[href]');
+    let d = null;
+    if (img && (img.currentSrc || img.src)) d = { art: 'bild', ziel: img.currentSrc || img.src, text: (img.alt || img.title || '').trim() };
+    else if (link && /^https?:/i.test(link.href)) d = { art: 'link', ziel: link.href, text: (link.innerText || link.title || '').trim().slice(0, 300) };
+    if (!d || (info && !info.an)) return;
+    e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+    frage().then((i) => { if (!i.an) return; ipcRenderer.send('funke', d); spruehen(e.clientX, e.clientY); });
+  }, true);
+}

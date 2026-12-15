@@ -1,4 +1,4 @@
-// Funken testen: Text markieren + Blase klicken, Alt+Klick auf Bild und Link, Rechtsklick-Weg,
+// Funken testen: Halten und Alt+Markieren, Alt+Klick auf Bild und Link, Rechtsklick-Weg, Leiste mit Themen,
 // Sammlung öffnen, Einkaufsliste an die (Test-)KI, Einstellungen, Bühnenwechsel, privates Fenster.
 // Aufruf (Xvfb auf :99): GLIMM_TEST=1 GLIMM_TEST_DATEI=./test/funken.js GLIMM_TEST_ZIEL=/tmp/funken electron .
 // Der Test startet selbst einen Webserver (Port 8768) mit Rezept- und Shop-Seite und macht
@@ -57,30 +57,43 @@ module.exports = function (g) {
       pruefe(z0.funken === 0 && typeof z0.funkenStand === 'string', 'Zustand kennt Funken (0)');
       pruefe(!('glut' in z0) && z0.tabs.every((t) => !('kuehl' in t)), 'Glut-Tabs sind raus');
       foto('leer-start');
-      await ui('teile.funkenK.click(); 1'); await w(700);
-      foto('sammlung-leer');
-      await ui('schliesseMenue(); 1'); await w(300);
+      await ui('teile.funkenK.click(); 1'); await w(900);
+      foto('leiste-leer');
+      await ui('teile.funkenK.click(); 1'); await w(500);
 
       g.befehl('gehe', { text: web + 'rezept.html' }); await w(2200);
       const wc = g.tabWc();
-      // 1. Text per Maus markieren (echte Ziehbewegung), dann die Blase anklicken
+      // 1a. Normal markieren: nichts passiert (keine Blase mehr)
       const r = await wc.executeJavaScript("(() => { const p = document.getElementById('zutaten'); const r = p.getBoundingClientRect(); return { l: r.left, t: r.top, b: r.bottom, w: r.width }; })()");
       const sx = Math.round(r.l + 2), sy = Math.round(r.t + 12), ex = Math.round(r.l + r.w - 30), ey = Math.round(r.b - 10);
-      wc.sendInputEvent({ type: 'mouseMove', x: sx, y: sy });
-      wc.sendInputEvent({ type: 'mouseDown', x: sx, y: sy, button: 'left', clickCount: 1 });
-      for (let i = 1; i <= 8; i++) { wc.sendInputEvent({ type: 'mouseMove', x: Math.round(sx + (ex - sx) * i / 8), y: Math.round(sy + (ey - sy) * i / 8), button: 'left', modifiers: ['leftButtonDown'] }); await w(25); }
-      wc.sendInputEvent({ type: 'mouseUp', x: ex, y: ey, button: 'left', clickCount: 1 });
-      await w(600);
-      const sel = await wc.executeJavaScript("(() => { const s = getSelection(); const r = s.getRangeAt(0).getBoundingClientRect(); return { text: s.toString(), l: r.left, t: r.top, w: r.width }; })()");
-      pruefe(sel.text.length > 20, 'Text markiert: ' + sel.text.slice(0, 40) + '…');
-      foto('blase');
-      await klick(wc, Math.round(sel.l + sel.w / 2), Math.round(sel.t - 10 - 17));
-      await w(200);
-      foto('blase-gesammelt');
+      const ziehe = async (mod, halten) => {
+        const m = mod ? [mod] : [];
+        wc.sendInputEvent({ type: 'mouseMove', x: sx, y: sy, modifiers: m });
+        wc.sendInputEvent({ type: 'mouseDown', x: sx, y: sy, button: 'left', clickCount: 1, modifiers: m });
+        for (let i = 1; i <= 8; i++) { wc.sendInputEvent({ type: 'mouseMove', x: Math.round(sx + (ex - sx) * i / 8), y: Math.round(sy + (ey - sy) * i / 8), button: 'left', modifiers: m.concat(['leftButtonDown']) }); await w(25); }
+        if (halten) await halten();
+        wc.sendInputEvent({ type: 'mouseUp', x: ex, y: ey, button: 'left', clickCount: 1, modifiers: m });
+      };
+      await ziehe(null, null);
       await w(900);
+      pruefe(g.funken().length === 0, 'Normales Markieren sammelt nichts');
+      await wc.executeJavaScript("getSelection().removeAllRanges(); 1"); await w(200);
+      // 1b. Markieren und halten: Ring füllt sich, dann gesammelt
+      await ziehe(null, async () => { await w(650); foto('halten-ring'); await w(700); });
+      await w(700);
       let liste = g.funken();
-      pruefe(liste.length === 1 && liste[0].art === 'text' && /250 g Mehl/.test(liste[0].text), 'Blase sammelt den markierten Text');
+      pruefe(liste.length === 1 && liste[0].art === 'text' && /250 g Mehl/.test(liste[0].text), 'Halten sammelt den markierten Text');
       pruefe(g.zustand().funken === 1, 'Knopf zeigt 1');
+      // 1c. Mit Alt markieren: sofort gesammelt
+      await wc.executeJavaScript("getSelection().removeAllRanges(); 1");
+      const r2 = await wc.executeJavaScript("(() => { const p = document.querySelectorAll('p')[1]; const r = p.getBoundingClientRect(); return { l: r.left, t: r.top, b: r.bottom, w: r.width }; })()");
+      wc.sendInputEvent({ type: 'mouseDown', x: Math.round(r2.l + 2), y: Math.round(r2.t + 10), button: 'left', clickCount: 1, modifiers: ['alt'] });
+      for (let i = 1; i <= 6; i++) { wc.sendInputEvent({ type: 'mouseMove', x: Math.round(r2.l + 2 + (r2.w - 40) * i / 6), y: Math.round(r2.t + 10 + (r2.b - r2.t - 20) * i / 6), button: 'left', modifiers: ['alt', 'leftButtonDown'] }); await w(25); }
+      wc.sendInputEvent({ type: 'mouseUp', x: Math.round(r2.l + r2.w - 38), y: Math.round(r2.b - 10), button: 'left', clickCount: 1, modifiers: ['alt'] });
+      await w(800);
+      liste = g.funken();
+      pruefe(liste.length === 2 && /quellen lassen/.test(liste[0].text), 'Alt+Markieren sammelt sofort');
+      await wc.executeJavaScript("getSelection().removeAllRanges(); 1");
 
       // 2. Alt+Klick aufs Bild
       const b = await wc.executeJavaScript("(() => { const r = document.getElementById('bild').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()");
@@ -103,27 +116,67 @@ module.exports = function (g) {
       g.funkeSammeln({ art: 'text', text: 'Einkauf extra: 500 g Blaubeeren und 1 Becher Schmand' });
       g.funkeSammeln({ art: 'text', text: 'Einkauf extra: 500 g Blaubeeren und 1 Becher Schmand' });
       await w(500);
-      pruefe(g.funken().length === 4, 'Doppelter Funke wird nicht doppelt gesammelt');
+      pruefe(g.funken().length === 5, 'Doppelter Funke wird nicht doppelt gesammelt');
 
-      // 5. Sammlung öffnen
-      await ui('teile.funkenK.click(); 1'); await w(900);
-      const eintraege = await ui("document.querySelectorAll('.funkenmenue .fein').length");
-      pruefe(eintraege === 4, 'Sammlung zeigt 4 Funken (' + eintraege + ')');
-      pruefe(await ui("!!document.querySelector('.funkenmenue .fbild img')"), 'Sammlung zeigt die Bildvorschau');
-      foto('sammlung');
-      // Einen löschen
-      await ui("document.querySelectorAll('.funkenmenue .fein .zu')[1].click(); 1"); await w(800);
-      pruefe(g.funken().length === 3, 'Löschen in der Sammlung');
-      foto('sammlung-nach-loeschen');
+      // 5. Leiste öffnen
+      await ui('teile.funkenK.click(); 1'); await w(1200);
+      pruefe(g.zustand().funkenLeiste.offen === true, 'Knopf öffnet die Funken-Leiste');
+      const seiteB = g.tabWc() && (await wc.executeJavaScript('innerWidth'));
+      pruefe(seiteB < 1440 - 64 - 340, 'Webseite rückt für die Leiste zur Seite (' + seiteB + ' px)');
+      const karten = await ui("document.querySelectorAll('#funkenleiste .fkarte').length");
+      pruefe(karten === 5, 'Leiste zeigt 5 Funken (' + karten + ')');
+      pruefe(await ui("!!document.querySelector('#funkenleiste .fkbild[src^=\"data:\"]')"), 'Leiste zeigt die Bildvorschau');
+      foto('leiste');
+      // Themen anlegen: „Pfannkuchen“ und „Einkauf“
+      await ui("document.querySelector('.flneu').click(); 1"); await w(700);
+      await ui("(() => { const i = document.querySelector('input.fthname'); i.value = 'Pfannkuchen'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); })(); 1"); await w(700);
+      let zt = g.zustand();
+      const themen1 = await ui("[...document.querySelectorAll('#funkenleiste .fthema b')].map((b) => b.textContent)");
+      pruefe(themen1.includes('Pfannkuchen'), 'Thema anlegen und benennen (' + themen1.join(', ') + ')');
+      // Neue Funken landen im Ziel-Thema
+      g.funkeSammeln({ art: 'text', text: 'Tipp: Teig mit Mineralwasser wird extra fluffig' }); await w(900);
+      const imThema = await ui("[...document.querySelectorAll('#funkenleiste .fthema')].find((t) => t.querySelector('b').textContent === 'Pfannkuchen').querySelectorAll('.fkarte').length");
+      pruefe(imThema === 1, 'Neuer Funke landet im Ziel-Thema');
+      // Funken per Befehl (wie Ziehen) ins Thema legen
+      const ids = g.funken().filter((f) => f.art !== 'link').map((f) => f.id);
+      const thema = (await ui("document.querySelector('#funkenleiste .fthema').dataset.thema"));
+      for (const id of ids.slice(1, 3)) g.befehl('funkeThema', { id: id, thema: thema });
+      await w(400);
+      g.befehl('themaNeu', { name: 'Einkauf', funke: g.funken().find((f) => /Blaubeeren/.test(f.text)).id }); await w(400);
+      g.befehl('funkenZiel', { thema: '' }); await w(800);
+      const themen = await ui("[...document.querySelectorAll('#funkenleiste .fthema')].map((t) => t.querySelector('b').textContent + ':' + t.querySelectorAll('.fkarte').length)");
+      pruefe(themen.length === 3, 'Drei Abschnitte: ' + themen.join(', '));
+      foto('leiste-themen');
+      // Echtes Ziehen per HTML5-Drag (über Ereignisse in der Oberfläche)
+      const gezogen = await ui(`(() => {
+        const karte = [...document.querySelectorAll('#funkenleiste .fkarte')].find((k) => k.querySelector('.fklink'));
+        const ziel = [...document.querySelectorAll('#funkenleiste .fthema')].find((t) => t.querySelector('b').textContent === 'Einkauf');
+        if (!karte || !ziel) return 'fehlt';
+        const dt = new DataTransfer();
+        karte.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
+        const r = ziel.getBoundingClientRect();
+        ziel.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + 20, clientY: r.bottom - 4 }));
+        ziel.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt, clientX: r.left + 20, clientY: r.bottom - 4 }));
+        karte.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: dt }));
+        return 'ok';
+      })()`);
+      await w(800);
+      const link = g.funken().find((f) => f.art === 'link');
+      const einkauf = g.zustand && (await ui("[...document.querySelectorAll('#funkenleiste .fthema')].find((t) => t.querySelector('b').textContent === 'Einkauf').dataset.thema"));
+      pruefe(gezogen === 'ok' && link.thema === einkauf, 'Funken per Ziehen in anderes Thema');
+      // Löschen
+      await ui("[...document.querySelectorAll('#funkenleiste .fkarte .fkweg')].pop().click(); 1"); await w(800);
+      pruefe(g.funken().length === 5, 'Löschen in der Leiste');
 
-      // 6. Einkaufsliste an die KI
-      await ui("[...document.querySelectorAll('.fkiknopf')].find((k) => k.textContent.includes('Einkaufsliste')).click(); 1");
+      // 6. KI für ein Thema
+      g.befehl('funkenKi', { was: 'einkaufsliste', thema: thema });
       await w(5000);
       const f = g.fensterListe()[0];
       const kiwc = f.ki && f.ki.views.claude ? f.ki.views.claude.webContents : null;
       const empfangen = kiwc ? await kiwc.executeJavaScript('window.empfangen || ""') : '';
-      pruefe(/Einkaufsliste/.test(empfangen) && /250 g Mehl/.test(empfangen) && /Blaubeeren/.test(empfangen), 'KI bekommt Einkaufsliste-Auftrag mit allen Funken');
-      foto('ki-einkaufsliste');
+      pruefe(/Einkaufsliste/.test(empfangen) && /Mineralwasser/.test(empfangen) && !/Blaubeeren/.test(empfangen), 'KI bekommt nur die Funken des Themas');
+      if (!/Mineralwasser/.test(empfangen)) console.log('EMPFANGEN', empfangen.slice(0, 400));
+      foto('ki-und-leiste');
       g.befehl('ki', { an: false }); await w(800);
 
       // 7. Neue Bühne: eigene, leere Sammlung
@@ -131,23 +184,22 @@ module.exports = function (g) {
       const zb = g.zustand();
       if (zb.bereich !== 'privat') pruefe(zb.funken === 0, 'Neue Bühne hat eigene, leere Sammlung');
       g.befehl('bereich', { id: 'privat' }); await w(2800);
-      pruefe(g.zustand().funken === 3, 'Zurück auf Alltag: wieder 3 Funken');
+      pruefe(g.zustand().funken === 5, 'Zurück auf Alltag: wieder 5 Funken');
 
       // 8. Einstellungen
       g.befehl('seite', { name: 'einstellungen' }); await w(1000);
       await ui("[...document.querySelectorAll('.ekarte')].find((k) => k.textContent.startsWith('Funken')).scrollIntoView({ block: 'center' }); 1"); await w(500);
       foto('einstellungen');
-      g.befehl('funkenBlase'); await w(300);
-      pruefe(g.zustand().einst.funkenBlase === false, 'Blase abschaltbar');
-      g.befehl('funkenBlase'); await w(300);
+      g.befehl('funkenHalten'); await w(300);
+      pruefe(g.zustand().einst.funkenHalten === false, 'Halten abschaltbar');
+      g.befehl('funkenHalten'); await w(300);
 
       // 9. Seitlich-Layout + Hell
       g.befehl('layout', { schluessel: 'tabs', wert: 'seitlich' });
       g.befehl('design', { wert: 'hell' }); await w(1000);
       g.befehl('gehe', { text: web + 'rezept.html' }); await w(1800);
-      await ui('teile.funkenK.click(); 1'); await w(900);
-      foto('sammlung-hell-seitlich');
-      await ui('schliesseMenue(); 1');
+      await w(600);
+      foto('leiste-hell-seitlich');
       g.befehl('layout', { schluessel: 'tabs', wert: 'oben' });
       g.befehl('design', { wert: 'dunkel' }); await w(800);
 

@@ -88,7 +88,7 @@ const STANDARD_FAVORITEN = [
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { buehnen: [], buehneName: '', funkenAn: true, funkenBlase: true, suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'dunkel', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false, konnektorFern: false, konnektorAus: [],
+const einst = { buehnen: [], buehneName: '', funkenAn: true, funkenHalten: true, funkenOffen: false, suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'dunkel', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false, konnektorFern: false, konnektorAus: [],
   paare: [],   // gemerkte Paare der geteilten Ansicht: [{ id, a: { name, url }, b: { name, url } }]
   ki: { standard: 'claude', zeigen: ['claude', 'chatgpt', 'gemini', 'lechat', 'perplexity', 'copilot'], breite: 'mittel', menue: true, offen: false, konnektorOk: false, hinweisWeg: false },
   // Startseite: Uhr, Wetter, Tagesgruß und zuletzt gesammelte Funken (alles einzeln abschaltbar), Name für den Gruß, Ort fürs Wetter (null = ungefähr)
@@ -968,10 +968,34 @@ function wechsleBereich(id) {
 }
 
 /* ---------- Funken ----------
-   Text, Bilder und Links von jeder Seite mit einem Klick sammeln: Blase beim Markieren,
-   Alt+Klick auf Bild oder Link (seite-preload.js) oder Rechtsklick. Die Sammlung gehört zur
-   Bühne. Die KI macht daraus auf Wunsch eine Zusammenfassung, eine Einkaufsliste oder einen
-   Vergleich. Private Fenster und Glimm-Seiten sammeln nie. */
+   Text, Bilder und Links von jeder Seite sammeln: Text mit gedrückter Alt-Taste markieren oder
+   markieren und die Maus kurz halten, Alt+Klick auf Bild oder Link (seite-preload.js) oder
+   Rechtsklick. Die Sammlung gehört zur Bühne und liegt als Seitenleiste rechts neben der Webseite,
+   sortiert nach Themen. Die KI macht daraus (ganz oder je Thema) eine Zusammenfassung, eine
+   Einkaufsliste oder einen Vergleich. Private Fenster und Glimm-Seiten sammeln nie. */
+const FUNKEN_BREITE = 340;
+let funkenThemen = [];       // [{ id, name, bereich }] in Anzeige-Reihenfolge
+let funkenZiel = {};         // { bereich: themaId } – dorthin fallen neue Funken ('' = ohne Thema)
+function themaGibt(id, b) { return !!funkenThemen.find((t) => t.id === id && t.bereich === b); }
+function pruefeThemen(liste) {
+  const ids = new Set();
+  return (Array.isArray(liste) ? liste : []).filter((t) => t && /^t[0-9a-z]{1,14}$/.test(String(t.id)) && !ids.has(t.id) && ids.add(t.id))
+    .slice(0, 60).map((t) => ({ id: t.id, name: String(t.name || 'Thema').trim().slice(0, 40) || 'Thema', bereich: String(t.bereich || 'privat') }));
+}
+function funkenSichtbar() {
+  const f = aktuellesF;
+  if (!f || f.privat || !einst.funkenAn || !einst.funkenOffen || vollbildTab !== null || !fenster) return false;
+  const t = tabs.get(aktiv);
+  return !(t && t.intern === 'willkommen' && !uebersicht);
+}
+function funkenSchalten(an) {
+  einst.funkenOffen = typeof an === 'boolean' ? an : !einst.funkenOffen;
+  alleFenster(() => ordneAn());
+  meldeZustand(); merke();
+}
+function funkenPaket(b) {
+  return { liste: funkenDerBuehne(b), themen: funkenThemen.filter((t) => t.bereich === b), ziel: themaGibt(funkenZiel[b], b) ? funkenZiel[b] : '' };
+}
 const FUNKEN_MAX = 200;
 const FUNKEN_ARTEN = ['text', 'bild', 'link'];
 let funkenListe = [];        // [{ id, art, text, ziel, url, titel, symbol, bild, bereich, zeit }], neueste zuerst
@@ -987,7 +1011,8 @@ function pruefeFunken(liste) {
     url: typeof f.url === 'string' && erlaubteAdresse(f.url) ? f.url : '',
     titel: String(f.titel || '').slice(0, 300),
     symbol: datenBild(f.symbol), bild: datenBild(f.bild),
-    bereich: String(f.bereich || 'privat'), zeit: Number(f.zeit) || Date.now()
+    bereich: String(f.bereich || 'privat'), zeit: Number(f.zeit) || Date.now(),
+    thema: typeof f.thema === 'string' && /^t[0-9a-z]{1,14}$/.test(f.thema) ? f.thema : ''
   })).filter((f) => f.text || f.ziel || f.bild);
 }
 function funkenDerBuehne(b) { return funkenListe.filter((f) => f.bereich === b); }
@@ -1032,7 +1057,8 @@ function funkeSammeln(tab, d) {
   }
   const f = {
     id: naechsterFunke++, art: art, text: text, ziel: ziel, url: tab.url, titel: tab.titel,
-    symbol: tab.symbol && tab.symbol.length < 30000 ? tab.symbol : '', bild: '', bereich: tab.bereich, zeit: Date.now()
+    symbol: tab.symbol && tab.symbol.length < 30000 ? tab.symbol : '', bild: '', bereich: tab.bereich, zeit: Date.now(),
+    thema: themaGibt(funkenZiel[tab.bereich], tab.bereich) ? funkenZiel[tab.bereich] : ''
   };
   funkenListe.unshift(f);
   funkenListe = funkenListe.slice(0, FUNKEN_MAX);
@@ -1057,16 +1083,17 @@ const FUNKEN_AUFTRAEGE = {
   vergleich: 'Hier sind Funken, die ich beim Surfen gesammelt habe (Produkte, Angebote oder Optionen). Vergleiche sie auf Deutsch in einer übersichtlichen Tabelle mit den wichtigsten Merkmalen (z. B. Preis, Vor- und Nachteile) und gib am Ende eine klare Empfehlung mit kurzer Begründung.',
   fragen: 'Hier sind Funken, die ich beim Surfen gesammelt habe. Ich habe eine Frage dazu.'
 };
-async function funkenKi(was) {
+async function funkenKi(was, thema) {
   const f = aktuellesF;
   if (!f || f.privat || !f.ki || !FUNKEN_AUFTRAEGE[was]) return;
-  const liste = funkenDerBuehne(bereich);
+  const liste = funkenDerBuehne(bereich).filter((x) => typeof thema !== 'string' || x.thema === thema);
   if (!liste.length) return;
   if (!f.ki.offen) kiSchalten(true);
   const senden = was !== 'fragen';
+  const themaName = typeof thema === 'string' && thema ? ((funkenThemen.find((t) => t.id === thema) || {}).name || '') : '';
   // Mit Glimm-Konnektor holt Claude sich die Funken selbst (funken_liste), sonst kommt die Liste mit
   const text = kiKonnektorBereit(f)
-    ? FUNKEN_AUFTRAEGE[was].replace(/^Hier sind Funken, die ich beim Surfen gesammelt habe/, 'Hol dir meine Funken aus Glimm (funken_liste). Das sind Dinge, die ich beim Surfen gesammelt habe') + (senden ? '' : ' ')
+    ? FUNKEN_AUFTRAEGE[was].replace(/^Hier sind Funken, die ich beim Surfen gesammelt habe/, 'Hol dir meine Funken aus Glimm (funken_liste' + (themaName ? ', nur Thema „' + themaName + '“' : '') + '). Das sind Dinge, die ich beim Surfen gesammelt habe') + (senden ? '' : ' ')
     : FUNKEN_AUFTRAEGE[was] + '\n\n' + funkenText(liste) + (senden ? '' : '\n\n');
   nimm(f);
   await ki.gib(f, text, senden);
@@ -1081,7 +1108,7 @@ ipcMain.on('funke', (ereignis, d) => {
 });
 ipcMain.handle('funke-info', (ereignis) => {
   const tab = tabVonInhalt(ereignis.sender.id);
-  return { an: !!(tab && !tab.privat && !tab.intern && einst.funkenAn), blase: einst.funkenBlase !== false };
+  return { an: !!(tab && !tab.privat && !tab.intern && einst.funkenAn), halten: einst.funkenHalten !== false };
 });
 
 /* ---------- Bühnen anlegen, ändern, löschen ---------- */
@@ -1125,6 +1152,8 @@ function buehneWeg(id) {
   alleFenster(() => { reihenfolge.filter((t) => tabs.get(t).bereich === id).forEach((t) => schliesse(t)); });
   einst.buehnen = einst.buehnen.filter((b) => b.id !== id);
   funkenListe = funkenListe.filter((g) => g.bereich !== id);
+  funkenThemen = funkenThemen.filter((t) => t.bereich !== id);
+  delete funkenZiel[id];
   delete farben[id];
   delete zuletztAktiv[id];
   meldeZustand(); merke();
@@ -1296,7 +1325,7 @@ function rahmen() {
   const seitlich = l.tabs === 'seitlich';
   const leiste = seitlich ? 252 : (l.breite === 'breit' ? 196 : LINKS);
   const y = seitlich ? 54 : OBEN;
-  return { leiste: leiste, y: y, x: l.seite === 'rechts' ? RAND : leiste, ki: kiSichtbar() ? ki.breite() + RAND : 0 };
+  return { leiste: leiste, y: y, x: l.seite === 'rechts' ? RAND : leiste, ki: (kiSichtbar() ? ki.breite() + RAND : 0) + (funkenSichtbar() ? FUNKEN_BREITE + RAND : 0) };
 }
 
 /* ---------- KI-Seite (ki.js) ----------
@@ -1586,6 +1615,7 @@ function zustand() {
     bereiche: buehnen().map((b) => ({ id: b.id, name: b.name, farbe: farben[b.id] || ERSTE_BUEHNE.farbe, design: B(b.id).design, eigeneFarbe: B(b.id).eigeneFarbe, eigeneLogins: !!b.eigeneLogins, tabs: [...tabs.values()].filter((t) => t.bereich === b.id && !t.privat).length })),
     funken: aktuellesF && aktuellesF.privat ? 0 : funkenDerBuehne(bereich).length,
     funkenStand: funkenStand + ':' + bereich,
+    funkenLeiste: { offen: funkenSichtbar(), breite: FUNKEN_BREITE },
     aktiv: aktiv,
     uebersicht: uebersicht,
     ueberlagert: ueberlagert,
@@ -1597,7 +1627,7 @@ function zustand() {
     laden: (() => { const t = tabs.get(aktiv); return !!(t && t.laedt && !t.intern); })(),
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, konnektorFern: einst.konnektorFern, konnektorAus: einst.konnektorAus, paare: einst.paare, funkenAn: einst.funkenAn, funkenBlase: einst.funkenBlase, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki, start: einst.start },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, konnektorFern: einst.konnektorFern, konnektorAus: einst.konnektorAus, paare: einst.paare, funkenAn: einst.funkenAn, funkenHalten: einst.funkenHalten, funkenOffen: einst.funkenOffen, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki, start: einst.start },
     wetter: einst.start.wetter ? wetterStand : null,
     teilung: uebersicht ? null : teilungStand(),
     konnektor: konnektorStand(),
@@ -1683,6 +1713,8 @@ function speichere() {
     einst: einst,
     geschlossen: geschlossen,
     funken: funkenListe,
+    funkenThemen: funkenThemen,
+    funkenZiel: funkenZiel,
     wetter: wetterStand,
     fenster: [...fensterListe.values()].filter((f) => f.win && !f.win.isDestroyed() && !f.privat).map((f) => ({
       bounds: f.win.getNormalBounds(),
@@ -1744,11 +1776,15 @@ function ladeSitzung() {
     if (Array.isArray(daten.einst.buehnen)) einst.buehnen = pruefeBuehnen(daten.einst.buehnen);
     if (typeof daten.einst.buehneName === 'string') einst.buehneName = daten.einst.buehneName.trim().slice(0, 30);
     if (typeof daten.einst.funkenAn === 'boolean') einst.funkenAn = daten.einst.funkenAn;
-    if (typeof daten.einst.funkenBlase === 'boolean') einst.funkenBlase = daten.einst.funkenBlase;
+    if (typeof daten.einst.funkenHalten === 'boolean') einst.funkenHalten = daten.einst.funkenHalten;
+    if (typeof daten.einst.funkenOffen === 'boolean') einst.funkenOffen = daten.einst.funkenOffen;
   }
   einst.buehnen.forEach((b) => { farben[b.id] = farben[b.id] || '#8FB8FF'; });
   if (daten && daten.farben) buehnen().forEach((b) => { if (FARBMUSTER.test(daten.farben[b.id] || '')) farben[b.id] = daten.farben[b.id]; });
   if (daten && Array.isArray(daten.funken)) funkenListe = pruefeFunken(daten.funken);
+  if (daten && Array.isArray(daten.funkenThemen)) funkenThemen = pruefeThemen(daten.funkenThemen);
+  if (daten && daten.funkenZiel && typeof daten.funkenZiel === 'object') Object.keys(daten.funkenZiel).forEach((b) => { if (themaGibt(daten.funkenZiel[b], b)) funkenZiel[b] = daten.funkenZiel[b]; });
+  funkenListe.forEach((f) => { if (f.thema && !themaGibt(f.thema, f.bereich)) f.thema = ''; });
   if (daten && typeof daten.blockerAn === 'boolean') blockerAn = daten.blockerAn;
   if (daten && daten.wetter && typeof daten.wetter === 'object' && Number.isFinite(daten.wetter.temp)) wetterStand = daten.wetter;
   if (daten && daten.einst) {
@@ -2066,12 +2102,53 @@ function befehl(typ, d) {
       wechsleBereich(l[(l.indexOf(bereich) + (d && d.richtung < 0 ? -1 : 1) + l.length) % l.length]);
       break;
     }
-    case 'funkenHolen': if (aktuellesF) aktuellesF.win.webContents.send('funken', aktuellesF.privat ? [] : funkenDerBuehne(bereich)); break;
+    case 'funkenHolen': if (aktuellesF) aktuellesF.win.webContents.send('funken', aktuellesF.privat ? { liste: [], themen: [], ziel: '' } : funkenPaket(bereich)); break;
+    case 'funkenLeiste': funkenSchalten(d && typeof d.an === 'boolean' ? d.an : undefined); break;
+    case 'funkeThema': {
+      // Funken in ein Thema ziehen, optional vor einen anderen Funken (Reihenfolge = Liste, neueste oben)
+      const f = d && funkenListe.find((x) => x.id === d.id && x.bereich === bereich);
+      if (!f) break;
+      const thema = typeof d.thema === 'string' && (d.thema === '' || themaGibt(d.thema, bereich)) ? d.thema : f.thema;
+      f.thema = thema;
+      const vor = d.vor ? funkenListe.find((x) => x.id === d.vor && x !== f) : null;
+      if (vor) { funkenListe = funkenListe.filter((x) => x !== f); funkenListe.splice(funkenListe.indexOf(vor), 0, f); }
+      funkenGeaendert();
+      break;
+    }
+    case 'themaNeu': {
+      const name = String((d && d.name) || '').trim().slice(0, 40) || 'Neues Thema';
+      const wunsch = d && typeof d.id === 'string' && /^t[0-9a-z]{1,14}$/.test(d.id) && !funkenThemen.some((x) => x.id === d.id) ? d.id : '';
+      const t = { id: wunsch || 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: name, bereich: bereich };
+      funkenThemen.push(t);
+      funkenZiel[bereich] = t.id;
+      if (d && d.funke) { const f = funkenListe.find((x) => x.id === d.funke); if (f) f.thema = t.id; }
+      funkenGeaendert();
+      break;
+    }
+    case 'themaName': { const t = d && funkenThemen.find((x) => x.id === d.id); if (t && String(d.name || '').trim()) { t.name = String(d.name).trim().slice(0, 40); funkenGeaendert(); } break; }
+    case 'themaWeg': {
+      if (!d) break;
+      funkenListe.forEach((f) => { if (f.thema === d.id) f.thema = ''; });
+      funkenThemen = funkenThemen.filter((t) => t.id !== d.id);
+      if (funkenZiel[bereich] === d.id) delete funkenZiel[bereich];
+      funkenGeaendert();
+      break;
+    }
+    case 'themaSchieben': {
+      const i = d ? funkenThemen.findIndex((t) => t.id === d.id) : -1;
+      const j = d && d.vor ? funkenThemen.findIndex((t) => t.id === d.vor) : -1;
+      if (i < 0) break;
+      const [t] = funkenThemen.splice(i, 1);
+      if (j < 0) funkenThemen.push(t); else funkenThemen.splice(funkenThemen.findIndex((x) => x.id === d.vor), 0, t);
+      funkenGeaendert();
+      break;
+    }
+    case 'funkenZiel': if (d && (d.thema === '' || themaGibt(d.thema, bereich))) { funkenZiel[bereich] = d.thema; funkenGeaendert(); } break;
     case 'funkeWeg': if (d) { funkenListe = funkenListe.filter((g) => g.id !== d.id); funkenGeaendert(); } break;
     case 'funkenLeeren': funkenListe = funkenListe.filter((g) => g.bereich !== bereich); funkenGeaendert(); break;
-    case 'funkenKi': if (d) funkenKi(d.was); break;
-    case 'funkenAn': einst.funkenAn = !einst.funkenAn; meldeZustand(); merke(); break;
-    case 'funkenBlase': einst.funkenBlase = !einst.funkenBlase; meldeZustand(); merke(); break;
+    case 'funkenKi': if (d) funkenKi(d.was, d.thema); break;
+    case 'funkenAn': einst.funkenAn = !einst.funkenAn; alleFenster(() => ordneAn()); meldeZustand(); merke(); break;
+    case 'funkenHalten': einst.funkenHalten = !einst.funkenHalten; meldeZustand(); merke(); break;
     // Startseite: Teile an/aus, Name für den Gruß, Ort fürs Wetter
     case 'startTeil':
       if (d && START_TEILE.includes(d.teil)) {
@@ -2907,7 +2984,7 @@ function syncLies() {
       startseite: einst.start,
       paare: einst.paare,
       // Bühnen mit Design, Apps und Favoriten (Tabs bleiben auf jedem PC für sich)
-      buehnen: { name: einst.buehneName, liste: einst.buehnen, funkenAn: einst.funkenAn, funkenBlase: einst.funkenBlase, farben: Object.fromEntries(einst.buehnen.map((b) => [b.id, farben[b.id]])) }
+      buehnen: { name: einst.buehneName, liste: einst.buehnen, funkenAn: einst.funkenAn, funkenHalten: einst.funkenHalten, farben: Object.fromEntries(einst.buehnen.map((b) => [b.id, farben[b.id]])) }
     },
     lesezeichen: einst.lesezeichen,
     ordner: einst.ordner
@@ -2944,7 +3021,7 @@ function syncUebernimm(r) {
     einst.buehnen = pruefeBuehnen(bu.liste);
     if (typeof bu.name === 'string') einst.buehneName = bu.name.trim().slice(0, 30);
     if (typeof bu.funkenAn === 'boolean') einst.funkenAn = bu.funkenAn;
-    if (typeof bu.funkenBlase === 'boolean') einst.funkenBlase = bu.funkenBlase;
+    if (typeof bu.funkenHalten === 'boolean') einst.funkenHalten = bu.funkenHalten;
     einst.buehnen.forEach((b) => { const f = bu.farben && bu.farben[b.id]; farben[b.id] = FARBMUSTER.test(String(f || '')) ? f : (farben[b.id] || '#8FB8FF'); });
     // Auf einem anderen PC gelöschte Bühne: ihre Tabs ziehen auf die erste Bühne um
     tabs.forEach((t) => { if (!t.privat && !gibtBuehne(t.bereich)) t.bereich = 'privat'; });

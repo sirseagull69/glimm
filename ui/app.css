@@ -1415,10 +1415,10 @@ body.ruhig #ki, body.ruhig .ki-wahl, body.ruhig .ki-reihe.frisch .ki-wahl { anim
    Knopf in der Adresszeile (Zahl als Punkt wie bei „Alle Tabs“), Sammlung klappt darunter auf.
    Leer ist der Knopf ruhig und grau, mit Funken glimmt er in der Akzentfarbe. */
 .ib.funkenk { position: relative; color: var(--leise); }
-.ib.funkenk:not(.leer) { color: var(--at); }
+.ib.funkenk:not(.fkleer) { color: var(--at); }
 .funkenbild { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border-radius: 50%; position: relative; }
 .funkenbild .ic { width: 17px; height: 17px; position: relative; }
-.funkenk:not(.leer) .funkenbild::before { content: ""; position: absolute; inset: -3px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--a) 38%, transparent), transparent 68%); animation: funkenglimmen 3.2s ease-in-out infinite; }
+.funkenk:not(.fkleer) .funkenbild::before { content: ""; position: absolute; inset: -3px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--a) 38%, transparent), transparent 68%); animation: funkenglimmen 3.2s ease-in-out infinite; }
 @keyframes funkenglimmen { 0%, 100% { opacity: .35; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.1); } }
 .funkenzahl { position: absolute; right: 2px; top: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--a); color: #FFFFFF; font-size: 10.5px; font-weight: 700; line-height: 16px; text-align: center; box-sizing: border-box; }
 .funkenzahl:empty { display: none; }
@@ -1428,22 +1428,30 @@ body.ruhig #ki, body.ruhig .ki-wahl, body.ruhig .ki-reihe.frisch .ki-wahl { anim
 .funkenkorn { position: fixed; z-index: 220; width: 10px; height: 10px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, #FFF3D6, var(--a) 55%, var(--a2)); box-shadow: 0 0 12px var(--a), 0 0 24px color-mix(in srgb, var(--a) 60%, transparent); }
 
-/* Die Sammlung */
-.funkenmenue { width: 380px; padding: 8px; }
+/* Gemeinsame Teile (Leiste, Übersicht, Bühnen-Menü) */
 .gkopf { display: flex; align-items: center; gap: 10px; padding: 6px 8px 10px; }
-.funkenmenue .gkopf { padding-right: 4px; }
-.gkopf .funkenbild.gross { width: 34px; height: 34px; flex: none; color: var(--at); background: radial-gradient(circle, color-mix(in srgb, var(--a) 30%, transparent), transparent 72%); }
-.gkopf .funkenbild.gross .ic { width: 21px; height: 21px; }
 .gkopf b { display: block; font-family: var(--schrift-kopf); font-weight: 700; font-size: 15px; }
 .gkopf small { display: block; color: var(--leise); font-size: 12px; }
-.funkenmenue .gkopf small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.gkopf .ib.klein { flex: none; }
 .gtext { flex: 1; min-width: 0; }
 .gtext b { display: block; font-family: var(--schrift); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gtext small { display: block; color: var(--leise); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fliste { max-height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
-.fein { height: auto; min-height: 50px; padding: 8px 8px; align-items: flex-start; gap: 10px; transition: background .15s var(--weich), opacity .2s var(--weich), transform .2s var(--weich); }
-.fein.geht { opacity: 0; transform: translateX(10px); }
+.fschritt { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 1.45; color: var(--leise); text-align: left; }
+.fschritt b { color: var(--text); font-weight: 600; }
+.fschritt kbd { font: 600 11.5px/1 var(--schrift); padding: 3px 6px; border-radius: var(--r2); background: var(--flaeche3); color: var(--text); border: 1px solid var(--linie2); }
+.fschritt i { width: 22px; height: 22px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--at); background: color-mix(in srgb, var(--a) 14%, transparent); }
+.fkikopf { display: flex; align-items: center; gap: 7px; padding: 0 2px 8px; font-size: 12px; font-weight: 600; color: var(--leise); }
+.fkikopf .kilogo { width: 16px; height: 16px; }
+.fkikopf .ic { width: 14px; height: 14px; color: var(--at); }
+.fkiraster { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.fkiknopf { height: 36px; padding: 0 12px; border-radius: var(--r4); display: flex; align-items: center; gap: 8px; background: var(--flaeche2); color: var(--text); font-size: 13px; font-weight: 600; font-family: var(--schrift);
+  transition: background .15s var(--weich), transform .15s var(--weich), color .15s var(--weich); }
+.fkiknopf .ic { width: 15px; height: 15px; color: var(--at); flex: none; }
+.fkiknopf:hover { background: color-mix(in srgb, var(--a) 16%, var(--flaeche2)); }
+.fkiknopf:active { transform: scale(.97); }
+.fkiknopf:first-child { background: color-mix(in srgb, var(--a) 22%, var(--flaeche2)); }
+.fkiknopf:first-child:hover { background: color-mix(in srgb, var(--a) 30%, var(--flaeche2)); }
+
+/* Zeilen mit Vorschau (auch in „Was kommt daneben?“ und der Startseite) */
 .fvorne { width: 34px; height: 34px; flex: none; border-radius: var(--r3); display: flex; align-items: center; justify-content: center; background: var(--flaeche2); overflow: hidden; }
 .fvorne .ic { width: 16px; height: 16px; color: var(--at); }
 .fvorne .fav { width: 18px; height: 18px; border-radius: var(--r2); }
@@ -1453,26 +1461,93 @@ body.ruhig #ki, body.ruhig .ki-wahl, body.ruhig .ki-reihe.frisch .ki-wahl { anim
 .ftext b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fzitat { font-size: 13px; line-height: 1.4; color: var(--text); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
 .ftext small { color: var(--leise); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fein .zu { width: 22px; height: 22px; flex: none; border-radius: var(--r2); display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity .15s var(--weich), background .15s var(--weich); }
-.fein:hover .zu { opacity: .6; }
-.fein .zu:hover { opacity: 1; background: var(--flaeche3); }
-.fein .zu .ic { width: 12px; height: 12px; color: var(--text); }
 .fleer { display: flex; flex-direction: column; gap: 8px; padding: 2px 8px 10px; }
-.fschritt { display: flex; align-items: center; gap: 10px; font-size: 13px; line-height: 1.4; color: var(--leise); }
-.fschritt b { color: var(--text); font-weight: 600; }
-.fschritt i { width: 22px; height: 22px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 11.5px; font-weight: 700; color: var(--at); background: color-mix(in srgb, var(--a) 14%, transparent); }
-.fki { border-top: 1px solid var(--linie2); margin-top: 6px; padding: 10px 4px 2px; }
-.fkikopf { display: flex; align-items: center; gap: 7px; padding: 0 4px 8px; font-size: 12px; font-weight: 600; color: var(--leise); }
-.fkikopf .kilogo { width: 16px; height: 16px; }
-.fkikopf .ic { width: 14px; height: 14px; color: var(--at); }
-.fkiraster { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.fkiknopf { height: 38px; padding: 0 12px; border-radius: var(--r4); display: flex; align-items: center; gap: 8px; background: var(--flaeche2); color: var(--text); font-size: 13px; font-weight: 600; font-family: var(--schrift);
-  transition: background .15s var(--weich), transform .15s var(--weich), color .15s var(--weich); }
-.fkiknopf .ic { width: 15px; height: 15px; color: var(--at); flex: none; }
-.fkiknopf:hover { background: color-mix(in srgb, var(--a) 16%, var(--flaeche2)); }
-.fkiknopf:active { transform: scale(.97); }
-.fkiknopf:first-child { background: color-mix(in srgb, var(--a) 22%, var(--flaeche2)); }
-.fkiknopf:first-child:hover { background: color-mix(in srgb, var(--a) 30%, var(--flaeche2)); }
+
+/* ---------- Funken-Leiste ----------
+   Karte rechts außen (neben der KI-Seite), gleiche Ecken und Linien wie #ki. main.js zieht ihre Breite
+   (--fl-b) plus Rand von der Webseite ab. Themen sind Abschnitte, Funken sind Karten, alles ziehbar. */
+#funkenleiste { display: none; }
+body.fl-an #funkenleiste { display: flex; flex-direction: column; flex: none; width: var(--fl-b, 340px); margin: 0 12px 12px 0; border-radius: var(--r8); background: var(--flaeche); border: 1px solid var(--linie2); overflow: hidden; animation: kiauf .45s var(--weich) both; }
+body.l-rechts #funkenleiste { order: 1; }
+body.l-rechts #ki { order: 2; }
+body.l-rechts #inhalt { order: 3; }
+body.l-rechts.fl-an #funkenleiste { margin: 0 0 12px 12px; animation-name: kiaufl; }
+body.einrichtung #funkenleiste, body.vollbild #funkenleiste { display: none !important; }
+body.ruhig #funkenleiste { animation: none; }
+.ib.funkenk { width: 36px; height: 36px; align-self: center; flex: none; }
+.ib.funkenk.an { background: color-mix(in srgb, var(--a) 16%, transparent); color: var(--at); }
+.flkopf { height: 56px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; border-bottom: 1px solid var(--linie2); }
+.flkopf .funkenbild.gross { width: 32px; height: 32px; flex: none; color: var(--at); background: radial-gradient(circle, color-mix(in srgb, var(--a) 30%, transparent), transparent 72%); }
+.flkopf .funkenbild.gross .ic { width: 20px; height: 20px; }
+.fltitel { flex: 1; min-width: 0; }
+.fltitel b { display: block; font-family: var(--schrift-kopf); font-weight: 700; font-size: 15px; }
+.fltitel small { display: block; color: var(--leise); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.flkopf .ib.klein { flex: none; }
+.flneu { height: 30px; padding: 0 10px 0 8px; border-radius: var(--r4); display: flex; align-items: center; gap: 5px; font: 600 12.5px var(--schrift); color: var(--text); background: var(--flaeche2); flex: none;
+  transition: background .15s var(--weich), transform .15s var(--weich); }
+.flneu .ic { width: 14px; height: 14px; color: var(--at); }
+.flneu:hover, .flneu.drueber { background: color-mix(in srgb, var(--a) 18%, var(--flaeche2)); }
+.flneu.drueber { transform: scale(1.06); }
+.flinhalt { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 8px 12px; display: flex; flex-direction: column; gap: 6px; }
+.flleer { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 20px 22px 40px; }
+.flleer > b { font-family: var(--schrift-kopf); font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+.flleerbild { width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--at); margin-bottom: 4px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--a) 26%, transparent), transparent 70%); animation: funkenglimmen 3.2s ease-in-out infinite; }
+.flleerbild .ic { width: 30px; height: 30px; }
+
+/* Thema */
+.fthema { border-radius: var(--r6); padding: 2px 2px 4px; transition: background .15s var(--weich), box-shadow .15s var(--weich), opacity .15s var(--weich); }
+.fthema.drueber { background: color-mix(in srgb, var(--a) 9%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--a) 45%, transparent); }
+.fthema.zieht { opacity: .4; }
+.fthkopf { height: 36px; display: flex; align-items: center; gap: 2px; padding: 0 2px 0 0; border-radius: var(--r4); }
+.fthkopf[draggable="true"] { cursor: grab; }
+.fthname { flex: 1; min-width: 0; height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 6px; border-radius: var(--r4); color: var(--text); font-family: var(--schrift); text-align: left; transition: background .15s var(--weich); }
+button.fthname:hover { background: var(--hover); }
+.fthname b { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fthname small { font-size: 11.5px; font-weight: 600; color: var(--leise); }
+input.fthname { font: 700 13px var(--schrift); background: var(--flaeche2); border: 1px solid color-mix(in srgb, var(--a) 60%, transparent); outline: none; }
+.fthpfeil { display: flex; color: var(--leise); transition: transform .2s var(--weich); }
+.fthpfeil .ic { width: 14px; height: 14px; }
+.fthpfeil.zu { transform: rotate(-90deg); }
+.fthziel { width: 26px; height: 26px; flex: none; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: background .15s var(--weich); }
+.fthziel:hover { background: var(--hover); }
+.fthziel i { width: 8px; height: 8px; border-radius: 50%; border: 1.5px solid var(--leise); box-sizing: border-box; transition: all .2s var(--weich); }
+.fthziel.an i { width: 10px; height: 10px; border: none; background: var(--a); box-shadow: 0 0 8px var(--a); }
+.fthki .ic { color: var(--at); }
+.fthliste { display: flex; flex-direction: column; gap: 6px; padding: 2px 4px 0; }
+.fthleer { height: 40px; border-radius: var(--r4); border: 1.5px dashed var(--linie2); display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--leise); }
+
+/* Funken-Karte */
+.fkarte { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: var(--r5); background: var(--flaeche2); border: 1px solid var(--linie2); cursor: pointer;
+  transition: background .15s var(--weich), transform .2s var(--weich), opacity .2s var(--weich), box-shadow .2s var(--weich); }
+.fkarte:hover { background: color-mix(in srgb, var(--text) 4%, var(--flaeche2)); }
+.fkarte:active { cursor: grabbing; }
+.fkarte.zieht { opacity: .35; transform: scale(.97); }
+.fkarte.davor { box-shadow: 0 -3px 0 -1px var(--a); }
+.fkarte.geht { opacity: 0; transform: translateX(14px); }
+.fkarte.neu { animation: funkeneu .6s var(--feder) both; }
+.fkarte.gelandet { animation: funkeland .35s var(--weich); }
+@keyframes funkeneu { 0% { opacity: 0; transform: translateY(-8px) scale(.94); box-shadow: 0 0 0 0 var(--a); } 50% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 40%, transparent); } 100% { opacity: 1; transform: none; box-shadow: 0 0 0 0 transparent; } }
+@keyframes funkeland { 0% { transform: scale(.97); } 100% { transform: none; } }
+.fkarte.art-text { padding-left: 15px; }
+.fkarte.art-text::before { content: ""; position: absolute; left: 6px; top: 11px; bottom: 11px; width: 3px; border-radius: 2px; background: var(--verlauf, var(--a)); opacity: .85; }
+.fkzitat { font-size: 13px; line-height: 1.5; color: var(--text); display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.fkbild { display: block; width: calc(100% + 24px); margin: -10px -12px 0; height: 132px; object-fit: cover; border-radius: var(--r5) var(--r5) 0 0; background: var(--flaeche3); }
+.fkbild.leer { display: flex; align-items: center; justify-content: center; height: 70px; color: var(--leise); }
+.fktitel { font-size: 13px; font-weight: 600; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fklink { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fksym { width: 30px; height: 30px; flex: none; border-radius: var(--r3); display: flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--a) 14%, transparent); color: var(--at); }
+.fksym .ic { width: 15px; height: 15px; }
+.fkfuss { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--leise); min-width: 0; }
+.fkfuss span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fkfuss .fav { width: 14px; height: 14px; flex: none; border-radius: 4px; }
+.fkfuss .fav img { width: 14px; height: 14px; }
+.fkweg { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border-radius: var(--r3); display: flex; align-items: center; justify-content: center; opacity: 0;
+  background: color-mix(in srgb, var(--flaeche) 80%, transparent); backdrop-filter: blur(6px); transition: opacity .15s var(--weich), background .15s var(--weich); }
+.fkarte:hover .fkweg, .fkarte:focus-visible .fkweg { opacity: .85; }
+.fkweg:hover { opacity: 1 !important; background: var(--flaeche3); }
+.fkweg .ic { width: 12px; height: 12px; color: var(--text); }
+.flfuss { flex: none; padding: 10px 10px 12px; border-top: 1px solid var(--linie2); background: color-mix(in srgb, var(--flaeche2) 40%, var(--flaeche)); }
 
 /* ---------- Bühnen ---------- */
 .buehnepille { padding: 0 12px 0 12px; gap: 8px; max-width: 190px; }

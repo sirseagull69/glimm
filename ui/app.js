@@ -423,7 +423,7 @@ function baue() {
   teile.kiKnopf = el('button', { klasse: 'pille kiknopf', klick: () => sende('ki') });
   teile.teilenK = el('button', { klasse: 'ib teilenk', 'aria-label': 'Geteilte Ansicht', 'aria-haspopup': 'dialog', title: 'Geteilte Ansicht: zwei Seiten nebeneinander (Strg+Umschalt+S)', klick: (e) => teilenMenue(e) }, el('span', { klasse: 'teilbild' }, el('i'), el('i')));
   teile.funkenZahl = el('span', { klasse: 'funkenzahl' });
-  teile.funkenK = el('button', { klasse: 'ib funkenk leer', 'aria-label': 'Funken', 'aria-haspopup': 'dialog', klick: (e) => funkenMenue(e) }, el('span', { klasse: 'funkenbild' }, symbol('funken')), teile.funkenZahl);
+  teile.funkenK = el('button', { klasse: 'ib funkenk fkleer', 'aria-label': 'Funken', 'aria-haspopup': 'dialog', klick: (e) => funkenMenue(e) }, el('span', { klasse: 'funkenbild' }, symbol('funken')), teile.funkenZahl);
   teile.claude = el('span', { klasse: 'pille claudepille', hidden: true, title: 'Claude bedient Glimm gerade über den Konnektor (Einstellungen › Claude)' }, symbol('funke'), 'Claude');
   teile.buehne = el('button', { klasse: 'pille buehnepille', title: 'Bühne wechseln (' + (MAC ? '⌘⌥1 … 9' : 'Strg+Umschalt+1 … 9') + ')', klick: (e) => buehnenMenue(e) });
   document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.erw, teile.claude, teile.privatHinweis, teile.update, teile.teilenK, teile.funkenK, teile.kiKnopf, teile.buehne, teile.alle, teile.fensterZeile, teile.ladebalken);
@@ -2733,28 +2733,37 @@ function funken(x, y, anzahl, weite) {
 
 /* ---------- Funken ----------
    Gesammelte Ausschnitte (Text, Bilder, Links) der aktuellen Bühne. Der Knopf in der Adresszeile
-   zeigt die Zahl, Klick öffnet die Sammlung. Die KI macht daraus eine Zusammenfassung, eine
-   Einkaufsliste oder einen Vergleich. Die Liste selbst (mit Bildvorschauen) kommt über einen
-   eigenen Kanal, nur wenn sie sich geändert hat. */
+   zeigt die Zahl und klappt rechts die Funken-Leiste auf (main.js macht ihr Platz neben der Webseite).
+   In der Leiste liegen die Funken nach Themen sortiert: Themen anlegen, umbenennen, ziehen, Funken
+   zwischen Themen ziehen. Die KI macht aus allen oder aus einem Thema eine Zusammenfassung, eine
+   Einkaufsliste oder einen Vergleich. Die Liste (mit Bildvorschauen) kommt über einen eigenen Kanal. */
 let funkenSammlung = [];
 let funkenStandVorher = '';
 let funkenZahlVorher = -1;
 let funkenBuehneVorher = '';
 const FUNKEN_AKTIONEN = [['zusammenfassen', 'zettel', 'Zusammenfassen'], ['einkaufsliste', 'haken', 'Einkaufsliste'], ['vergleich', 'raster', 'Vergleichen'], ['fragen', 'ki', 'Eigene Frage']];
-window.glimm.bei('funken', (liste) => {
-  funkenSammlung = Array.isArray(liste) ? liste : [];
+let funkenThemen = [];
+let funkenZielThema = '';
+window.glimm.bei('funken', (d) => {
+  const paket = Array.isArray(d) ? { liste: d, themen: [], ziel: '' } : (d || {});
+  funkenSammlung = Array.isArray(paket.liste) ? paket.liste : [];
+  funkenThemen = Array.isArray(paket.themen) ? paket.themen : [];
+  funkenZielThema = paket.ziel || '';
   zeichneStartFunken();
-  const offen = document.querySelector('.funkenmenue');
-  if (offen && menue && menue.knoten === offen) fuelleFunken(offen);
+  zeichneFunkenLeiste(true);
 });
 function zeichneFunken() {
   const k = teile.funkenK;
   k.hidden = !!z.privat || z.einst.funkenAn === false;
   const n = z.funken || 0;
-  k.classList.toggle('leer', !n);
+  k.classList.toggle('fkleer', !n);
   teile.funkenZahl.textContent = n ? (n > 99 ? '99+' : String(n)) : '';
-  k.title = n ? n + (n === 1 ? ' Funke' : ' Funken') + ' gesammelt – Klick öffnet die Sammlung'
-    : 'Funken: Text markieren und auf „Funke“ klicken, Bilder und Links mit ' + (MAC ? '⌥-Klick' : 'Alt+Klick') + ' sammeln';
+  const offen = !!(z.funkenLeiste && z.funkenLeiste.offen);
+  k.classList.toggle('an', offen);
+  k.setAttribute('aria-pressed', offen ? 'true' : 'false');
+  k.title = offen ? 'Funken-Leiste schließen' : n ? n + (n === 1 ? ' Funke' : ' Funken') + ' gesammelt – Klick öffnet die Leiste'
+    : 'Funken: Text mit ' + (MAC ? '⌥' : 'Alt') + ' markieren oder markieren und kurz halten, Bilder und Links mit ' + (MAC ? '⌥-Klick' : 'Alt+Klick');
+  zeichneFunkenLeiste(false);
   // Neuer Funke auf derselben Bühne: kurz auflodern
   if (funkenZahlVorher >= 0 && n > funkenZahlVorher && funkenBuehneVorher === z.bereich) funkenLodern();
   funkenZahlVorher = n;
@@ -2769,63 +2778,175 @@ function funkenLodern() {
   const r = k.querySelector('.funkenbild').getBoundingClientRect();
   if (r.width) funken(r.left + r.width / 2, r.top + r.height / 2, 8, 22);
 }
-function funkenEintrag(f, knoten) {
-  const weg = el('span', { klasse: 'zu', role: 'button', 'aria-label': 'Funken löschen', title: 'Löschen' }, symbol('x'));
-  const ziel = f.art === 'link' ? f.ziel : (f.url || f.ziel);
-  const vorne = f.art === 'bild'
-    ? (f.bild ? el('span', { klasse: 'fvorne fbild' }, el('img', { src: f.bild, alt: '', draggable: 'false' })) : el('span', { klasse: 'fvorne fsym' }, symbol('bild')))
-    : f.art === 'link' ? el('span', { klasse: 'fvorne fsym' }, symbol('kette'))
-      : el('span', { klasse: 'fvorne fquelle' }, fav({ url: f.url, titel: f.titel, symbol: f.symbol }));
-  const haupt = f.art === 'text' ? el('span', { klasse: 'fzitat', text: f.text })
-    : el('b', { text: f.text || (f.art === 'bild' ? 'Bild' : host(f.ziel)) });
-  const zeile = el('button', { klasse: 'keintrag fein art-' + f.art, title: ziel ? 'Öffnen: ' + ziel : '', klick: () => { schliesseMenue(); if (ziel) sende('neuerTab', { url: ziel }); } },
-    vorne, el('span', { klasse: 'ftext' }, haupt, el('small', { text: (host(f.url) || 'Webseite') + ' · ' + vorWann(f.zeit) })), weg);
+const ALT = MAC ? '⌥' : 'Alt';
+const funkenZu = new Set();          // eingeklappte Themen
+let funkenBekannt = null;            // ids, die schon gezeichnet wurden (neue poppen auf)
+let funkenUmbenennen = '';           // Thema, dessen Name gerade bearbeitet wird
+let funkenLeisteSig = '';
+let funkenZieht = null;              // { art: 'funke'|'thema', id }
+function funkenLeisteKnoten() { return document.getElementById('funkenleiste'); }
+function funkenMenue(e) {
+  if (e && e.stopPropagation) e.stopPropagation();
+  const offen = !!(z.funkenLeiste && z.funkenLeiste.offen);
+  sende('funkenLeiste', { an: !offen });
+  if (!offen) sende('funkenHolen');
+}
+function funkeZiel(f) { return f.art === 'link' ? f.ziel : (f.url || f.ziel); }
+function funkenKarte(f) {
+  const ziel = funkeZiel(f);
+  const weg = el('span', { klasse: 'fkweg', role: 'button', 'aria-label': 'Funken löschen', title: 'Löschen' }, symbol('x'));
+  const fuss = el('span', { klasse: 'fkfuss' }, fav({ url: f.url, titel: f.titel, symbol: f.symbol }), el('span', { text: (host(f.url) || 'Webseite') + ' · ' + vorWann(f.zeit) }));
+  let inhalt;
+  if (f.art === 'bild') inhalt = [f.bild ? el('img', { klasse: 'fkbild', src: f.bild, alt: '', draggable: 'false' }) : el('span', { klasse: 'fkbild leer' }, symbol('bild')), f.text ? el('b', { klasse: 'fktitel', text: f.text }) : null, fuss];
+  else if (f.art === 'link') inhalt = [el('span', { klasse: 'fklink' }, el('span', { klasse: 'fksym' }, symbol('kette')), el('b', { klasse: 'fktitel', text: f.text || host(f.ziel) })), el('span', { klasse: 'fkfuss' }, el('span', { text: host(f.ziel) + ' · ' + vorWann(f.zeit) }))];
+  else inhalt = [el('span', { klasse: 'fkzitat', text: f.text }), fuss];
+  const karte = el('div', { klasse: 'fkarte art-' + f.art, role: 'button', tabindex: '0', draggable: 'true', title: ziel ? 'Öffnen: ' + ziel : '', 'data-id': String(f.id) }, ...inhalt.filter(Boolean), weg);
+  karte.addEventListener('click', () => { if (ziel) sende('neuerTab', { url: ziel }); });
+  karte.addEventListener('keydown', (e) => { if (e.key === 'Enter' && ziel) sende('neuerTab', { url: ziel }); if (e.key === 'Delete') weg.click(); });
   weg.addEventListener('click', (ev) => {
     ev.stopPropagation();
     sende('funkeWeg', { id: f.id });
-    funkenSammlung = funkenSammlung.filter((x) => x !== f);
-    zeile.classList.add('geht');
-    setTimeout(() => { if (knoten.isConnected) fuelleFunken(knoten); }, animiert() ? 200 : 0);
+    karte.classList.add('geht');
+    setTimeout(() => karte.remove(), animiert() ? 220 : 0);
   });
-  return zeile;
+  karte.addEventListener('dragstart', (e) => {
+    funkenZieht = { art: 'funke', id: f.id };
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', ziel || f.text || '');
+    requestAnimationFrame(() => karte.classList.add('zieht'));
+  });
+  karte.addEventListener('dragend', () => { funkenZieht = null; karte.classList.remove('zieht'); document.querySelectorAll('.fthema.drueber, .fkarte.davor').forEach((x) => x.classList.remove('drueber', 'davor')); });
+  if (funkenBekannt && !funkenBekannt.has(f.id)) karte.classList.add('neu');
+  return karte;
 }
-function fuelleFunken(knoten) {
-  const liste = funkenSammlung;
-  const n = liste.length;
-  const b = z.bereiche.find((x) => x.id === z.bereich) || z.bereiche[0];
+function themaKiMenue(e, thema, name) {
+  const kiName = z.ki ? kiGewaehlt().name : 'KI';
+  zeigeMenue(e, [
+    ...FUNKEN_AKTIONEN.map(([was, sym, text]) => [text + (thema === null ? '' : ' (' + name + ')') + ' mit ' + kiName, sym, () => sende('funkenKi', { was: was, thema: thema === null ? undefined : thema })]),
+  ]);
+}
+function themaBlock(thema, name, liste) {
+  const id = thema === null ? '' : thema;
+  const zu = funkenZu.has(id);
+  const ziel = funkenZielThema === id;
+  const echt = thema !== null && thema !== '';
+  const kopf = el('div', { klasse: 'fthkopf', draggable: echt ? 'true' : 'false' });
+  let titel;
+  if (echt && funkenUmbenennen === id) {
+    titel = el('input', { klasse: 'fthname', value: name, 'aria-label': 'Name des Themas', maxlength: '40', spellcheck: 'false' });
+    const fertig = (speichern) => { if (funkenUmbenennen !== id) return; funkenUmbenennen = ''; if (speichern && titel.value.trim() && titel.value.trim() !== name) sende('themaName', { id: id, name: titel.value.trim() }); zeichneFunkenLeiste(true); };
+    titel.addEventListener('keydown', (e) => { if (e.key === 'Enter') fertig(true); if (e.key === 'Escape') fertig(false); e.stopPropagation(); });
+    titel.addEventListener('blur', () => fertig(true));
+    titel.addEventListener('mousedown', (e) => e.stopPropagation());
+    setTimeout(() => { titel.focus(); titel.select(); }, 30);
+  } else {
+    titel = el('button', { type: 'button', klasse: 'fthname', title: zu ? 'Aufklappen' : 'Zuklappen', klick: () => { if (zu) funkenZu.delete(id); else funkenZu.add(id); zeichneFunkenLeiste(true); } },
+      el('span', { klasse: 'fthpfeil' + (zu ? ' zu' : '') }, symbol('ab')), el('b', { text: name }), el('small', { text: String(liste.length) }));
+    if (echt) titel.addEventListener('dblclick', () => { funkenUmbenennen = id; zeichneFunkenLeiste(true); });
+  }
+  kopf.append(...[titel,
+    el('button', { type: 'button', klasse: 'fthziel' + (ziel ? ' an' : ''), 'aria-pressed': ziel ? 'true' : 'false', title: ziel ? 'Neue Funken landen hier' : 'Neue Funken hier sammeln', klick: () => sende('funkenZiel', { thema: id }) }, el('i')),
+    liste.length ? el('button', { type: 'button', klasse: 'ib klein fthki', 'aria-label': 'KI für dieses Thema', title: 'Mit der KI: Zusammenfassen, Einkaufsliste, Vergleich', klick: (e) => themaKiMenue(e, id, name) }, symbol('ki')) : null,
+    echt ? el('button', { type: 'button', klasse: 'ib klein', 'aria-label': 'Thema bearbeiten', title: 'Umbenennen oder löschen', klick: (e) => zeigeMenue(e, [
+      ['Umbenennen', 'stift', () => { funkenUmbenennen = id; zeichneFunkenLeiste(true); }],
+      ['Thema löschen (Funken bleiben)', 'muell', () => sende('themaWeg', { id: id }), true]]) }, symbol('mehr')) : null].filter(Boolean));
+  const karten = el('div', { klasse: 'fthliste' }, ...(zu ? [] : liste.map(funkenKarte)));
+  if (!zu && !liste.length) karten.append(el('div', { klasse: 'fthleer', text: echt ? 'Funken hierher ziehen' : 'Leer' }));
+  const block = el('section', { klasse: 'fthema' + (zu ? ' zu' : '') + (ziel ? ' ziel' : ''), 'data-thema': id }, kopf, karten);
+  // Thema verschieben
+  kopf.addEventListener('dragstart', (e) => { if (!echt || e.target !== kopf) return; funkenZieht = { art: 'thema', id: id }; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', name); block.classList.add('zieht'); });
+  kopf.addEventListener('dragend', () => { funkenZieht = null; block.classList.remove('zieht'); });
+  // Ablegen: Funken in dieses Thema (vor die Karte unter der Maus), Thema vor dieses Thema
+  block.addEventListener('dragover', (e) => {
+    if (!funkenZieht) return;
+    if (funkenZieht.art === 'thema' && (!echt || funkenZieht.id === id)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    block.classList.add('drueber');
+    if (funkenZieht.art === 'funke') {
+      block.querySelectorAll('.fkarte.davor').forEach((x) => x.classList.remove('davor'));
+      const vor = karteVor(karten, e.clientY);
+      if (vor) vor.classList.add('davor');
+    }
+  });
+  block.addEventListener('dragleave', (e) => { if (!block.contains(e.relatedTarget)) { block.classList.remove('drueber'); block.querySelectorAll('.fkarte.davor').forEach((x) => x.classList.remove('davor')); } });
+  block.addEventListener('drop', (e) => {
+    if (!funkenZieht) return;
+    e.preventDefault();
+    block.classList.remove('drueber');
+    if (funkenZieht.art === 'funke') {
+      const vor = karteVor(karten, e.clientY);
+      const karte = document.querySelector('#funkenleiste .fkarte[data-id="' + funkenZieht.id + '"]');
+      if (karte && vor !== karte) { karten.querySelector('.fthleer') && karten.querySelector('.fthleer').remove(); karten.insertBefore(karte, vor); karte.classList.add('gelandet'); }
+      sende('funkeThema', { id: funkenZieht.id, thema: id, vor: vor ? Number(vor.dataset.id) : 0 });
+      if (zu) { funkenZu.delete(id); }
+    } else if (funkenZieht.art === 'thema') {
+      sende('themaSchieben', { id: funkenZieht.id, vor: id });
+    }
+    funkenZieht = null;
+  });
+  return block;
+}
+function karteVor(karten, y) {
+  return [...karten.querySelectorAll('.fkarte:not(.zieht)')].find((k) => { const r = k.getBoundingClientRect(); return y < r.top + r.height / 2; }) || null;
+}
+function zeichneFunkenLeiste(frisch) {
+  const k = funkenLeisteKnoten();
+  if (!k || !z) return;
+  const offen = !!(z.funkenLeiste && z.funkenLeiste.offen) && !z.privat;
+  document.body.classList.toggle('fl-an', offen);
+  document.documentElement.style.setProperty('--fl-b', ((z.funkenLeiste && z.funkenLeiste.breite) || 340) + 'px');
+  if (!offen) { funkenLeisteSig = ''; return; }
   const kiName = z.ki ? kiGewaehlt().name : 'die KI';
-  const scroll = knoten.querySelector('.fliste');
+  const sig = JSON.stringify([funkenSammlung.map((f) => [f.id, f.thema, !!f.bild]), funkenThemen, funkenZielThema, [...funkenZu], funkenUmbenennen, kiName, z.bereich]);
+  if (!frisch && sig === funkenLeisteSig && k.childElementCount) return;
+  funkenLeisteSig = sig;
+  const scroll = k.querySelector('.flinhalt');
   const oben = scroll ? scroll.scrollTop : 0;
-  knoten.replaceChildren(...[
-    el('div', { klasse: 'gkopf' },
-      el('span', { klasse: 'funkenbild gross' }, symbol('funken')),
-      el('div', { stil: { flex: '1', minWidth: '0' } },
-        el('b', { text: 'Funken' }),
-        el('small', { text: n ? n + (n === 1 ? ' Funke' : ' Funken') + ' gesammelt' + (z.bereiche.length > 1 ? ' auf „' + b.name + '“' : '') : 'Noch nichts gesammelt' })),
-      n ? el('button', { type: 'button', klasse: 'ib klein', 'aria-label': 'Alle löschen', title: 'Alle Funken dieser Bühne löschen', klick: () => { schliesseMenue(); sende('funkenLeeren'); } }, symbol('muell')) : null,
-      el('button', { type: 'button', klasse: 'ib klein', 'aria-label': 'Funken einstellen', title: 'Funken einstellen', klick: () => { schliesseMenue(); sende('seite', { name: 'einstellungen' }); } }, symbol('zahnrad'))),
-    n ? el('div', { klasse: 'fliste scroll' }, ...liste.map((f) => funkenEintrag(f, knoten)))
-      : el('div', { klasse: 'fleer' },
-        el('div', { klasse: 'fschritt' }, el('i', { text: '1' }), el('span', {}, 'Text markieren, dann auf ', el('b', { text: 'Funke' }), ' klicken')),
-        el('div', { klasse: 'fschritt' }, el('i', { text: '2' }), el('span', {}, 'Bilder und Links: ', el('b', { text: MAC ? '⌥-Klick' : 'Alt+Klick' }), ' oder Rechtsklick')),
-        el('div', { klasse: 'fschritt' }, el('i', { text: '3' }), el('span', { text: kiName + ' macht daraus eine Zusammenfassung, eine Einkaufsliste oder einen Vergleich' }))),
-    n ? el('div', { klasse: 'fki' },
-      el('div', { klasse: 'fkikopf' }, z.ki ? kiLogo(kiGewaehlt(), 14) : symbol('ki'), el('span', { text: 'Mit ' + kiName })),
-      el('div', { klasse: 'fkiraster' }, ...FUNKEN_AKTIONEN.map(([was, sym, name]) =>
-        el('button', { type: 'button', klasse: 'fkiknopf', klick: () => { schliesseMenue(); sende('funkenKi', { was: was }); } }, symbol(sym), el('span', { text: name }))))) : null].filter(Boolean));
-  const neu = knoten.querySelector('.fliste');
+  const n = funkenSammlung.length;
+  const b = z.bereiche.find((x) => x.id === z.bereich) || z.bereiche[0];
+  const neuesThema = (funke) => {
+    const id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    funkenUmbenennen = id;
+    sende('themaNeu', { id: id, name: 'Neues Thema', funke: funke || undefined });
+  };
+  const plus = el('button', { type: 'button', klasse: 'flneu', title: 'Neues Thema (Funken hierher ziehen legt sie gleich hinein)', klick: () => neuesThema() }, symbol('plus'), el('span', { text: 'Thema' }));
+  plus.addEventListener('dragover', (e) => { if (funkenZieht && funkenZieht.art === 'funke') { e.preventDefault(); plus.classList.add('drueber'); } });
+  plus.addEventListener('dragleave', () => plus.classList.remove('drueber'));
+  plus.addEventListener('drop', (e) => { if (!funkenZieht || funkenZieht.art !== 'funke') return; e.preventDefault(); plus.classList.remove('drueber'); neuesThema(funkenZieht.id); funkenZieht = null; });
+  const kopf = el('div', { klasse: 'flkopf' },
+    el('span', { klasse: 'funkenbild gross' }, symbol('funken')),
+    el('div', { klasse: 'fltitel' }, el('b', { text: 'Funken' }), el('small', { text: n ? n + (n === 1 ? ' Funke' : ' Funken') + (z.bereiche.length > 1 ? ' · ' + b.name : '') : 'Noch leer' + (z.bereiche.length > 1 ? ' · ' + b.name : '') })),
+    plus,
+    el('button', { type: 'button', klasse: 'ib klein', 'aria-label': 'Mehr', title: 'Mehr', klick: (e) => zeigeMenue(e, [
+      ['Funken-Einstellungen', 'zahnrad', () => sende('seite', { name: 'einstellungen' })],
+      n ? ['Alle Funken dieser Bühne löschen', 'muell', () => sende('funkenLeeren'), true] : null]) }, symbol('mehr')),
+    el('button', { type: 'button', klasse: 'ib klein', 'aria-label': 'Leiste schließen', title: 'Schließen', klick: () => sende('funkenLeiste', { an: false }) }, symbol('x')));
+  let inhalt;
+  if (!n && !funkenThemen.length) {
+    inhalt = el('div', { klasse: 'flleer' },
+      el('div', { klasse: 'flleerbild' }, symbol('funken')),
+      el('b', { text: 'Sammle, was dir auffällt' }),
+      el('div', { klasse: 'fschritt' }, el('i', { text: '1' }), el('span', {}, 'Text mit ', el('kbd', { text: ALT }), ' markieren – oder markieren und die Maus kurz ', el('b', { text: 'halten' }))),
+      el('div', { klasse: 'fschritt' }, el('i', { text: '2' }), el('span', {}, 'Bilder und Links: ', el('kbd', { text: ALT }), ' + Klick oder Rechtsklick')),
+      el('div', { klasse: 'fschritt' }, el('i', { text: '3' }), el('span', { text: 'Ordne sie in Themen und lass ' + kiName + ' daraus eine Zusammenfassung, Einkaufsliste oder einen Vergleich machen' })));
+  } else {
+    const bloecke = funkenThemen.map((t) => themaBlock(t.id, t.name, funkenSammlung.filter((f) => f.thema === t.id)));
+    const ohne = funkenSammlung.filter((f) => !f.thema || !funkenThemen.some((t) => t.id === f.thema));
+    if (ohne.length || !funkenThemen.length || funkenZielThema === '') bloecke.push(themaBlock('', funkenThemen.length ? 'Ohne Thema' : 'Alle Funken', ohne));
+    inhalt = el('div', { klasse: 'flinhalt scroll' }, ...bloecke);
+  }
+  const fuss = n ? el('div', { klasse: 'flfuss' },
+    el('div', { klasse: 'fkikopf' }, z.ki ? kiLogo(kiGewaehlt(), 14) : symbol('ki'), el('span', { text: 'Alle Funken mit ' + kiName })),
+    el('div', { klasse: 'fkiraster' }, ...FUNKEN_AKTIONEN.map(([was, sym, name]) =>
+      el('button', { type: 'button', klasse: 'fkiknopf', klick: () => sende('funkenKi', { was: was }) }, symbol(sym), el('span', { text: name }))))) : null;
+  k.replaceChildren(...[kopf, inhalt, fuss].filter(Boolean));
+  const neu = k.querySelector('.flinhalt');
   if (neu) neu.scrollTop = oben;
-}
-function funkenMenue(e) {
-  e.stopPropagation();
-  if (menue && menue.knoten.classList.contains('funkenmenue')) { schliesseMenue(); return; }
-  sende('funkenHolen');
-  const knoten = el('div', { klasse: 'kmenue funkenmenue', role: 'dialog', 'aria-label': 'Funken' });
-  fuelleFunken(knoten);
-  const r = teile.funkenK.getBoundingClientRect();
-  document.body.append(knoten);
-  const breite = knoten.offsetWidth || 380;
-  oeffneSchwebend({ preventDefault() {}, stopPropagation() {}, clientX: Math.max(8, r.right - breite), clientY: r.bottom + 8 }, knoten);
+  // Neue Funken: kurz aufglühen lassen (nur, wenn die Leiste schon offen war)
+  const neue = k.querySelectorAll('.fkarte.neu');
+  if (neue.length && funkenBekannt) neue.forEach((x) => { const r = x.getBoundingClientRect(); if (r.width && animiert()) funken(r.left + 24, r.top + 18, 6, 18); });
+  funkenBekannt = new Set(funkenSammlung.map((f) => f.id));
 }
 
 /* ---------- Geteilte Ansicht: zwei Seiten nebeneinander in einem Tab ----------
@@ -3386,8 +3507,8 @@ function spieleUmbau(b) {
 // Einstellungen: Karten für Funken und Bühnen
 function karteFunken(schalter) {
   return karte('Funken',
-    zeile('Funken sammeln', 'Text, Bilder und Links von jeder Seite in eine Sammlung legen: Text markieren und auf „Funke“ klicken, Bilder und Links mit ' + (MAC ? '⌥-Klick' : 'Alt+Klick') + ' oder Rechtsklick. Die KI macht daraus eine Zusammenfassung, eine Einkaufsliste oder einen Vergleich. Jede Bühne hat ihre eigene Sammlung, private Fenster sammeln nie.', schalter(z.einst.funkenAn !== false, 'funkenAn', 'Funken sammeln')),
-    z.einst.funkenAn !== false ? zeile('Blase beim Markieren', 'Zeigt über markiertem Text die kleine „Funke“-Blase. Ohne sie geht es weiter per Rechtsklick.', schalter(z.einst.funkenBlase !== false, 'funkenBlase', 'Blase beim Markieren')) : null);
+    zeile('Funken sammeln', 'Text, Bilder und Links von jeder Seite in deine Funken-Leiste legen: Text mit ' + (MAC ? '⌥' : 'Alt') + ' markieren oder markieren und kurz halten, Bilder und Links mit ' + (MAC ? '⌥-Klick' : 'Alt+Klick') + ' oder Rechtsklick. In der Leiste sortierst du sie in Themen, und die KI macht daraus eine Zusammenfassung, eine Einkaufsliste oder einen Vergleich. Jede Bühne hat ihre eigene Sammlung, private Fenster sammeln nie.', schalter(z.einst.funkenAn !== false, 'funkenAn', 'Funken sammeln')),
+    z.einst.funkenAn !== false ? zeile('Halten zum Sammeln', 'Text markieren und die Maus kurz still halten: ein kleiner Ring füllt sich, dann ist der Text gesammelt. Mit ' + (MAC ? '⌥' : 'Alt') + ' beim Markieren geht es sofort, auch wenn das hier aus ist.', schalter(z.einst.funkenHalten !== false, 'funkenHalten', 'Halten zum Sammeln')) : null);
 }
 function karteBuehnen() {
   const reihen = z.bereiche.map((b, i) => {
