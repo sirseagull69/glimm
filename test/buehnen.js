@@ -39,7 +39,7 @@ module.exports = function (g) {
     g.befehl('bereich', { id: 'privat' }); await w(300); await foto('zurueck1', 50); await w(2500);
     await foto('zurueck');
     g.befehl('seite', { name: 'einstellungen' }); await w(900);
-    await ui("document.querySelectorAll('.ekarte')[1].scrollIntoView({ block: 'start' })"); await w(400);
+    await ui("einstellungenZeigen('funken'); document.querySelectorAll('.ekarte')[1].scrollIntoView({ block: 'start' })"); await w(400);
     await foto('einstellungen');
     await w(1200);
     if (process.env.GLIMM_NEUSTART) {

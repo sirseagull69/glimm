@@ -61,10 +61,10 @@ module.exports = function (g) {
       g.befehl('design', { wert: 'wald' }); g.befehl('farbe', { id: 'privat', farbe: '#8EDDB0' });
       g.befehl('seite', { name: 'einstellungen' }); await w(1200);
       await ui("document.querySelector('.ekarte:nth-of-type(4)') && 1");
-      await ui("[...document.querySelectorAll('.ekarte')].find((k) => k.textContent.startsWith('Sync')).scrollIntoView({ block: 'center' }); 1"); await w(500);
+      await ui("einstellungenZeigen('sync'); [...document.querySelectorAll('.ekarte')].find((k) => k.textContent.startsWith('Sync')).scrollIntoView({ block: 'center' }); 1"); await w(500);
       await foto('sync-aus');
       g.sync.einschalten(process.env.GLIMM_WOLKE); await w(1500);
-      await ui("[...document.querySelectorAll('.ekarte')].find((k) => k.textContent.startsWith('Sync')).scrollIntoView({ block: 'center' }); 1"); await w(500);
+      await ui("einstellungenZeigen('sync'); [...document.querySelectorAll('.ekarte')].find((k) => k.textContent.startsWith('Sync')).scrollIntoView({ block: 'center' }); 1"); await w(500);
       await foto('sync-an');
       log('dateien', JSON.stringify(fs.readdirSync(process.env.GLIMM_WOLKE + '/Glimm Sync')));
     } else {
@@ -72,7 +72,7 @@ module.exports = function (g) {
       g.befehl('lesezeichen', { url: web + 'nachrichten.html', name: 'Nachrichten (Heim-PC)' });
       g.befehl('seite', { name: 'einstellungen' }); await w(1000);
       g.sync.einschalten(process.env.GLIMM_WOLKE); await w(1800);
-      await ui("[...document.querySelectorAll('.ekarte')].find((k) => k.textContent.startsWith('Sync')).scrollIntoView({ block: 'center' }); 1"); await w(500);
+      await ui("einstellungenZeigen('sync'); [...document.querySelectorAll('.ekarte')].find((k) => k.textContent.startsWith('Sync')).scrollIntoView({ block: 'center' }); 1"); await w(500);
       await foto('sync-an');
       const z = g.zustand();
       log('design', z.einst.design, 'lz', z.einst.lesezeichen.length, 'ordner', z.einst.ordner.map((o) => o.name).join(','));

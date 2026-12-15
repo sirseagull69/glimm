@@ -1496,7 +1496,7 @@ function kiMenue(x, y) {
     '-',
     ...Object.keys(ki.BREITEN).map((b) => ({ text: 'Breite: ' + { schmal: 'Schmal', mittel: 'Mittel', breit: 'Breit' }[b], sym: einst.ki.breite === b ? 'haken' : 'leiste', tu: () => { einst.ki.breite = b; alleFenster(() => ordneAn()); meldeZustand(); merke(); } })),
     '-',
-    { text: 'KI-Einstellungen', sym: 'zahnrad', tu: () => { nimm(f); oeffneSeite('einstellungen'); } },
+    { text: 'KI-Einstellungen', sym: 'zahnrad', tu: () => { nimm(f); f.win.webContents.send('springe', 'ki'); oeffneSeite('einstellungen'); } },
     { text: 'KI-Seite schließen', sym: 'x', kuerzel: 'Strg+Umschalt+K', tu: () => { nimm(f); kiSchalten(false); } }
   ]);
 }

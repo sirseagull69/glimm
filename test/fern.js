@@ -87,7 +87,7 @@ module.exports = function (g) {
 
     // Einstellungen zeigen
     g.befehl('seite', { name: 'einstellungen' }); await w(1500);
-    await g.fenster().webContents.executeJavaScript("(() => { const k = [...document.querySelectorAll('.ekarte')].find((x) => /^Claude/.test(x.querySelector('.lbl').textContent)); k.scrollIntoView({ block: 'start' }); return 1; })()");
+    await g.fenster().webContents.executeJavaScript("(() => { einstellungenZeigen('ki'); const k = [...document.querySelectorAll('.ekarte')].find((x) => /^Claude/.test(x.querySelector('.lbl').textContent)); k.scrollIntoView({ block: 'start' }); return 1; })()");
     await w(800);
     await foto('einstellungen');
     g.befehl('konnektorWerkzeug', { name: 'klicken' }); await w(800);

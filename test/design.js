@@ -30,6 +30,7 @@ module.exports = function (g) {
         await ui("(() => { const a = document.querySelector('.adr input'); a.blur(); a.dispatchEvent(new FocusEvent('blur')); return 1; })()"); await w(400);
         for (const s of ['einstellungen', 'lesezeichen', 'verlauf', 'downloads', 'erweiterungen', 'anpassen']) { g.befehl('seite', { name: s }); await w(1000); await foto(s); }
         g.befehl('seite', { name: 'einstellungen' }); await w(800);
+        await ui("einstellungenZeigen('aussehen'); 1"); await w(500);
         await ui("document.querySelector('#einstellungen').scrollTop = 99999; [...document.querySelectorAll('#einstellungen *')].forEach((x) => { if (x.scrollHeight > x.clientHeight + 20) x.scrollTop = 99999; }); 1"); await w(500);
         await foto('einstellungen-unten');
         g.befehl('uebersicht', { an: true }); await w(1000); await foto('uebersicht');
