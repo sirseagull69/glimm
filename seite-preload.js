@@ -102,3 +102,27 @@ if (window.top === window) {
     });
   } catch (e) { /* ältere Umgebung: dann eben ohne Hilfe */ }
 }
+
+// Google-Anmeldung (siehe google-anmeldung.js): Gibt sich Glimm dort als Firefox aus,
+// verraten Chrome-Merkmale im JavaScript der Seite den Schwindel. Nur auf accounts.google.*
+// und nur in dieser Art verstecken wir sie, bevor die Seite selbst etwas ausführt.
+if (/^accounts\.google\.[a-z.]+$/i.test(location.hostname)) {
+  let art = '';
+  try { art = ipcRenderer.sendSync('google-art'); } catch (e) { art = ''; }
+  if (art === 'firefox') {
+    try {
+      require('electron').contextBridge.executeInMainWorld({
+        func: () => {
+          const weg = (obj, name, wert) => {
+            try { Object.defineProperty(obj, name, { get: () => wert, configurable: true, enumerable: true }); } catch (e) { /* egal */ }
+          };
+          const N = Navigator.prototype;
+          try { delete N.userAgentData; } catch (e) { /* egal */ }
+          if ('userAgentData' in navigator) weg(N, 'userAgentData', undefined);
+          weg(N, 'vendor', '');
+          try { delete window.chrome; } catch (e) { /* egal */ }
+        }
+      });
+    } catch (e) { /* ältere Umgebung: dann nur die Kennung */ }
+  }
+}
