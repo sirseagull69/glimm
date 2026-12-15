@@ -1743,3 +1743,12 @@ body.aufbau .nochmal { animation-delay: 13.8s; }
 /* Bühnenwechsel: Kopfzeile und Funken-Karten kommen mit den Favoriten */
 body.umbau .tageskopf { animation: baufall .5s 1.3s var(--weich) both; }
 body.umbau #start .startfunken { animation: baufall .5s 1.5s var(--weich) both; }
+/* Einrichtung, Schritt „Du“: Name mit Gruß-Vorschau, Wetter-Ort */
+.ortsucher { display: flex; flex-direction: column; gap: 8px; }
+.wk-name { height: 48px; padding: 0 16px; border-radius: var(--r5); border: 1px solid var(--linie); background: var(--flaeche2); color: var(--text); font: inherit; font-size: 16px; outline: none; transition: border-color .2s var(--weich); }
+.wk-name:focus { border-color: var(--at); }
+.wk-gruss { display: flex; flex-direction: column; gap: 4px; padding: 6px 2px 0; }
+.wk-gruss b { font-family: var(--schrift-kopf); font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+.wk-wetter { display: flex; align-items: center; gap: 12px; }
+.wk-wetter .ic { width: 30px; height: 30px; flex: none; stroke-width: 1.6; color: var(--at); }
+.wk-wetter > div { display: flex; flex-direction: column; gap: 2px; }

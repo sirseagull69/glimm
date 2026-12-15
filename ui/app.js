@@ -2105,7 +2105,7 @@ const APP_VORSCHLAEGE = [
   ['YouTube', 'https://www.youtube.com'], ['Spotify', 'https://open.spotify.com'], ['Netflix', 'https://www.netflix.com'],
   ['Notion', 'https://www.notion.so'], ['GitHub', 'https://github.com'], ['Claude', 'https://claude.ai'],
 ];
-const SCHRITTE = ['Stil', 'Farben', 'Aufbau', 'Apps', 'KI', 'Fertig'];
+const SCHRITTE = ['Stil', 'Farben', 'Aufbau', 'Apps', 'KI', 'Du', 'Fertig'];
 let wSchritt = 0;
 
 // Kleine Vorschau eines Aufbaus in bestimmten Farben
@@ -2128,7 +2128,7 @@ function zeichneWillkommen() {
   const l = layout();
   const b = z.bereiche[0];
   const apps = leistenApps();
-  const sig = JSON.stringify([wSchritt, l, z.einst.design, z.einst.eigeneFarbe, b.farbe, apps.map((x) => x.url), z.ki && z.ki.einst.standard, logoStand]);
+  const sig = JSON.stringify([wSchritt, l, z.einst.design, z.einst.eigeneFarbe, b.farbe, apps.map((x) => x.url), z.ki && z.ki.einst.standard, logoStand, wSchritt === 5 ? [z.einst.start && z.einst.start.ort, z.wetter && z.wetter.ort, z.einst.start && z.einst.start.wetter] : 0]);
   if (sig === teile.wSig) return;
   teile.wSig = sig;
   const gehe = (n) => { wSchritt = Math.max(0, Math.min(SCHRITTE.length - 1, n)); teile.wSig = ''; zeichneWillkommen(); document.getElementById('willkommen').scrollTop = 0; };
@@ -2195,6 +2195,37 @@ function zeichneWillkommen() {
         el('span', { klasse: 'haken' }, symbol('haken')), el('span', { klasse: 'abild' }, kiLogo(x, 22)),
         el('span', { klasse: 'kitext' }, el('b', { text: x.name }), el('small', { klasse: 'leise', text: x.text })));
     }))];
+  } else if (wSchritt === 5) {
+    // Name für den Gruß und Ort fürs Wetter auf der Startseite
+    titel = 'Und wer bist du?';
+    unter = 'Die Startseite begrüßt dich mit Namen und zeigt das Wetter bei dir. Beides ist freiwillig und lässt sich später unter Einstellungen › Startseite ändern.';
+    const s = z.einst.start || {};
+    const w = z.wetter;
+    if (s.wetter !== false && !w) sende('wetterHolen');
+    const probe = el('div', { klasse: 'wk-gruss' });
+    const zeigeProbe = (name) => probe.replaceChildren(el('b', { text: begruessung(new Date(), name) }), el('span', { klasse: 'leise', text: tagesspruch(new Date(), w && s.wetter !== false ? w : null) }));
+    const name = el('input', { type: 'text', klasse: 'wk-name', placeholder: 'Dein Vorname', 'aria-label': 'Dein Name', spellcheck: 'false', autocomplete: 'given-name', maxlength: '30', value: s.name || '' });
+    let nameUhr = 0;
+    name.addEventListener('input', () => {
+      zeigeProbe(name.value.trim());
+      clearTimeout(nameUhr);
+      nameUhr = setTimeout(() => sende('startName', { name: name.value }), 350);
+    });
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sende('startName', { name: name.value }); gehe(wSchritt + 1); } });
+    zeigeProbe(s.name || '');
+    const wo = s.ort ? s.ort.name : (w && w.ort ? w.ort : '');
+    const wetterZeile = s.wetter === false ? el('div', { klasse: 'leise', text: 'Das Wetter ist ausgeschaltet.' })
+      : el('div', { klasse: 'wk-wetter' },
+        w && Number.isFinite(w.temp) ? symbol(wetterArt(w)[0], 'wsym') : symbol('standort'),
+        el('div', {}, el('b', { text: wo ? wo + (w && Number.isFinite(w.temp) ? ' · ' + w.temp + '° ' + wetterArt(w)[1] : '') : (w && w.fehler ? 'Wetter gerade nicht erreichbar' : 'Ort wird gesucht …') }),
+          el('span', { klasse: 'leise', text: s.ort ? 'Selbst gewählt.' : 'Ungefähr über deine Internetverbindung bestimmt. Stimmt nicht? Such einfach deine Stadt.' })));
+    inhalt = [
+      el('div', { klasse: 'wk-karte' }, el('div', { klasse: 'lbl', text: 'Wie soll Glimm dich nennen?' }), name, probe),
+      el('div', { klasse: 'wk-karte' }, el('div', { klasse: 'lbl', text: 'Wetter' }), wetterZeile,
+        s.wetter === false ? null : ortSucher(s),
+        el('div', { klasse: 'filter' }, ...[[true, 'Wetter zeigen'], [false, 'Kein Wetter']].map((o) =>
+          el('button', { klasse: 'fch' + ((s.wetter !== false) === o[0] ? ' an' : ''), text: o[1], klick: () => { if ((s.wetter !== false) !== o[0]) sende('startTeil', { teil: 'wetter' }); } }))))];
+    if (!document.activeElement || !document.activeElement.classList.contains('ortfeld')) requestAnimationFrame(() => { if (name.isConnected && !s.name) name.focus(); });
   } else {
     titel = '';
     inhalt = [el('div', { klasse: 'wk-karte wk-ende' }, logo(72, false, true),
@@ -2792,10 +2823,8 @@ function fuelleOrtwahl(k) {
           : l.map((o) => el('button', { type: 'button', klasse: 'fch', klick: () => { ortSuche = { text: '', liste: null, laeuft: false }; ortEingabe = ''; sende('ortSetzen', { ort: o }); } },
             symbol('standort'), el('span', { text: o.name + (o.land ? ' · ' + o.land : '') })))));
 }
-function karteStartseite(schalter) {
-  const s = z.einst.start || {};
-  const w = z.wetter;
-  const ortText = s.ort ? s.ort.name + (s.ort.land ? ' (' + s.ort.land + ')' : '') : 'Ungefähr' + (w && w.auto && w.ort ? ': ' + w.ort : '');
+// Stadtsuche fürs Wetter (Einstellungen und Einrichtung): Feld, „Wieder ungefähr“ und die Treffer als Chips
+function ortSucher(s) {
   // Die Einstellungen zeichnen sich bei jeder Änderung neu: Eingabe und Fokus des Suchfelds mitnehmen
   const alt = document.activeElement;
   const hatteFokus = !!(alt && alt.classList && alt.classList.contains('ortfeld'));
@@ -2809,11 +2838,18 @@ function karteStartseite(schalter) {
     const t = feld.value.trim();
     if (t.length < 2) { feld.focus(); return; }
     ortSuche = { text: t, liste: [], laeuft: true };
-    fuelleOrtwahl(ortForm.nextSibling);
+    fuelleOrtwahl(wahl);
     sende('ortSuchen', { text: t });
   });
   const wahl = el('div', { klasse: 'ortwahl filter' });
   fuelleOrtwahl(wahl);
+  return el('div', { klasse: 'ortsucher' }, ortForm, wahl);
+}
+function karteStartseite(schalter) {
+  const s = z.einst.start || {};
+  const w = z.wetter;
+  const ortText = s.ort ? s.ort.name + (s.ort.land ? ' (' + s.ort.land + ')' : '') : 'Ungefähr' + (w && w.auto && w.ort ? ': ' + w.ort : '');
+  const sucher = ortSucher(s);
   return el('section', { klasse: 'ekarte', id: 'karte-startseite' }, el('div', { klasse: 'lbl', text: 'Startseite' }), el('div', { klasse: 'ezeilen' },
     zeile('Uhr und Datum', 'Oben links auf der Startseite.', schalter(s.uhr !== false, 'startTeil', 'Uhr und Datum', { teil: 'uhr' })),
     zeile('Gruß', 'Begrüßt dich passend zur Tageszeit und hat einen kurzen Satz für heute, je nach Tag und Wetter.', schalter(s.gruss !== false, 'startTeil', 'Gruß', { teil: 'gruss' })),
@@ -2823,8 +2859,7 @@ function karteStartseite(schalter) {
         s.name ? el('button', { klasse: 'ib klein', 'aria-label': 'Namen entfernen', title: 'Namen entfernen', klick: () => sende('startName', { name: '' }) }, symbol('muell')) : null)) : null,
     zeile('Wetter', 'Oben rechts, von Open-Meteo, ganz ohne Konto. Glimm fragt höchstens alle 30 Minuten nach, und nur, wenn eine Startseite offen ist.', schalter(s.wetter !== false, 'startTeil', 'Wetter', { teil: 'wetter' })),
     s.wetter !== false ? zeile('Ort fürs Wetter', s.ort ? 'Gewählt: ' + ortText + '.' : ortText + '. Ohne eigenen Ort bestimmt Glimm die Stadt grob über deine IP-Adresse (über get.geojs.io).', null) : null,
-    s.wetter !== false ? ortForm : null,
-    s.wetter !== false ? wahl : null,
+    s.wetter !== false ? sucher : null,
     zeile('Zuletzt gesammelt', 'Deine drei neuesten Funken unter den Favoriten, ein Klick öffnet sie wieder.', schalter(s.funken !== false, 'startTeil', 'Zuletzt gesammelt', { teil: 'funken' }))));
 }
 
