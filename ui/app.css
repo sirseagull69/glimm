@@ -2136,3 +2136,13 @@ body.ruhig.ki-liest #ki .kilogo-hut.verbunden { animation: none; box-shadow: 0 0
 .ezeile.unten > .designs { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
 .ezeile.unten > .farbwahl { align-items: flex-start; }
 .ezeile.unten > .farbwahl .farben { justify-content: flex-start; max-width: none; }
+
+/* ---------- Schlafende Tabs, Leseansicht, Bild-in-Bild ---------- */
+/* Schlafende Tabs: leiser, bis man drüberfährt */
+.tab.schlaeft > :not(.zu) { opacity: .5; transition: opacity .2s var(--weich); }
+.tab.schlaeft:hover > :not(.zu) { opacity: .85; }
+/* Buch und Bild-in-Bild im Adressfeld: wie der Stern, an = Akzentfarbe mit leiser Fläche */
+.adr .lesenk.voll, .adr .pipk.voll { color: var(--at); background: color-mix(in srgb, var(--a) 16%, transparent); }
+.adr .lesenk.voll .ic, .adr .pipk.voll .ic { fill: none; animation: none; }
+.adr .pipk.voll .ic path { fill: none; }
+.fch .ic { width: 12px; height: 12px; opacity: .7; }

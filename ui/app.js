@@ -81,6 +81,8 @@ const SYMBOLE = {
   buehne: 'M3 5h18M3 19h18M5 5v14M19 5v14M5 5c1.5 4 3.8 6 7 6s5.5-2 7-6',
   ab: 'M6 9l6 6 6-6',
   teilen: 'M3.5 5.5h7.5v13H3.5zM13 5.5h7.5v13H13z',
+  buch: 'M4 5.5c2.7-1 5.3-.8 8 1 2.7-1.8 5.3-2 8-1v13c-2.7-1-5.3-.8-8 1-2.7-1.8-5.3-2-8-1zM12 6.5v13',
+  pip: 'M3.5 5.5h17v13h-17zM12.5 12h6v4.5h-6z',
 };
 const PALETTE = ['#E8603C', '#8FB8FF', '#8EDDB0', '#F5C451', '#C9A7FF'];
 const AKZENTE = [
@@ -373,7 +375,10 @@ function baue() {
     zeichneAdrKi();
     teile.adresse.focus();
   } });
-  const formular = el('form', { klasse: 'adr' }, teile.adrSymbol, teile.adresse, teile.adrKi, teile.stern, teile.chip, teile.vbox);
+  // Leseansicht und Bild-in-Bild: erscheinen nur, wo es sich lohnt (Artikel bzw. Video auf der Seite)
+  teile.lesenK = el('button', { type: 'button', klasse: 'stern lesenk', hidden: true, 'aria-label': 'Leseansicht', klick: () => sende('lesen') }, symbol('buch'));
+  teile.pipK = el('button', { type: 'button', klasse: 'stern pipk', hidden: true, 'aria-label': 'Bild-in-Bild', klick: () => sende('pip') }, symbol('pip'));
+  const formular = el('form', { klasse: 'adr' }, teile.adrSymbol, teile.adresse, teile.adrKi, teile.pipK, teile.lesenK, teile.stern, teile.chip, teile.vbox);
   teile.erw = el('div', { klasse: 'erwleiste', role: 'toolbar', 'aria-label': 'Erweiterungen' });
   formular.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -899,6 +904,8 @@ function baueTab(id) {
           : id !== z.aktiv ? (aktiverTab() && (!aktiverTab().intern || aktiverTab().intern === 'start') ? ['Neben aktuellem Tab zeigen', 'teilen', () => sende('teilen', { id: id, mit: z.aktiv })] : null)
             : ['Ansicht teilen', 'teilen', () => sende('teilen'), false, 'Strg+Umschalt+S'],
       t && /^https?:/i.test(t.url) ? ['Zu den Favoriten', 'stern', () => sende('favHinzu', { name: t.titel, url: t.url })] : null,
+      t && !t.intern && !t.schlafend && id !== z.aktiv && t.id !== (aktiverTab() || {}).partner && /^https?:/i.test(t.url) && !t.wach ? ['Schlafen legen', 'mond', () => sende('tabSchlafen', { id: id })] : null,
+      t && !t.intern && /^https?:/i.test(t.url) ? [t.wach ? 'Darf wieder schlafen' : 'Immer wach lassen', t.wach ? 'mond' : 'sonne', () => sende('wach', { id: id })] : null,
       '-',
       mehrere ? ['Andere Tabs schließen', 'x', () => sende('andereSchliessen', { id: id })] : null,
       ['Tab schließen', 'x', () => schliesseTab(id), true],
@@ -978,6 +985,7 @@ function zeichneLeiste() {
     k.el.classList.toggle('mit', mit);
     k.el.classList.toggle('paar-l', paarSeite === 'paar-l');
     k.el.classList.toggle('paar-r', paarSeite === 'paar-r');
+    k.el.classList.toggle('schlaeft', !!t.schlafend && !an);
     const sig = [an, t.laedt, t.titel, t.symbol, t.url, t.ton, t.intern, z.bereiche[0] && z.bereiche[0].farbe, t.symbol ? '' : logoStand].join('|');
     if (k.sig !== sig) {
       k.lud = k.warLaden && !t.laedt;
@@ -1005,6 +1013,12 @@ function zeichneLeiste() {
   if (teile.max2) teile.max2.replaceChildren(symbol(z.maximiert ? 'klein' : 'max'));
 }
 
+// Knopf taucht sanft auf (statt einfach dazustehen)
+function erscheine(k) {
+  if (!animiert()) return;
+  requestAnimationFrame(() => k.animate([{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: WEICH }));
+}
+
 function zeichneZeile() {
   const tab = aktiverTab();
   const b = z.bereiche.find((x) => x.id === z.bereich);
@@ -1030,6 +1044,19 @@ function zeichneZeile() {
   teile.stern.classList.toggle('voll', istLz);
   teile.stern.setAttribute('aria-pressed', istLz ? 'true' : 'false');
   teile.stern.title = tastenText(istLz ? 'Lesezeichen entfernen (Strg+D)' : 'Lesezeichen setzen (Strg+D)');
+  const webTab = !!(tab && !tab.intern && !tab.schlafend && !z.uebersicht && /^https?:/i.test(tab.url));
+  const lesenDa = webTab && layout().lesen !== false && (tab.lesbar || tab.lesen);
+  if (lesenDa && teile.lesenK.hidden) erscheine(teile.lesenK);
+  teile.lesenK.hidden = !lesenDa;
+  teile.lesenK.classList.toggle('voll', !!(tab && tab.lesen));
+  teile.lesenK.setAttribute('aria-pressed', tab && tab.lesen ? 'true' : 'false');
+  teile.lesenK.title = tastenText(tab && tab.lesen ? 'Leseansicht schließen (' + (MAC ? '⇧⌘R' : 'F9') + ')' : 'Leseansicht: nur der Text, ohne Werbung (' + (MAC ? '⇧⌘R' : 'F9') + ')');
+  const pipDa = webTab && layout().pip !== false && (tab.video || tab.pip);
+  if (pipDa && teile.pipK.hidden) erscheine(teile.pipK);
+  teile.pipK.hidden = !pipDa;
+  teile.pipK.classList.toggle('voll', !!(tab && tab.pip));
+  teile.pipK.setAttribute('aria-pressed', tab && tab.pip ? 'true' : 'false');
+  teile.pipK.title = tastenText(tab && tab.pip ? 'Bild-in-Bild beenden' : 'Video in kleinem Fenster schweben lassen (Strg+Umschalt+P)');
 
   teile.alle.className = 'ib alle' + (z.uebersicht ? ' an' : '');
   const u = z.update || {};
@@ -1440,6 +1467,7 @@ function zeichneEinstellungen() {
   const k = {
     allgemein: () => [
       karte('Beim Start', zeile('Letzte Tabs wieder öffnen', 'Beim Start sind deine Tabs wieder da. Sie laden erst, wenn du sie anklickst.', schalter(z.einst.wiederherstellen, 'wiederherstellen', 'Letzte Tabs wieder öffnen'))),
+      karteLeistung(schalter),
       karte('Suche', zeile('Suchmaschine', 'Wird benutzt, wenn du in die Adresszeile etwas anderes als eine Adresse tippst.', suche)),
       karte('Downloads', zeile('Speicherort', z.downloadOrdner, el('button', { klasse: 'knopf2', klick: () => sende('dl', { was: 'ordnerAuf' }) }, symbol('ordner'), 'Ordner öffnen')))],
     aussehen: () => [
@@ -1577,6 +1605,23 @@ function filtereKarten(karten, such, katName) {
     n += sichtbar;
   });
   return n;
+}
+
+// Karte „Tabs & Videos“: schlafende Tabs und Bild-in-Bild
+function karteLeistung(schalter) {
+  const sl = z.einst.schlafen || { an: true, nach: 30, wach: [] };
+  const st = z.schlaf || {};
+  const zeiten = el('div', { klasse: 'filter' });
+  [[5, '5 Min.'], [15, '15 Min.'], [30, '30 Min.'], [60, '1 Std.'], [120, '2 Std.'], [240, '4 Std.']].forEach((x) => {
+    zeiten.append(el('button', { klasse: 'fch' + (sl.nach === x[0] ? ' an' : ''), text: x[1], klick: () => sende('schlafen', { nach: x[0] }) }));
+  });
+  const stand = st.schlafend ? st.schlafend + (st.schlafend === 1 ? ' Tab schläft' : ' Tabs schlafen') + ' gerade' + (st.gespartMB ? ', bisher rund ' + (st.gespartMB >= 1024 ? (st.gespartMB / 1024).toFixed(1).replace('.', ',') + ' GB' : st.gespartMB + ' MB') + ' Arbeitsspeicher frei geworden.' : '.') : '';
+  const wach = (sl.wach || []).map((h) => el('button', { klasse: 'fch an', title: h + ' darf wieder schlafen', klick: () => sende('wach', { host: h }) }, h, symbol('x')));
+  return karte('Tabs & Videos',
+    zeile('Tabs schlafen legen', 'Tabs, die du eine Weile nicht angesehen hast, geben ihren Arbeitsspeicher frei. Beim Anklicken laden sie neu, Zurück-Verlauf und Scrollstelle bleiben. Tabs mit Ton, Video oder angefangener Eingabe schlafen nie.' + (stand ? ' ' + stand : ''), schalter(sl.an, 'schlafen', 'Tabs schlafen legen', { an: !sl.an })),
+    sl.an ? zeile('Schlafen nach', 'So lange muss ein Tab im Hintergrund liegen.', zeiten) : null,
+    wach.length ? zeile('Immer wach', 'Diese Seiten schlafen nie (Rechtsklick auf einen Tab › „Immer wach lassen“). Klick entfernt sie.', el('div', { klasse: 'filter' }, ...wach)) : null,
+    zeile('Video beim Tab-Wechsel schweben lassen', 'Läuft ein Video und du wechselst den Tab, spielt es in einem kleinen Fenster weiter. Zurück im Tab landet es wieder auf der Seite.', schalter(z.einst.pip && z.einst.pip.auto !== false, 'pipAuto', 'Video schweben lassen')));
 }
 
 function vorWann(zeit) {
@@ -2266,6 +2311,8 @@ function zeichneAnpassen() {
       zeile('Blocker-Anzeige', 'Zeigt, wie viel Werbung auf der Seite blockiert wurde.', schalter('blocker', 'Blocker-Anzeige')),
       zeile('„Alle Tabs“', 'Knopf für die Tab-Übersicht (Strg+Umschalt+A geht immer).', schalter('alleTabs', 'Alle Tabs')),
       zeile('Geteilte Ansicht', 'Knopf für zwei Seiten nebeneinander (Strg+Umschalt+S und Tab auf Tab ziehen gehen immer).', schalter('teilen', 'Geteilte Ansicht')),
+      zeile('Leseansicht', 'Buch im Adressfeld, erscheint nur bei Artikeln (' + (MAC ? '⇧⌘R' : 'F9') + ' geht immer).', schalter('lesen', 'Leseansicht')),
+      zeile('Bild-in-Bild', 'Knopf im Adressfeld, erscheint nur bei Videos (' + (MAC ? '⌥⌘P' : 'Strg+Umschalt+P') + ' geht immer).', schalter('pip', 'Bild-in-Bild')),
       zeile('Lesezeichen, Verlauf, Downloads', 'Die Knöpfe unten in der Leiste. Anpassen und Einstellungen bleiben immer.', schalter('seitenKnoepfe', 'Seitenknöpfe'))),
     karte('Hintergrund',
       zeile('Bewegter Hintergrund', 'Sanft wandernde Farbflächen in deiner Akzentfarbe auf der Startseite und den Glimm-Seiten. Webseiten bleiben unberührt.', schalter('hintergrund', 'Bewegter Hintergrund'))));

@@ -360,3 +360,238 @@ if (window.top === window) {
     frage().then((i) => { if (!i.an) return; ipcRenderer.send('funke', d); spruehen(e.clientX, e.clientY); });
   }, true);
 }
+
+// Videos und Eingaben melden: Glimm legt Tabs mit laufendem Video, Bild-in-Bild oder halb
+// ausgefüllten Formularen nicht schlafen und zeigt den Bild-in-Bild-Knopf nur, wo ein Video ist.
+if (window.top === window) {
+  let zuletzt = '';
+  const melde = () => {
+    const videos = [...document.querySelectorAll('video')];
+    const d = {
+      video: videos.some((v) => v.readyState > 0 && !v.disablePictureInPicture && (v.videoWidth || v.offsetWidth) > 120),
+      spielt: videos.some((v) => !v.paused && !v.ended && v.readyState > 2),
+      pip: !!document.pictureInPictureElement
+    };
+    const s = JSON.stringify(d);
+    if (s === zuletzt) return;
+    zuletzt = s;
+    ipcRenderer.send('seite-medien', d);
+  };
+  let uhr = 0;
+  const bald = () => { clearTimeout(uhr); uhr = setTimeout(melde, 150); };
+  ['play', 'playing', 'pause', 'ended', 'emptied', 'loadedmetadata', 'enterpictureinpicture', 'leavepictureinpicture'].forEach((n) => document.addEventListener(n, bald, true));
+  let getippt = false;
+  document.addEventListener('input', (e) => {
+    const t = e.target;
+    if (getippt || !t || t.type === 'password' || t.type === 'search') return;
+    if (!(t.closest && (t.closest('form') || t.tagName === 'TEXTAREA' || t.isContentEditable))) return;
+    getippt = true;
+    ipcRenderer.send('seite-eingabe');
+  }, true);
+}
+
+// Leseansicht: Glimm schickt den herausgeschälten Artikel (siehe leseansicht.js), hier wird er als
+// ruhige Ebene über die Seite gelegt. Geschlossenes Shadow-DOM, Stile als Constructable Stylesheet
+// (zählt nicht als Inline-Stil, CSP der Seite stört also nicht). Der Artikel wird nicht per innerHTML
+// eingesetzt, sondern Knoten für Knoten nachgebaut: nur harmlose Tags, nur Links und Bilder über
+// http(s), keine Attribute außer den nötigen. Esc oder der Knopf oben schließt, die Seite darunter
+// ist dann genau so wie vorher (auch die Scrollstelle).
+if (window.top === window) {
+  const TAGS = new Set(['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'PRE', 'CODE', 'EM', 'STRONG', 'B', 'I', 'U', 'S', 'SUB', 'SUP',
+    'A', 'IMG', 'FIGURE', 'FIGCAPTION', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TH', 'TD', 'CAPTION', 'BR', 'HR', 'DL', 'DT', 'DD', 'MARK', 'SMALL', 'Q', 'CITE', 'ABBR', 'TIME', 'DEL', 'INS', 'KBD']);
+  const WEG = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'FORM', 'INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'SVG', 'MATH', 'TEMPLATE', 'LINK', 'META', 'CANVAS', 'VIDEO', 'AUDIO']);
+  const webAdresse = (u) => { try { const x = new URL(u, location.href); return /^https?:$/.test(x.protocol) ? x.href : ''; } catch (e) { return ''; } };
+  const baueNach = (quelle, ziel) => {
+    for (const n of [...quelle.childNodes]) {
+      if (n.nodeType === 3) { ziel.append(document.createTextNode(n.nodeValue)); continue; }
+      if (n.nodeType !== 1) continue;
+      const tag = n.tagName.toUpperCase();
+      if (WEG.has(tag)) continue;
+      if (!TAGS.has(tag)) { baueNach(n, ziel); continue; }   // div, span, section …: nur den Inhalt übernehmen
+      if (tag === 'IMG') {
+        const src = webAdresse(n.getAttribute('src') || '');
+        if (!src) continue;
+        const img = document.createElement('img');
+        img.src = src; img.alt = n.getAttribute('alt') || ''; img.loading = 'lazy'; img.referrerPolicy = 'no-referrer-when-downgrade';
+        ziel.append(img);
+        continue;
+      }
+      const e = document.createElement(tag.toLowerCase());
+      if (tag === 'A') {
+        const href = webAdresse(n.getAttribute('href') || '');
+        if (href) e.href = href;
+      }
+      if ((tag === 'TD' || tag === 'TH') && /^\d{1,2}$/.test(n.getAttribute('colspan') || '')) e.colSpan = Number(n.getAttribute('colspan'));
+      baueNach(n, e);
+      ziel.append(e);
+    }
+  };
+  const THEMEN = {
+    hell: { grund: '#FBFAF8', text: '#1F1C1B', leise: '#6E6762', linie: 'rgba(0,0,0,.09)', flaeche: 'rgba(0,0,0,.045)' },
+    sepia: { grund: '#F4ECDD', text: '#3B2F23', leise: '#7D6B57', linie: 'rgba(80,55,20,.14)', flaeche: 'rgba(80,55,20,.07)' },
+    dunkel: { grund: '#17151A', text: '#E9E4E0', leise: '#9D958F', linie: 'rgba(255,255,255,.10)', flaeche: 'rgba(255,255,255,.06)' }
+  };
+  const STIL = `
+    :host { all: initial; }
+    * { box-sizing: border-box; }
+    .ebene { position: fixed; inset: 0; overflow-y: auto; overflow-x: hidden; background: var(--grund); color: var(--text); outline: none;
+      font-family: var(--schrift); -webkit-font-smoothing: antialiased; scroll-behavior: smooth; }
+    .ebene.rein { animation: rein .32s cubic-bezier(.2,.8,.25,1); }
+    .ebene.raus { animation: raus .2s ease-in forwards; }
+    @keyframes rein { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+    @keyframes raus { to { opacity: 0; transform: translateY(8px); } }
+    @media (prefers-reduced-motion: reduce) { .ebene.rein, .ebene.raus { animation-duration: .01s; } .ebene { scroll-behavior: auto; } }
+    .fortschritt { position: sticky; top: 0; height: 3px; margin-bottom: -3px; z-index: 2; background: var(--akzent); transform-origin: 0 50%; transform: scaleX(0); }
+    .kopf { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 6px; padding: 12px 18px; background: color-mix(in srgb, var(--grund) 88%, transparent);
+      backdrop-filter: blur(12px); font: 500 13px/1 "Segoe UI", system-ui, sans-serif; color: var(--leise); transition: box-shadow .2s; }
+    .kopf.schatten { box-shadow: 0 1px 0 var(--linie); }
+    .kopf .quelle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 4px; color: var(--text); font-weight: 600; }
+    .kopf.mittitel .quelle { animation: rein .25s ease-out; }
+    .kopf button { all: unset; cursor: default; height: 30px; min-width: 30px; padding: 0 9px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      color: var(--text); font: 500 13px/1 "Segoe UI", system-ui, sans-serif; transition: background .15s; }
+    .kopf button:hover { background: var(--flaeche); }
+    .kopf button:focus-visible { outline: 2px solid var(--akzent); outline-offset: 1px; }
+    .kopf button.an { background: var(--flaeche); box-shadow: inset 0 0 0 1px var(--linie); }
+    .kopf .gruppe { display: flex; gap: 2px; padding: 0 6px; border-left: 1px solid var(--linie); }
+    .kopf .punkt { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--linie); }
+    .kopf svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    article { max-width: var(--breite); margin: 0 auto; padding: 34px 28px 120px; font-size: var(--groesse); line-height: 1.68; }
+    .seite { font: 600 12px/1 "Segoe UI", system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--akzent); }
+    h1.titel { font-family: var(--titelschrift); font-size: 1.85em; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; margin: 14px 0 12px; text-wrap: balance; }
+    .info { font: 14px/1.4 "Segoe UI", system-ui, sans-serif; color: var(--leise); padding-bottom: 26px; margin-bottom: 30px; border-bottom: 1px solid var(--linie); }
+    .text h1, .text h2, .text h3, .text h4 { font-family: var(--titelschrift); line-height: 1.3; margin: 1.6em 0 .5em; }
+    .text h1 { font-size: 1.4em; } .text h2 { font-size: 1.3em; } .text h3 { font-size: 1.12em; } .text h4, .text h5, .text h6 { font-size: 1em; }
+    .text p { margin: 0 0 1.1em; }
+    .text a { color: var(--akzent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+    .text img { display: block; max-width: 100%; height: auto; margin: 1.6em auto; border-radius: 10px; }
+    .text figure { margin: 1.8em 0; } .text figure img { margin: 0 auto .6em; }
+    .text figcaption { font: 13.5px/1.45 "Segoe UI", system-ui, sans-serif; color: var(--leise); text-align: center; }
+    .text blockquote { margin: 1.4em 0; padding: .1em 0 .1em 1.1em; border-left: 3px solid var(--akzent); color: var(--leise); font-style: italic; }
+    .text pre, .text code, .text kbd { font-family: Consolas, "SF Mono", ui-monospace, monospace; font-size: .86em; background: var(--flaeche); border-radius: 6px; }
+    .text code, .text kbd { padding: .12em .35em; }
+    .text pre { padding: 14px 16px; overflow-x: auto; line-height: 1.5; } .text pre code { background: none; padding: 0; }
+    .text ul, .text ol { padding-left: 1.4em; margin: 0 0 1.1em; } .text li { margin: .3em 0; }
+    .text hr { border: 0; border-top: 1px solid var(--linie); margin: 2em 0; }
+    .text table { border-collapse: collapse; width: 100%; font-size: .88em; margin: 1.4em 0; display: block; overflow-x: auto; }
+    .text th, .text td { border: 1px solid var(--linie); padding: 6px 10px; text-align: left; vertical-align: top; }
+    .text mark { background: color-mix(in srgb, var(--akzent) 30%, transparent); color: inherit; }
+    .ende { margin-top: 48px; display: flex; justify-content: center; }
+    .ende button { all: unset; cursor: default; font: 500 13px/1 "Segoe UI", system-ui, sans-serif; color: var(--leise); padding: 10px 16px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--linie); }
+    .ende button:hover { color: var(--text); background: var(--flaeche); }
+  `;
+  const SVG = { zu: 'M6 6l12 12M18 6L6 18', klein: 'M5 18L9.5 6h1L15 18M6.6 14h6.8', gross: 'M3 19L9 4h2l6 15M5.2 14h9.6M18 8v6M15 11h6' };
+  const ns = 'http://www.w3.org/2000/svg';
+  const bild = (d) => { const s = document.createElementNS(ns, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); s.append(p); return s; };
+  let offen = null;   // { wirt, ebene, overflowVorher }
+
+  const schliessen = (melden) => {
+    if (!offen) return;
+    const o = offen;
+    offen = null;
+    document.removeEventListener('keydown', o.taste, true);
+    document.documentElement.style.overflow = o.overflowVorher;
+    const weg = () => o.wirt.remove();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) weg();
+    else { o.ebene.classList.add('raus'); setTimeout(weg, 200); }
+    if (melden !== false) ipcRenderer.send('lesen-stand', { an: false });
+  };
+
+  const oeffnen = (a, e) => {
+    if (offen) schliessen(false);
+    const wirt = document.createElement('glimm-lesen');
+    wirt.style.setProperty('all', 'initial', 'important');
+    wirt.style.setProperty('position', 'fixed', 'important');
+    wirt.style.setProperty('inset', '0', 'important');
+    wirt.style.setProperty('z-index', '2147483647', 'important');
+    const wurzel = wirt.attachShadow({ mode: 'closed' });
+    const blatt = new CSSStyleSheet();
+    blatt.replaceSync(STIL);
+    wurzel.adoptedStyleSheets = [blatt];
+
+    const ebene = document.createElement('div');
+    ebene.className = 'ebene rein';
+    ebene.tabIndex = -1;
+    ebene.setAttribute('role', 'document');
+    ebene.lang = a.sprache || '';
+    ebene.dir = a.richtung || 'ltr';
+    const stelle = () => {
+      const t = THEMEN[e.thema] || THEMEN.hell;
+      const serif = e.schrift !== 'ohne';
+      const werte = { '--grund': t.grund, '--text': t.text, '--leise': t.leise, '--linie': t.linie, '--flaeche': t.flaeche, '--akzent': e.akzent || '#E8603C',
+        '--groesse': e.groesse + 'px', '--breite': Math.round(e.groesse * 36) + 'px',
+        '--schrift': serif ? 'Charter, "Bitstream Charter", "Iowan Old Style", Georgia, Cambria, serif' : '"Segoe UI", system-ui, -apple-system, sans-serif',
+        '--titelschrift': serif ? 'Charter, "Iowan Old Style", Georgia, serif' : '"Segoe UI", system-ui, -apple-system, sans-serif' };
+      Object.keys(werte).forEach((k) => ebene.style.setProperty(k, werte[k]));
+      ebene.style.colorScheme = e.thema === 'dunkel' ? 'dark' : 'light';
+      themenKnoepfe.forEach((k) => k.classList.toggle('an', k.dataset.thema === e.thema));
+      schriftKnopf.textContent = serif ? 'Serif' : 'Ohne Serifen';
+    };
+    const aendere = (neu) => { Object.assign(e, neu); stelle(); ipcRenderer.send('lesen-einst', { groesse: e.groesse, thema: e.thema, schrift: e.schrift }); };
+
+    const knopf = (titel, inhalt, klick) => { const b = document.createElement('button'); b.title = titel; b.setAttribute('aria-label', titel); if (typeof inhalt === 'string') b.textContent = inhalt; else b.append(inhalt); b.addEventListener('click', klick); return b; };
+    const kopf = document.createElement('div');
+    kopf.className = 'kopf';
+    const quelle = document.createElement('span');
+    quelle.className = 'quelle';
+    quelle.textContent = '';
+    const kleiner = knopf('Schrift kleiner', bild(SVG.klein), () => aendere({ groesse: Math.max(14, e.groesse - 1) }));
+    const groesser = knopf('Schrift größer', bild(SVG.gross), () => aendere({ groesse: Math.min(28, e.groesse + 1) }));
+    const schriftKnopf = knopf('Schriftart wechseln', '', () => aendere({ schrift: e.schrift === 'ohne' ? 'serif' : 'ohne' }));
+    const themenKnoepfe = Object.keys(THEMEN).map((n) => {
+      const p = document.createElement('i'); p.className = 'punkt'; p.style.background = THEMEN[n].grund;
+      const b = knopf({ hell: 'Hell', sepia: 'Sepia', dunkel: 'Dunkel' }[n], p, () => aendere({ thema: n }));
+      b.dataset.thema = n;
+      return b;
+    });
+    const gruppe = (...k) => { const g = document.createElement('div'); g.className = 'gruppe'; g.append(...k); return g; };
+    const zu = knopf('Leseansicht schließen (Esc)', bild(SVG.zu), () => schliessen());
+    kopf.append(quelle, gruppe(kleiner, groesser, schriftKnopf), gruppe(...themenKnoepfe), zu);
+    const fortschritt = document.createElement('div');
+    fortschritt.className = 'fortschritt';
+
+    const art = document.createElement('article');
+    const seite = document.createElement('div'); seite.className = 'seite'; seite.textContent = a.seite || '';
+    const h1 = document.createElement('h1'); h1.className = 'titel'; h1.textContent = a.titel || document.title;
+    const info = document.createElement('div'); info.className = 'info';
+    const minuten = Math.max(1, Math.round((a.worte || 0) / 220));
+    info.textContent = [a.autor, minuten + ' Min. Lesezeit'].filter(Boolean).join(' · ');
+    const text = document.createElement('div'); text.className = 'text';
+    const roh = new DOMParser().parseFromString(String(a.html || ''), 'text/html');   // inertes Dokument: nichts lädt, nichts läuft
+    baueNach(roh.body, text);
+    // Steht die Überschrift des Artikels noch vorne im Text, ist sie der bessere Titel (der Seitentitel
+    // hat oft noch „– Name der Zeitung“ dran): als Titel nehmen und nicht doppelt zeigen
+    const erste = text.firstElementChild && /^H[12]$/.test(text.firstElementChild.tagName) ? text.firstElementChild : null;
+    const t1 = h1.textContent.trim().toLowerCase(), t2 = erste ? erste.textContent.trim().toLowerCase() : '';
+    if (erste && t2 && (t1 === t2 || t1.includes(t2) || t2.includes(t1) || t2.split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 3 && t1.includes(w)).length >= 2)) {
+      h1.textContent = erste.textContent.trim();
+      erste.remove();
+    }
+    const ende = document.createElement('div'); ende.className = 'ende';
+    ende.append(knopf('Zur Originalseite', 'Zur Originalseite', () => schliessen()));
+    art.append(seite, h1, info, text, ende);
+    ebene.append(fortschritt, kopf, art);
+    wurzel.append(ebene);
+    stelle();
+
+    ebene.addEventListener('scroll', () => {
+      const max = ebene.scrollHeight - ebene.clientHeight;
+      fortschritt.style.transform = 'scaleX(' + (max > 0 ? Math.min(1, ebene.scrollTop / max) : 0) + ')';
+      kopf.classList.toggle('schatten', ebene.scrollTop > 4);
+      // Ist die Überschrift weggescrollt, steht sie klein oben im Kopf
+      const weg = h1.getBoundingClientRect().bottom < 56;
+      if (weg !== kopf.classList.contains('mittitel')) { kopf.classList.toggle('mittitel', weg); quelle.textContent = weg ? h1.textContent : ''; }
+    }, { passive: true });
+    const taste = (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); schliessen(); } };
+    document.addEventListener('keydown', taste, true);
+    const overflowVorher = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    (document.body || document.documentElement).append(wirt);
+    offen = { wirt, ebene, taste, overflowVorher };
+    ebene.focus({ preventScroll: true });
+    ipcRenderer.send('lesen-stand', { an: true });
+  };
+
+  ipcRenderer.on('lesen-zeigen', (_e, d) => { if (d && d.artikel) oeffnen(d.artikel, Object.assign({ groesse: 19, thema: 'hell', schrift: 'serif' }, d.einst || {})); });
+  ipcRenderer.on('lesen-aus', () => schliessen());
+  window.addEventListener('pagehide', () => { if (offen) schliessen(); });
+}

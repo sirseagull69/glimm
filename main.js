@@ -13,6 +13,7 @@ const erstelleErweiterungen = require('./erweiterungen.js');
 const erstelleLogos = require('./logos.js');
 const erstelleKi = require('./ki.js');
 const wetter = require('./wetter.js');
+const leseansicht = require('./leseansicht.js');
 const crypto = require('crypto');
 
 // Mac: Ampelknöpfe statt eigener Fensterknöpfe, Cmd statt Strg, richtiges App-Menü
@@ -67,7 +68,7 @@ const VORLAGEN = [
 ];
 
 // Baukasten: wie Glimm aufgebaut ist (über glimm://anpassen einstellbar)
-const LAYOUT_STANDARD = { tabs: 'oben', seite: 'links', breite: 'kompakt', hintergrund: true, vor: true, neuLaden: true, stern: true, blocker: true, alleTabs: true, seitenKnoepfe: true, teilen: true };
+const LAYOUT_STANDARD = { tabs: 'oben', seite: 'links', breite: 'kompakt', hintergrund: true, vor: true, neuLaden: true, stern: true, blocker: true, alleTabs: true, seitenKnoepfe: true, teilen: true, lesen: true, pip: true };
 const LAYOUT_WERTE = { tabs: ['oben', 'seitlich'], seite: ['links', 'rechts'], breite: ['kompakt', 'breit'] };
 function layoutGueltig(k, w) {
   if (!(k in LAYOUT_STANDARD)) return false;
@@ -92,7 +93,13 @@ const einst = { buehnen: [], buehneName: '', funkenAn: true, funkenHalten: true,
   paare: [],   // gemerkte Paare der geteilten Ansicht: [{ id, a: { name, url }, b: { name, url } }]
   ki: { standard: 'claude', zeigen: ['claude', 'chatgpt', 'gemini', 'lechat', 'perplexity', 'copilot'], breite: 'mittel', menue: true, offen: false, konnektorOk: false, hinweisWeg: false },
   // Startseite: Uhr, Wetter, Tagesgruß und zuletzt gesammelte Funken (alles einzeln abschaltbar), Name für den Gruß, Ort fürs Wetter (null = ungefähr)
-  start: { uhr: true, wetter: true, gruss: true, funken: true, name: '', ort: null } };
+  start: { uhr: true, wetter: true, gruss: true, funken: true, name: '', ort: null },
+  // Schlafende Tabs: nach „nach“ Minuten im Hintergrund wird ein Tab entladen (Adresse, Verlauf und Scrollstelle bleiben); „wach“ = Seiten, die nie schlafen
+  schlafen: { an: true, nach: 30, wach: [] },
+  // Bild-in-Bild: läuft ein Video und du wechselst den Tab, schwebt es in einem kleinen Fenster weiter
+  pip: { auto: true },
+  // Leseansicht: Schriftgröße, Farben (auto = wie das Glimm-Design), Schriftart
+  lesen: { groesse: 19, thema: 'auto', schrift: 'serif' } };
 const START_TEILE = ['uhr', 'wetter', 'gruss', 'funken'];
 function startEinstLesen(s) {
   if (!s || typeof s !== 'object') return;
@@ -493,20 +500,7 @@ function neuerTab(adresse, opt) {
   const ziel = adresse || START;
   const seite = seiteVon(ziel);
   const privat = !!(aktuellesF && aktuellesF.privat);
-  const view = new WebContentsView({
-    webPreferences: {
-      session: sitzungFuer(privat ? 'inkognito-' + aktuellesF.id : sitzungsName(o.bereich)),
-      preload: path.join(__dirname, 'seite-preload.js'),
-      sandbox: true,
-      contextIsolation: true,
-      nodeIntegration: false
-    }
-  });
-  view.setBackgroundColor('#FFFFFF');
-  if (typeof view.setBorderRadius === 'function') view.setBorderRadius(ECKE);
-  view.setVisible(false);
-  fenster.contentView.addChildView(view);
-  schwebeNachOben(aktuellesF);
+  const view = baueSeitenView(privat ? 'inkognito-' + aktuellesF.id : sitzungsName(o.bereich));
 
   const tab = {
     id: naechsteId++,
@@ -523,7 +517,12 @@ function neuerTab(adresse, opt) {
     intern: seite || false,      // eigene Seite (start, einstellungen ...), von der Oberfläche gezeichnet
     frage: null,                 // offene Erlaubnis-Frage dieser Seite
     suche: null,                 // Suche auf der Seite (Strg+F)
-    schlafend: false,            // noch nicht geladen (nach Neustart)
+    schlafend: false,            // noch nicht geladen (nach Neustart) oder schlafen gelegt (dann liegt der Verlauf in .geschlafen)
+    zuletzt: Date.now(),         // zuletzt sichtbar – danach richtet sich das Schlafenlegen
+    medien: { video: false, spielt: false, pip: false },
+    lesbar: false,               // lohnt die Leseansicht?
+    lesen: false,                // Leseansicht gerade offen
+    getippt: false,              // jemand hat in ein Formular geschrieben (dann nicht schlafen legen)
     fehler: null
   };
   tabs.set(tab.id, tab);
@@ -539,6 +538,25 @@ function neuerTab(adresse, opt) {
   else meldeZustand();
   merke();
   return tab;
+}
+
+// Leere Ansicht für eine Webseite (lädt noch nichts; der Renderer-Prozess startet erst beim ersten Laden)
+function baueSeitenView(sitzung) {
+  const view = new WebContentsView({
+    webPreferences: {
+      session: sitzungFuer(sitzung),
+      preload: path.join(__dirname, 'seite-preload.js'),
+      sandbox: true,
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+  view.setBackgroundColor('#FFFFFF');
+  if (typeof view.setBorderRadius === 'function') view.setBorderRadius(ECKE);
+  view.setVisible(false);
+  fenster.contentView.addChildView(view);
+  schwebeNachOben(aktuellesF);
+  return view;
 }
 
 function lade(tab, adresse) {
@@ -561,9 +579,19 @@ function lade(tab, adresse) {
     return;
   }
   if (!erlaubteAdresse(adresse)) return;
+  // Aufwachen: Verlauf (Zurück/Vor) samt Scrollstelle so zurückholen, wie er beim Einschlafen war
+  const g = tab.geschlafen;
+  tab.geschlafen = null;
+  if (tab.erwFehlt) { tab.erwFehlt = false; erw.tabDazu(tab.view.webContents, fenster); }
   tab.intern = false;
   tab.schlafend = false;
   tab.fehler = null;
+  if (g && gleicheUrl(adresse, tab.url) && g.eintraege.length) {
+    tab.wecken = true;
+    tab.view.webContents.navigationHistory.restore({ entries: g.eintraege, index: g.index })
+      .catch(() => { tab.wecken = false; tab.view.webContents.loadURL(adresse).catch(() => {}); });
+    return;
+  }
   tab.url = adresse;
   tab.titel = hostVon(adresse) || adresse;
   tab.symbol = '';
@@ -574,7 +602,8 @@ function lade(tab, adresse) {
 function verdrahte(tab) {
   const wc = tab.view.webContents;
   // Wie wc.on, aber vorher ins Fenster dieses Tabs wechseln
-  const an = (name, fn) => wc.on(name, (...a) => { if (!imFensterVon(tab)) return undefined; return fn(...a); });
+  // Ereignisse einer alten, schon ersetzten Ansicht (Tab wurde schlafen gelegt) zählen nicht mehr
+  const an = (name, fn) => wc.on(name, (...a) => { if (tab.view.webContents !== wc || !imFensterVon(tab)) return undefined; return fn(...a); });
 
   an('page-title-updated', (_e, titel) => { tab.titel = titel; verlaufTitel(tab.url, titel); meldeZustand(); merke(); });
   an('page-favicon-updated', (_e, symbole) => {
@@ -592,11 +621,15 @@ function verdrahte(tab) {
   an('did-stop-loading', () => {
     tab.laedt = false;
     meldeZustand();
+    pruefeLesbar(tab);
     // Vorschaubild für die Tab-Übersicht erst holen, wenn der Tab eine Weile ruhig aktiv ist
     if (tab.id === aktiv) setTimeout(() => { if (tab.id === aktiv && !tab.laedt) vorschau(tab); }, 2500);
   });
   an('did-start-navigation', (details) => {
-    if (details && details.isMainFrame && !details.isSameDocument) { tab.geblockt = 0; tab.fehler = null; beantworte(tab, false); }
+    if (details && details.isMainFrame && !details.isSameDocument) {
+      tab.geblockt = 0; tab.fehler = null; beantworte(tab, false);
+      tab.lesbar = false; tab.lesen = false; tab.getippt = false; tab.medien = { video: false, spielt: false, pip: false };
+    }
   });
   const neueAdresse = (_e, url) => {
     if (tab.intern || tab.schlafend) return;
@@ -604,7 +637,12 @@ function verdrahte(tab) {
     meldeZustand();
     merke();
   };
-  an('did-navigate', (e, url) => { neueAdresse(e, url); if (!tab.intern) merkeVerlauf(tab, url); });
+  an('did-navigate', (e, url) => {
+    neueAdresse(e, url);
+    // Beim Aufwachen lädt die Seite nur neu, das ist kein neuer Besuch
+    if (tab.wecken) tab.wecken = false;
+    else if (!tab.intern) merkeVerlauf(tab, url);
+  });
   an('did-navigate-in-page', (e, url, hauptrahmen) => { if (hauptrahmen) neueAdresse(e, url); });
   an('did-fail-load', (_e, code, text, url, hauptrahmen) => {
     if (!hauptrahmen || code === -3) return;   // -3 = abgebrochen, kein echter Fehler
@@ -625,7 +663,7 @@ function verdrahte(tab) {
   an('did-start-navigation', (details) => {
     if (tab.suche && details && details.isMainFrame && !details.isSameDocument) { tab.suche.treffer = 0; tab.suche.aktiv = 0; }
   });
-  an('audio-state-changed', (e) => { tab.ton = !!(e && e.audible); meldeZustand(); });
+  an('audio-state-changed', (e) => { tab.ton = !!(e && e.audible); tab.zuletzt = Math.max(tab.zuletzt, Date.now()); meldeZustand(); });
 
   wc.setWindowOpenHandler(({ url, disposition }) => {
     if (!imFensterVon(tab)) return { action: 'deny' };
@@ -729,6 +767,10 @@ function zeigeMenue(tab, p) {
     if (funkeOk) punkte.push({ text: 'Bild als Funken sammeln', sym: 'funke', kuerzel: process.platform === 'darwin' ? '⌥-Klick' : 'Alt+Klick', tu: funke({ art: 'bild', ziel: p.srcURL, text: p.titleText || '' }) });
     punkte.push('-');
   }
+  if (p.mediaType === 'video') {
+    punkte.push({ text: tab.medien.pip ? 'Bild-in-Bild beenden' : 'Bild-in-Bild', sym: 'pip', kuerzel: MAC ? '⌥⌘P' : 'Strg+Umschalt+P', tu: () => pip(tab, 'schalten') });
+    punkte.push('-');
+  }
   if (p.isEditable) {
     const e = p.editFlags || {};
     punkte.push({ text: 'Rückgängig', sym: 'zurueck', aus: !e.canUndo, kuerzel: 'Strg+Z', tu: () => wc.undo() });
@@ -761,6 +803,8 @@ function zeigeMenue(tab, p) {
     punkte.push('-');
     punkte.push({ text: 'Auf der Seite suchen', sym: 'lupe', kuerzel: 'Strg+F', tu: () => oeffneSuche() });
     punkte.push({ text: 'Drucken …', sym: 'drucker', kuerzel: 'Strg+P', tu: () => wc.print() });
+    if (tab.lesbar || tab.lesen) punkte.push({ text: tab.lesen ? 'Leseansicht schließen' : 'Leseansicht', sym: 'buch', kuerzel: MAC ? '⇧⌘R' : 'F9', tu: () => leseansichtSchalten(tab) });
+    if (tab.medien.video) punkte.push({ text: tab.medien.pip ? 'Bild-in-Bild beenden' : 'Video als Bild-in-Bild', sym: 'pip', kuerzel: MAC ? '⌥⌘P' : 'Strg+Umschalt+P', tu: () => pip(tab, 'schalten') });
     punkte.push('-');
     if (kiImMenue(tab)) {
       const name = ki.kiVon(aktuellesF.ki.wahl).name;
@@ -893,10 +937,16 @@ function waehle(id) {
   const alt = tabs.get(aktiv);
   const neuPartner = partnerVon(tab);
   // Alter Tab (und sein Partner aus der geteilten Ansicht) geht aus dem Bild, außer er gehört zum neuen Paar
-  if (alt && alt.id !== id) [alt, partnerVon(alt)].forEach((t) => { if (!t || t === tab || t === neuPartner) return; if (t.intern) t.view.setVisible(false); else parke(t); });
+  if (alt && alt.id !== id) [alt, partnerVon(alt)].forEach((t) => {
+    if (!t || t === tab || t === neuPartner) return;
+    t.zuletzt = Date.now();
+    if (t.intern) t.view.setVisible(false); else { parke(t); pipBeimVerlassen(t); }
+  });
+  [tab, neuPartner].forEach((t) => { if (t) { t.zuletzt = Date.now(); pipBeimZurueckkommen(t); } });
   aktiv = id;
   bereich = tab.bereich;
   zuletztAktiv[bereich] = id;
+  if (tab.erwFehlt) { tab.erwFehlt = false; erw.tabDazu(tab.view.webContents, fenster); }
   if (!tab.privat) erw.tabGewaehlt(tab.view.webContents);
   uebersicht = false;
   ueberlagert = false;
@@ -945,6 +995,176 @@ function schliesse(id) {
   }
   meldeZustand();
   merke();
+}
+
+/* ---------- Schlafende Tabs ----------
+   Tabs, die länger nicht zu sehen waren, werden entladen: Glimm merkt sich ihren Verlauf (mit
+   Scrollstelle und Formularinhalten, so weit die Seite das zulässt), schließt den Seitenprozess
+   und setzt eine leere Ansicht ein. Beim Anklicken holt lade() den Verlauf zurück. Nie schlafen:
+   sichtbare Tabs, Tabs mit Ton, Video, Bild-in-Bild, offener Abfrage, angefangener Eingabe,
+   offenen Entwicklerwerkzeugen, eigene Glimm-Seiten und Seiten auf der „Immer wach“-Liste. */
+const SCHLAF_ZEITEN = [5, 15, 30, 60, 120, 240];
+let schlafGespart = 0;        // ungefähr freigegebener Speicher in KB (seit dem Start)
+let schlafGelegt = 0;         // so oft schon schlafen gelegt (seit dem Start)
+
+function sichtbar(t) {
+  const f = fensterVon(t);
+  if (!f) return false;
+  const a = f === aktuellesF ? aktiv : f.aktiv;
+  return t.id === a || (!!t.partner && t.partner === a);
+}
+function hostWach(url) { const h = hostVon(url); return !!h && einst.schlafen.wach.includes(h); }
+function darfSchlafen(t) {
+  return !!t && !t.intern && !t.schlafend && !t.laedt && !t.ton && !t.frage && !t.getippt && !t.medien.spielt && !t.medien.pip
+    && /^https?:/i.test(t.url) && !sichtbar(t) && !hostWach(t.url) && !(t.view && t.view.webContents.isDevToolsOpened());
+}
+function speicherVon(wc) {
+  try {
+    const pid = wc.getOSProcessId();
+    // Teilt sich der Tab den Prozess mit einem anderen, wird beim Schlafen nichts frei
+    if (!pid || [...tabs.values()].some((x) => x.view.webContents !== wc && !x.schlafend && !x.intern && x.view.webContents.getOSProcessId() === pid)) return 0;
+    const m = app.getAppMetrics().find((x) => x.pid === pid);
+    return m && m.memory ? m.memory.workingSetSize || 0 : 0;
+  } catch (e) { return 0; }
+}
+function schlafenLegen(t) {
+  if (!darfSchlafen(t)) return false;
+  const f = fensterVon(t);
+  if (!f || !f.win || f.win.isDestroyed()) return false;
+  const vorher = aktuellesF;
+  nimm(f);
+  const alt = t.view;
+  const wc = alt.webContents;
+  let eintraege = [], index = 0;
+  try { eintraege = wc.navigationHistory.getAllEntries(); index = wc.navigationHistory.getActiveIndex(); } catch (e) { eintraege = []; }
+  schlafGespart += speicherVon(wc);
+  schlafGelegt += 1;
+  t.view = baueSeitenView(t.privat ? 'inkognito-' + f.id : sitzungsName(t.bereich));
+  t.view.setBounds(alt.getBounds());
+  verdrahte(t);
+  // Bei den Erweiterungen erst beim Aufwachen anmelden (sonst machen sie den schlafenden Tab zum aktiven)
+  t.erwFehlt = !t.privat && sitzungsName(t.bereich) === 'privat';
+  clearTimeout(t.parkTimer);
+  try { fenster.contentView.removeChildView(alt); wc.close(); } catch (e) { /* schon weg */ }
+  t.geschlafen = eintraege.length ? { eintraege: eintraege.slice(-50), index: Math.max(0, Math.min(index - Math.max(0, eintraege.length - 50), 49)) } : null;
+  t.schlafend = true;
+  t.laedt = false;
+  t.lesen = false;
+  t.medien = { video: false, spielt: false, pip: false };
+  if (vorher && fensterListe.has(vorher.id)) nimm(vorher);
+  meldeZustand();
+  return true;
+}
+function schlafTakt(jetzt) {
+  if (!einst.schlafen.an) return;
+  const grenze = (jetzt || Date.now()) - einst.schlafen.nach * 60000;
+  sichere();
+  [...tabs.values()].forEach((t) => { if (t.zuletzt < grenze) schlafenLegen(t); });
+}
+setInterval(() => schlafTakt(), 60000).unref();
+function schlafStand() {
+  return { schlafend: [...tabs.values()].filter((t) => t.schlafend && !t.intern).length, gespartMB: Math.round(schlafGespart / 1024), gelegt: schlafGelegt };
+}
+
+/* ---------- Bild-in-Bild ----------
+   Das Video selbst entscheidet Chromium; Glimm sucht nur das passende Video (läuft gerade, sonst
+   das größte) in allen Rahmen der Seite und bittet es mit einer „Nutzergeste“ ins kleine Fenster. */
+const PIP_JS = `(async () => {
+  if (document.pictureInPictureElement) { await document.exitPictureInPicture(); return 'aus'; }
+  const v = [...document.querySelectorAll('video')].filter((x) => x.readyState > 0 && !x.disablePictureInPicture)
+    .sort((a, b) => (Number(!b.paused) - Number(!a.paused)) || (b.offsetWidth * b.offsetHeight - a.offsetWidth * a.offsetHeight))[0];
+  if (!v) return '';
+  if (!PNUR || !v.paused) { await v.requestPictureInPicture(); return 'an'; }
+  return '';
+})()`;
+async function pip(t, art) {
+  // art: 'schalten' (Knopf), 'auto' (beim Tab-Wechsel, nur laufende Videos), 'aus'
+  if (!t || t.intern || t.schlafend) return '';
+  const wc = t.view.webContents;
+  const code = art === 'aus' ? 'document.pictureInPictureElement ? document.exitPictureInPicture().then(() => "aus") : ""' : PIP_JS.replace('PNUR', art === 'auto' ? 'true' : 'false');
+  let rahmen = [];
+  try { rahmen = wc.mainFrame.framesInSubtree; } catch (e) { rahmen = []; }
+  for (const r of rahmen) {
+    try {
+      const erg = await r.executeJavaScript(code, true);
+      if (erg) return erg;
+    } catch (e) { /* Rahmen weg oder kein Video */ }
+  }
+  return '';
+}
+function pipBeimVerlassen(t) {
+  if (!einst.pip.auto || !t.medien.spielt || t.medien.pip) return;
+  pip(t, 'auto').then((erg) => { if (erg === 'an') t.autoPip = true; });
+}
+function pipBeimZurueckkommen(t) {
+  if (!t.autoPip) return;
+  t.autoPip = false;
+  if (t.medien.pip) pip(t, 'aus');
+}
+ipcMain.on('seite-medien', (ereignis, d) => {
+  const t = tabVonInhalt(ereignis.sender.id);
+  if (!t || !ereignis.senderFrame || ereignis.senderFrame.parent || !d) return;
+  t.medien = { video: !!d.video, spielt: !!d.spielt, pip: !!d.pip };
+  if (!t.medien.pip) t.autoPip = false;
+  t.zuletzt = Math.max(t.zuletzt, Date.now());
+  imFensterVon(t);
+  meldeZustand();
+});
+ipcMain.on('seite-eingabe', (ereignis) => {
+  const t = tabVonInhalt(ereignis.sender.id);
+  if (t && ereignis.senderFrame && !ereignis.senderFrame.parent) t.getippt = true;
+});
+
+/* ---------- Leseansicht (leseansicht.js + seite-preload.js) ---------- */
+async function pruefeLesbar(t) {
+  if (!t || t.intern || !/^https?:/i.test(t.url)) return;
+  const url = t.url;
+  const ja = await leseansicht.lesbar(t.view.webContents);
+  if (!tabs.has(t.id) || t.url !== url || t.lesbar === ja) return;
+  t.lesbar = ja;
+  imFensterVon(t);
+  meldeZustand();
+}
+function leseFarben() {
+  const e = einst.lesen;
+  let thema = e.thema;
+  if (thema === 'auto') { const d = B(bereich).design; thema = ['hell', 'nebel'].includes(d) ? 'hell' : d === 'sand' ? 'sepia' : d === 'eigen' ? 'dunkel' : 'dunkel'; }
+  return { groesse: e.groesse, thema: thema, schrift: e.schrift, akzent: String(farben[bereich] || ERSTE_BUEHNE.farbe).split(',')[0] };
+}
+async function leseansichtSchalten(t) {
+  if (!t || t.intern || t.schlafend || !/^https?:/i.test(t.url)) return;
+  const wc = t.view.webContents;
+  if (t.lesen) { wc.send('lesen-aus'); return; }
+  const a = await leseansicht.artikel(wc);
+  if (!tabs.has(t.id)) return;
+  if (!a || a.worte < 40) { t.lesbar = false; imFensterVon(t); meldeZustand(); return; }
+  wc.send('lesen-zeigen', { artikel: a, einst: leseFarben() });
+  wc.focus();
+}
+ipcMain.on('lesen-stand', (ereignis, d) => {
+  const t = tabVonInhalt(ereignis.sender.id);
+  if (!t || !ereignis.senderFrame || ereignis.senderFrame.parent) return;
+  t.lesen = !!(d && d.an);
+  imFensterVon(t);
+  meldeZustand();
+});
+ipcMain.on('lesen-einst', (ereignis, d) => {
+  const t = tabVonInhalt(ereignis.sender.id);
+  if (!t || !d || ereignis.senderFrame.parent) return;
+  leseEinstLesen(d);
+  merke();
+});
+function leseEinstLesen(d) {
+  if (!d || typeof d !== 'object') return;
+  if (Number.isInteger(d.groesse) && d.groesse >= 14 && d.groesse <= 28) einst.lesen.groesse = d.groesse;
+  if (['auto', 'hell', 'sepia', 'dunkel'].includes(d.thema)) einst.lesen.thema = d.thema;
+  if (['serif', 'ohne'].includes(d.schrift)) einst.lesen.schrift = d.schrift;
+}
+function schlafEinstLesen(d) {
+  if (!d || typeof d !== 'object') return;
+  if (typeof d.an === 'boolean') einst.schlafen.an = d.an;
+  if (SCHLAF_ZEITEN.includes(d.nach)) einst.schlafen.nach = d.nach;
+  if (Array.isArray(d.wach)) einst.schlafen.wach = [...new Set(d.wach.filter((h) => typeof h === 'string' && /^[a-z0-9.-]{1,253}$/i.test(h)).map((h) => h.toLowerCase()))].slice(0, 100);
 }
 
 function wechsleBereich(id) {
@@ -1627,7 +1847,8 @@ function zustand() {
     laden: (() => { const t = tabs.get(aktiv); return !!(t && t.laedt && !t.intern); })(),
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, konnektorFern: einst.konnektorFern, konnektorAus: einst.konnektorAus, paare: einst.paare, funkenAn: einst.funkenAn, funkenHalten: einst.funkenHalten, funkenOffen: einst.funkenOffen, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki, start: einst.start },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, konnektorFern: einst.konnektorFern, konnektorAus: einst.konnektorAus, paare: einst.paare, funkenAn: einst.funkenAn, funkenHalten: einst.funkenHalten, funkenOffen: einst.funkenOffen, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki, start: einst.start, schlafen: einst.schlafen, pip: einst.pip, lesen: einst.lesen },
+    schlaf: schlafStand(),
     wetter: einst.start.wetter ? wetterStand : null,
     teilung: uebersicht ? null : teilungStand(),
     konnektor: konnektorStand(),
@@ -1648,7 +1869,8 @@ function zustand() {
       return {
         id: t.id, bereich: t.bereich, titel: t.titel, url: t.intern === 'start' ? '' : t.url, symbol: t.symbol, partner: (partnerVon(t) || {}).id || 0,
         laedt: t.laedt, ton: t.ton, geblockt: t.geblockt, intern: t.intern, schlafend: t.schlafend,
-        fehler: t.fehler, frage: t.frage ? t.frage.text : '', suche: t.suche, zurueck: v.zurueck, vor: v.vor
+        fehler: t.fehler, frage: t.frage ? t.frage.text : '', suche: t.suche, zurueck: v.zurueck, vor: v.vor,
+        lesbar: t.lesbar, lesen: t.lesen, video: t.medien.video, pip: t.medien.pip, wach: !t.intern && hostWach(t.url)
       };
     })
   };
@@ -1802,6 +2024,9 @@ function ladeSitzung() {
     if (Array.isArray(daten.einst.konnektorAus)) einst.konnektorAus = daten.einst.konnektorAus.filter((n) => typeof n === 'string').slice(0, 50);
     if (daten.einst.ki && typeof daten.einst.ki === 'object') kiEinstLesen(daten.einst.ki, true);
     startEinstLesen(daten.einst.start);
+    schlafEinstLesen(daten.einst.schlafen);
+    leseEinstLesen(daten.einst.lesen);
+    if (daten.einst.pip && typeof daten.einst.pip.auto === 'boolean') einst.pip.auto = daten.einst.pip.auto;
     if (daten.einst.vereint === true) einst.vereint = true;
     if (Array.isArray(daten.einst.paare)) einst.paare = pruefePaare(daten.einst.paare);
     if (/^#[0-9a-f]{6}$/i.test(String(daten.einst.eigeneFarbe || ''))) einst.eigeneFarbe = daten.einst.eigeneFarbe;
@@ -1999,6 +2224,9 @@ function kuerzel(e) {
     }
   }
 
+  // Leseansicht: F9 (wie Firefox) bzw. ⇧⌘R (wie Safari); Bild-in-Bild: Strg+Umschalt+P bzw. ⌥⌘P
+  if ((!MAC && taste === 'f9') || (MAC && strg && e.shift && taste === 'r')) { leseansichtSchalten(tab); return true; }
+  if (strg && (MAC ? e.alt && !e.shift && (taste === 'p' || e.code === 'KeyP') : e.shift && taste === 'p')) { pip(tab, 'schalten'); return true; }
   if (taste === 'f5' || (strg && taste === 'r')) { if (tab && !tab.intern) (tab.fehler ? lade(tab, tab.fehler.url || tab.url) : wc.reload()); return true; }
   if (taste === 'f11') { fenster.setFullScreen(!fenster.isFullScreen()); return true; }
   if (taste === 'f12' || (strg && e.shift && taste === 'i')) { if (wc && !tab.intern) wc.toggleDevTools(); return true; }
@@ -2299,6 +2527,27 @@ function befehl(typ, d) {
     case 'pwWeg':
       if (d && Number.isInteger(d.index) && pwLaden()[d.index]) { pwListe.splice(d.index, 1); pwSichern(); meldeZustand(); }
       break;
+    case 'lesen': leseansichtSchalten(d && tabs.has(d.id) ? tabs.get(d.id) : tab); break;
+    case 'pip': pip(d && tabs.has(d.id) ? tabs.get(d.id) : tab, 'schalten'); break;
+    case 'pipAuto': einst.pip.auto = !einst.pip.auto; meldeZustand(); merke(); break;
+    case 'schlafen':
+      schlafEinstLesen(d);
+      meldeZustand(); merke();
+      break;
+    case 'tabSchlafen': {
+      const t = d && tabs.get(d.id);
+      if (t) { t.zuletzt = 0; schlafenLegen(t); }
+      break;
+    }
+    case 'wach': {
+      // Seite eines Tabs (oder ein Host aus den Einstellungen) auf die „Immer wach“-Liste oder herunter
+      const h = d && (d.host || (tabs.get(d.id) && hostVon(tabs.get(d.id).url)));
+      if (!h) break;
+      const l = einst.schlafen.wach;
+      einst.schlafen.wach = l.includes(h) ? l.filter((x) => x !== h) : l.concat(h).slice(-100);
+      meldeZustand(); merke();
+      break;
+    }
     case 'passwoerter': einst.passwoerter = !einst.passwoerter; meldeZustand(); merke(); break;
     case 'erwKlick': { if (d && tab && !aktuellesF.privat) erw.klick(String(d.id), tab.view.webContents, d.rahmen); break; }
     case 'erwMenue': if (d) erwMenue(String(d.id), Number(d.x) || 0, Number(d.y) || 0); break;
@@ -2983,6 +3232,7 @@ function syncLies() {
       ki: { standard: einst.ki.standard, zeigen: einst.ki.zeigen, breite: einst.ki.breite, menue: einst.ki.menue },
       startseite: einst.start,
       paare: einst.paare,
+      leistung: { schlafen: einst.schlafen, pip: einst.pip, lesen: einst.lesen },
       // Bühnen mit Design, Apps und Favoriten (Tabs bleiben auf jedem PC für sich)
       buehnen: { name: einst.buehneName, liste: einst.buehnen, funkenAn: einst.funkenAn, funkenHalten: einst.funkenHalten, farben: Object.fromEntries(einst.buehnen.map((b) => [b.id, farben[b.id]])) }
     },
@@ -3011,6 +3261,12 @@ function syncUebernimm(r) {
   }
   if (r.bloecke.ki && typeof r.bloecke.ki === 'object') kiEinstLesen(r.bloecke.ki, false);
   if (Array.isArray(r.bloecke.paare)) einst.paare = pruefePaare(r.bloecke.paare);
+  const l = r.bloecke.leistung;
+  if (l && typeof l === 'object') {
+    schlafEinstLesen(l.schlafen);
+    leseEinstLesen(l.lesen);
+    if (l.pip && typeof l.pip.auto === 'boolean') einst.pip.auto = l.pip.auto;
+  }
   if (r.bloecke.startseite && typeof r.bloecke.startseite === 'object') {
     const ortVorher = JSON.stringify(einst.start.ort);
     startEinstLesen(r.bloecke.startseite);
@@ -3257,6 +3513,8 @@ function stelleMenue() {
       p('Alle Tabs', 'Shift+Cmd+A', () => zeigeUebersicht(!uebersicht)),
       p('KI-Seite', 'Shift+Cmd+K', () => kiSchalten()),
       p('Geteilte Ansicht', 'Shift+Cmd+S', () => { const t = tabs.get(aktiv); if (partnerVon(t)) teilungAufheben(t); else teileMit(t); }),
+      p('Leseansicht', 'Shift+Cmd+R', () => leseansichtSchalten(tabs.get(aktiv))),
+      p('Bild-in-Bild', 'Alt+Cmd+P', () => pip(tabs.get(aktiv), 'schalten')),
       { type: 'separator' },
       p('Vergrößern', 'Cmd+Plus', () => { const t = tabs.get(aktiv); if (t && !t.intern) t.view.webContents.setZoomLevel(Math.min(t.view.webContents.getZoomLevel() + 0.5, 4)); }),
       p('Verkleinern', 'Cmd+-', () => { const t = tabs.get(aktiv); if (t && !t.intern) t.view.webContents.setZoomLevel(Math.max(t.view.webContents.getZoomLevel() - 0.5, -3)); }),
@@ -3316,6 +3574,8 @@ function starteGlimm() {
       update: update,
       funkeSammeln: (d) => { const t = tabs.get(aktiv); return funkeSammeln(t, d); },
       funken: () => funkenListe,
+      schlafTakt: (ms) => schlafTakt(Date.now() + (ms || 0)),
+      tabIntern: (id) => tabs.get(id),
       tabWc: (f) => { if (f) nimm(f); sichere(); const t = tabs.get(aktiv); return t ? t.view.webContents : null; }
     });
   }
