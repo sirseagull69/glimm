@@ -82,7 +82,7 @@ const SUCHMASCHINEN = {
   startpage: { name: 'Startpage', url: 'https://www.startpage.com/do/search?q=' }
 };
 // Stand der Bau-Animation: erhöhen, wenn alle die Einrichtung mit neuem Aufbau noch einmal sehen sollen
-const BAU_STAND = 9;   // 9: geteilte Ansicht (Naht teilt die Bühne kurz in zwei Seiten); 8: lebendige Startseite (Uhr, Wetter, Tagesgruß, Funken); 7: Funken statt Glut-Tabs; 6: Glimm-Zeichen „Kohle“; 5: neues Design nach Nils' Vorlage (dunkel Standard, Inter); 4: neues Logo „Glutstein“ (zeichnet sich in der Bau-Animation ein); 3: KI-Seite kam dazu
+const BAU_STAND = 10;  // 10: Nova (Supernova-Aufbau, Nova-Horizont, neues Zeichen); 9: geteilte Ansicht (Naht teilt die Bühne kurz in zwei Seiten); 8: lebendige Startseite (Uhr, Wetter, Tagesgruß, Funken); 7: Funken statt Glut-Tabs; 6: Glimm-Zeichen „Kohle“; 5: neues Design nach Nils' Vorlage (dunkel Standard, Inter); 4: neues Logo „Glutstein“ (zeichnet sich in der Bau-Animation ein); 3: KI-Seite kam dazu
 const STANDARD_FAVORITEN = [
   { name: 'GitHub', url: 'https://github.com' },
   { name: 'YouTube', url: 'https://www.youtube.com' },
@@ -1998,7 +1998,7 @@ function meldeZustand() {
    Windows merkt sich Symbole von Verknüpfungen in seinem Symbol-Speicher und zeigt nach einem Update oft
    weiter das alte. Einmal je Symbol-Stand: Desktop-, Startmenü- und Taskleisten-Verknüpfung auf die
    aktuelle Glimm.exe neu schreiben und den Symbol-Speicher auffrischen lassen (ie4uinit, ohne Adminrechte). */
-const SYMBOL_STAND = 2;   // 2: Glimm-Zeichen „Kohle“ (15.12.)
+const SYMBOL_STAND = 3;   // 3: Zeichen „Nova Flare“ (15.12. abends); 2: Glimm-Zeichen „Kohle“ (15.12.)
 function windowsSymboleAuffrischen() {
   if (process.platform !== 'win32' || !app.isPackaged) return;
   const merker = path.join(app.getPath('userData'), 'symbol-stand.txt');

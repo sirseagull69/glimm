@@ -190,53 +190,48 @@ function leerZustand(satz) {
 function graueFlamme(groesse) {
   const f = logo(groesse, true);
   f.classList.add('grau');
-  const kern = f.querySelector('.fl-g');
-  if (kern) kern.remove();
   return f;
 }
 
 let logoNr = 0;
+// Glimm-Zeichen „Nova“ (Nils' Wahl 15.12. abends): eine Nova geht hinter Glutwellen am Horizont auf,
+// mit Lichtstreifen, Strahlen und Linsenreflexen. Rundes Abzeichen wie ein App-Symbol. Klein (≤ 20 px)
+// ohne Sterne und Reflexe, damit es im Tab nicht matscht. Nur Präsentations-Attribute (CSP erlaubt keine style-Attribute).
+const NOVA_WELLEN = ['M0 37C10 33 18 35 26 37S44 41 64 34', 'M0 42C14 36 26 46 40 41S56 37 64 40', 'M0 48C16 43 30 52 46 47S58 45 64 47', 'M0 55C18 51 34 58 64 53'];
+function novaSvg(id, klein) {
+  const r = (L, w, a, f, o) => '<path d="M32 ' + (36.5 - L) + 'L' + (32 + w) + ' 36.5L32 ' + (36.5 + L) + 'L' + (32 - w) + ' 36.5Z" fill="' + f + '" opacity="' + o + '" transform="rotate(' + a + ' 32 36.5)"/>';
+  const d = '<defs>'
+    + '<linearGradient id="' + id + 'h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="nv-h0"/><stop offset=".45" class="nv-h1"/><stop offset=".62" class="nv-h2"/><stop offset="1" class="nv-h3"/></linearGradient>'
+    + '<radialGradient id="' + id + 'b" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".12" stop-color="#FFF1DC" stop-opacity=".95"/><stop offset=".3" stop-color="#FFC27A" stop-opacity=".55"/><stop offset=".6" stop-color="#FF8A4C" stop-opacity=".18"/><stop offset="1" stop-color="#FF8A4C" stop-opacity="0"/></radialGradient>'
+    + '<linearGradient id="' + id + 's" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFB07A" stop-opacity="0"/><stop offset=".3" stop-color="#FFC99A" stop-opacity=".55"/><stop offset=".5" stop-color="#FFFFFF"/><stop offset=".7" stop-color="#FFC99A" stop-opacity=".55"/><stop offset="1" stop-color="#FFB07A" stop-opacity="0"/></linearGradient>'
+    + '<linearGradient id="' + id + 'p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE9D2" stop-opacity="0"/><stop offset=".5" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFE9D2" stop-opacity="0"/></linearGradient>'
+    + [['#F07040', '#A8341A'], ['#C24A26', '#6E1E10'], ['#86301A', '#3A0F08'], ['#4E160C', '#1C0605']].map((c, i) => '<linearGradient id="' + id + 'w' + i + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="nv-w' + i + 'a" stop-color="' + c[0] + '"/><stop offset="1" class="nv-w' + i + 'b" stop-color="' + c[1] + '"/></linearGradient>').join('')
+    + '<linearGradient id="' + id + 'g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".26"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>'
+    + '<clipPath id="' + id + 'c"><circle cx="32" cy="32" r="30"/></clipPath></defs>';
+  let innen = '<rect width="64" height="64" fill="url(#' + id + 'h)"/>';
+  if (!klein) innen += '<g class="nv-sterne" fill="#FFE9D2"><circle cx="15" cy="15" r=".9"/><circle cx="47" cy="10" r="1.1"/><circle cx="53" cy="22" r=".7" opacity=".7"/></g>';
+  innen += '<circle cx="32" cy="36.5" r="22" fill="url(#' + id + 'b)" opacity=".8"/>';
+  innen += NOVA_WELLEN.map((w, i) => '<path d="' + w + 'V64H0Z" fill="url(#' + id + 'w' + i + ')"/>').join('');
+  innen += '<ellipse cx="32" cy="47" rx="3.2" ry="11" fill="url(#' + id + 'b)" opacity=".55"/>';
+  let licht = '<g class="nv-licht"><circle cx="32" cy="36.5" r="13" fill="url(#' + id + 'b)"/>';
+  licht += r(klein ? 18 : 22, klein ? 1.5 : 1.1, 0, 'url(#' + id + 'p)', 1);
+  if (!klein) licht += r(9, .9, 45, '#FFE3C2', .8) + r(9, .9, -45, '#FFE3C2', .8)
+    + '<circle cx="23" cy="25" r="3.4" fill="none" stroke="#FFB98A" stroke-width=".7" opacity=".55"/><circle cx="17.5" cy="18" r="1.6" fill="#FFC99A" opacity=".45"/><circle cx="12" cy="11" r="4.5" fill="#FF9A55" opacity=".12"/><circle cx="41" cy="44" r="2" fill="#9FD3FF" opacity=".22"/>';
+  licht += '<g class="nv-streif"><ellipse cx="32" cy="36.5" rx="30" ry="' + (klein ? 2 : 1.5) + '" fill="url(#' + id + 's)"/><ellipse cx="32" cy="36.5" rx="26" ry="4.5" fill="url(#' + id + 's)" opacity=".3"/></g>';
+  licht += '<circle class="nv-kern" cx="32" cy="36.5" r="' + (klein ? 4 : 3.2) + '" fill="#FFFFFF"/></g>';
+  return d + '<g clip-path="url(#' + id + 'c)">' + innen + licht + (klein ? '' : '<ellipse cx="32" cy="10" rx="22" ry="9" fill="url(#' + id + 'g)"/>') + '</g>'
+    + '<circle cx="32" cy="32" r="29.4" fill="none" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="1.2"/>';
+}
 function logo(groesse, still, einzeichnen) {
-  // Kohle: Kontur zeichnet sich ein, dann füllt sich der Kreis, unten atmet ein Glutschein
   const ns = 'http://www.w3.org/2000/svg';
   const s = document.createElementNS(ns, 'svg');
   s.setAttribute('viewBox', '0 0 64 64');
   s.setAttribute('width', groesse);
   s.setAttribute('height', groesse);
-  s.setAttribute('fill', 'none');
   s.setAttribute('role', 'img');
   s.setAttribute('aria-label', 'Glimm');
-  s.setAttribute('class', 'flamme' + (still ? ' still' : '') + (einzeichnen ? ' zeichnen' : ''));
-  // Körper (gefüllt) und Kontur: beim Einzeichnen läuft erst die Kontur, dann füllt sich der Stein
-  const koerper = document.createElementNS(ns, 'path');
-  koerper.setAttribute('d', FLAMME);
-  koerper.setAttribute('class', 'fl-f');
-  const p = document.createElementNS(ns, 'path');
-  p.setAttribute('d', FLAMME);
-  p.setAttribute('pathLength', '100');
-  p.setAttribute('stroke-width', '2.5');
-  p.setAttribute('stroke-linejoin', 'round');
-  p.setAttribute('stroke-linecap', 'round');
-  p.setAttribute('class', 'fl-a');
-  const id = 'flv' + (++logoNr);
-  const defs = document.createElementNS(ns, 'defs');
-  const lg = document.createElementNS(ns, 'linearGradient');
-  // Von oben nach unten: erst dunkle Kohle, dann Glut, ganz unten heller Schein
-  lg.setAttribute('id', id); lg.setAttribute('x1', '0'); lg.setAttribute('y1', '0'); lg.setAttribute('x2', '0'); lg.setAttribute('y2', '1');
-  const st0 = document.createElementNS(ns, 'stop'); st0.setAttribute('offset', '.35'); st0.setAttribute('class', 'st0');
-  const st1 = document.createElementNS(ns, 'stop'); st1.setAttribute('offset', '.64'); st1.setAttribute('class', 'st1');
-  const st2 = document.createElementNS(ns, 'stop'); st2.setAttribute('offset', '1'); st2.setAttribute('class', 'st2');
-  lg.append(st0, st1, st2); defs.append(lg);
-  p.setAttribute('stroke', 'url(#' + id + ')');
-  koerper.setAttribute('fill', 'url(#' + id + ')');
-  s.append(defs);
-  const g = document.createElementNS(ns, 'g');
-  g.setAttribute('class', 'fl-g');
-  const k = document.createElementNS(ns, 'path');
-  k.setAttribute('d', groesse <= 20 ? KERN_KLEIN : KERN);
-  k.setAttribute('class', 'fl-k');
-  g.append(k);
-  s.append(koerper, p, g);
+  s.setAttribute('class', 'flamme nova' + (still ? ' still' : '') + (einzeichnen ? ' zeichnen' : ''));
+  s.innerHTML = novaSvg('nv' + (++logoNr), groesse <= 20);
   return s;
 }
 
@@ -489,7 +484,10 @@ function baue() {
   teile.startH1 = el('h1', { text: 'Wohin heute?' });
   teile.gruss = el('p', { klasse: 'tagesgruss' });
   teile.startFunken = el('div', { klasse: 'startfunken', hidden: true });
-  document.getElementById('start').append(el('div', { klasse: 'tageskopf' }, teile.uhr, teile.wetter), marke, teile.startH1, teile.gruss, startForm, favs, teile.startFunken, teile.nochmal);
+  // Nova-Horizont (15.12. abends): unten liegen Glutwellen, dahinter geht die Nova mit Lensflare auf.
+  // Die Uhr steht groß in der Mitte, das Zeichen über der Überschrift ist weg (es sitzt im Tab und in der Leiste).
+  teile.horizont = novaHorizont();
+  document.getElementById('start').append(teile.horizont, el('div', { klasse: 'tageskopf' }, teile.wetter), marke, teile.uhr, teile.startH1, teile.gruss, startForm, favs, teile.startFunken, teile.nochmal);
 
   // Tab-Übersicht
   teile.seitenl = el('div', { klasse: 'seitenl scroll' });
@@ -758,6 +756,25 @@ function zeichneFavoriten() {
     teile.favs.append(el('button', { klasse: 'karte favk neu', title: 'Favorit hinzufügen', klick: () => { favForm = true; zeichneFavoriten(); } },
       el('span', { klasse: 'kachel plusk' }, symbol('plus')), el('span', { text: 'Hinzufügen' })));
   }
+}
+
+// Horizont der Startseite: dieselben vier Wellen wie im Zeichen, erst dunkle Umrisse, die von der Nova angeleuchtet werden.
+// Alles Bewegte (Sonne, Streifen, Schein) sind eigene Ebenen, damit die Bau-Animation sie einzeln steuern kann.
+const HORIZONT_WELLEN = ['M0 130C200 105 380 120 560 132S900 150 1100 125S1300 115 1346 120', 'M0 160C220 140 420 175 640 158S1000 140 1346 158', 'M0 190C260 172 480 205 720 188S1100 172 1346 186', 'M0 225C300 210 600 238 900 222S1250 212 1346 220'];
+function novaHorizont() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const s = document.createElementNS(ns, 'svg');
+  s.setAttribute('viewBox', '0 0 1346 260');
+  s.setAttribute('preserveAspectRatio', 'none');
+  s.setAttribute('aria-hidden', 'true');
+  s.setAttribute('class', 'hz-wellen');
+  s.innerHTML = '<defs>' + [['#F07040', '#A8341A'], ['#C24A26', '#6E1E10'], ['#86301A', '#3A0F08'], ['#4E160C', '#1C0605']]
+    .map((c, i) => '<linearGradient id="hzw' + i + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c[0] + '"/><stop offset="1" stop-color="' + c[1] + '"/></linearGradient>').join('') + '</defs>'
+    + HORIZONT_WELLEN.map((w, i) => '<path class="hz-d hz-' + i + '" d="' + w + 'V260H0Z"/><path class="hz-l hz-' + i + '" d="' + w + 'V260H0Z" fill="url(#hzw' + i + ')"/>').join('');
+  const teil = (k) => el('i', { klasse: k });
+  return el('div', { klasse: 'horizont', 'aria-hidden': 'true' },
+    teil('hz-himmel'), teil('hz-schein'), teil('hz-sonne'), s,
+    el('div', { klasse: 'hz-flare' }, teil('hz-bloom'), teil('hz-bloom2'), teil('hz-weich'), teil('hz-streif'), teil('hz-spitze'), teil('hz-spiegel'), teil('hz-geist')));
 }
 
 function fokusAdresse() {
@@ -2586,10 +2603,13 @@ let laufenderBau = null;
 //   Bühne   5,4 – 8,8 s Funken sammeln sich, Naht öffnet die Bühne, sie teilt sich kurz und wird wieder eins
 //   Start   8,3 – 12,3 sMarke, Überschrift, Gruß, Suche, Favoriten, Uhr, Wetter, Funken-Karten
 function funkenSpruehen(x, y, anzahl, weite) { funken(x, y, anzahl, weite); }
-const BAU = {
+// Nova (15.12. abends, Nils: „geht mir teilweise noch zu schnell“): alles 1,3-mal so lang. Die CSS-Zeiten
+// der Bau-Blöcke sind mit demselben Faktor gestreckt. Am Anfang explodiert eine Supernova, aus deren Blitz das Zeichen entsteht.
+const BAU_TEMPO = 1.3;
+const BAU = Object.fromEntries(Object.entries({
   flug: 2700, status: 3000, apps: 3600, zeile: 4200, tabs: 4600, korn: 5400, naht: 5600, ki: 7000, kiLesen: 9000,
   teilung: 7300, start: 8300, suche: 9600, kiAus: 8400, fertig: 11800, ende: 13100
-};
+}).map(([k, v]) => [k, Math.round(v * BAU_TEMPO)]));
 // Eine Kurve für alles, was sich bewegt (Flug, Naht, Teilung), eine für alles, was sich einblendet
 const BAU_FAHRT = 'cubic-bezier(.65, 0, .35, 1)';
 const BAU_WEICH = 'cubic-bezier(.22, 1, .36, 1)';
@@ -2616,10 +2636,23 @@ function spieleAufbau() {
   const ueberschrift = document.querySelector('#start h1');
   const ueberText = ueberschrift ? ueberschrift.textContent : '';
   if (ueberschrift) ueberschrift.replaceChildren(...[...ueberText].map((c, j) => el('span', { klasse: 'bauzeichen', text: c, stil: { '--j': j } })));
+  // Supernova: ein Funke zieht sich zusammen, explodiert (Blitz, Bloom, Strahlen, Druckwellen, Linsenreflexe,
+  // Splitter), der Lichtstreifen läuft über die ganze Breite, aus dem Blitz entsteht das Zeichen
+  const t = (k) => el('i', { klasse: k });
+  const splitter = el('div', { klasse: 'bn-splitter' }, ...Array.from({ length: 14 }, (_, n) => {
+    const w = (n / 14) * Math.PI * 2 + 0.12, r = 260 + (n % 3) * 90;
+    const i = el('i');
+    i.style.setProperty('--x', Math.round(Math.cos(w) * r) + 'px');
+    i.style.setProperty('--y', Math.round(Math.sin(w) * r * 0.8) + 'px');
+    i.style.setProperty('--n', n % 4);
+    return i;
+  }));
+  const strahlen = el('div', { klasse: 'bn-strahlen' }, ...Array.from({ length: 8 }, (_, n) => { const i = el('i'); i.style.setProperty('--n', n); return i; }));
   const vorhang = el('div', { id: 'bau' },
-    logo(120, false, true),
-    el('h2', { text: 'Dein Glimm wird gebaut' }),
-    el('div', { klasse: 'baubalken' }, el('i')));
+    el('div', { klasse: 'bau-nova', 'aria-hidden': 'true' }, t('bn-licht'), t('bn-bloom'), t('bn-welle bn-w1'), t('bn-welle bn-w2'), t('bn-welle bn-w3'),
+      splitter, strahlen, t('bn-spitze'), t('bn-weich'), t('bn-streif'),
+      t('bn-geist bn-g1'), t('bn-geist bn-g2'), t('bn-geist bn-g3'), t('bn-geist bn-g4'), t('bn-geist bn-g5'), t('bn-kern')),
+    logo(120, false, true));
   const status = el('div', { id: 'baustatus' }, el('i'), el('span', { text: 'Rahmen wird aufgestellt' }), el('small', { text: 'Klick überspringt' }));
   document.body.append(vorhang, status);
   document.body.classList.add('aufbau');

@@ -953,10 +953,10 @@ body.einrichtung #inhalt { margin: 0 10px 10px 10px !important; }
 #bau::before { content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(40% 40% at 50% 45%, color-mix(in srgb, var(--a) 24%, transparent), transparent 70%);
   animation: baupuls 2.7s ease-in-out both; }
-#bau h2 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.02em; position: relative; animation: steig 0.94s 0.68s cubic-bezier(.22, 1, .36, 1) both; }
+#bau h2 { margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -.02em; position: relative; animation: steig 1.22s 0.88s cubic-bezier(.22, 1, .36, 1) both; }
 #bau .flamme { position: relative; }
-.baubalken { width: 240px; height: 4px; border-radius: 2px; background: var(--flaeche2); overflow: hidden; position: relative; animation: steig 0.94s 0.94s cubic-bezier(.22, 1, .36, 1) both; }
-.baubalken i { position: absolute; inset: 0; background: var(--verlauf); transform-origin: left; animation: baufuell 2.16s 0.81s cubic-bezier(.65, 0, .35, 1) both; }
+.baubalken { width: 240px; height: 4px; border-radius: 2px; background: var(--flaeche2); overflow: hidden; position: relative; animation: steig 1.22s 1.22s cubic-bezier(.22, 1, .36, 1) both; }
+.baubalken i { position: absolute; inset: 0; background: var(--verlauf); transform-origin: left; animation: baufuell 2.81s 1.05s cubic-bezier(.65, 0, .35, 1) both; }
 @keyframes baufuell { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes baupuls { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
 @keyframes bauweg { to { opacity: 0; transform: scale(1.08); visibility: hidden; } }
@@ -965,21 +965,21 @@ body.einrichtung #inhalt { margin: 0 10px 10px 10px !important; }
 #baustatus { position: fixed; left: 50%; bottom: 34px; z-index: 210; transform: translateX(-50%); height: 36px; padding: 0 16px; border-radius: var(--r8);
   display: flex; align-items: center; gap: 10px; background: var(--flaeche); border: 1px solid var(--linie); box-shadow: 0 14px 40px var(--schatten);
   font-size: 13px; font-weight: 600; animation: statusauf 0.68s 3.24s cubic-bezier(.22, 1, .36, 1) both, statusweg 0.68s 13.63s ease-in forwards; }
-#baustatus i { width: 8px; height: 8px; border-radius: 50%; background: var(--verlauf); animation: statuspunkt .9s ease-in-out infinite; }
-#baustatus span { display: inline-block; animation: statustext .35s cubic-bezier(.22, 1, .36, 1) both; }
+#baustatus i { width: 8px; height: 8px; border-radius: 50%; background: var(--verlauf); animation: statuspunkt 1.17s ease-in-out infinite; }
+#baustatus span { display: inline-block; animation: statustext 0.45s cubic-bezier(.22, 1, .36, 1) both; }
 @keyframes statusauf { from { opacity: 0; transform: translate(-50%, 20px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @keyframes statusweg { to { opacity: 0; transform: translate(-50%, 12px); } }
 @keyframes statuspunkt { 50% { transform: scale(.5); opacity: .5; } }
 @keyframes statustext { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
-body.aufbau #leiste { animation: bauoben 1.22s 3.38s var(--weich) both; }
-body.aufbau #apps { animation: baulinks 1.35s 4.19s var(--weich) both; }
+body.aufbau #leiste { animation: bauoben 1.59s 4.39s var(--weich) both; }
+body.aufbau #apps { animation: baulinks 1.76s 5.45s var(--weich) both; }
 body.aufbau.l-rechts #apps { animation-name: baurechts; }
-body.aufbau #apps .heim, body.aufbau #apps .neutab, body.aufbau #apps .app { animation: baufall 1.01s calc(5s + var(--i, 0) * 230ms) var(--weich) both; }
-body.aufbau #zeile { animation: bauzeile 1.35s 6.88s cubic-bezier(.22, 1, .36, 1) both; }
-body.aufbau #zeile > * { animation: baupopp 0.81s calc(7.56s + var(--i, 0) * 148ms) var(--weich) both; }
-body.aufbau .tabs .tab { animation: baufall 0.94s calc(8.23s + var(--i, 0) * 216ms) var(--weich) both; }
-body.aufbau #inhalt { animation: bauoeffnen 1.11s 9.32s cubic-bezier(.65, 0, .35, 1) both; }
+body.aufbau #apps .heim, body.aufbau #apps .neutab, body.aufbau #apps .app { animation: baufall 1.31s calc(6.5s + var(--i, 0) * 299ms) var(--weich) both; }
+body.aufbau #zeile { animation: bauzeile 1.76s 8.94s cubic-bezier(.22, 1, .36, 1) both; }
+body.aufbau #zeile > * { animation: baupopp 1.05s calc(9.83s + var(--i, 0) * 192ms) var(--weich) both; }
+body.aufbau .tabs .tab { animation: baufall 1.22s calc(10.7s + var(--i, 0) * 281ms) var(--weich) both; }
+body.aufbau #inhalt { animation: bauoeffnen 1.44s 12.12s cubic-bezier(.65, 0, .35, 1) both; }
 body.aufbau #inhalt::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none;
   background: linear-gradient(110deg, transparent 35%, color-mix(in srgb, var(--a) 26%, transparent) 50%, transparent 65%);
   animation: bauglanz 2.03s 12.56s ease-in-out both; }
@@ -1262,15 +1262,15 @@ body.privat { --funke-kern: #FFFFFF; --funke-a: #B4C3D4; --funke-b: #8EA3BC; --f
 .funke.korn { border-radius: 40%; background: color-mix(in srgb, #C9A46A 80%, var(--a)); box-shadow: none; }
 .flamme.flieger .fl-k { animation: none; }
 /* Die Flamme in der Leiste wartet, bis die große hineingeflogen ist */
-body.aufbau #apps .heim { animation: bauheim 0.47s 4.66s ease-out both; }
+body.aufbau #apps .heim { animation: bauheim 0.61s 6.06s ease-out both; }
 @keyframes bauheim { from { opacity: 0; } to { opacity: 1; } }
-body.aufbau #apps .heim .heimwort { animation: steig 0.68s 4.86s var(--weich) both; }
+body.aufbau #apps .heim .heimwort { animation: steig 0.88s 6.32s var(--weich) both; }
 /* Überschrift „Apps“ und Trennlinie unten erscheinen mit den Apps */
-body.aufbau .aueber { animation: steig 0.68s 4.86s var(--weich) both; }
-body.aufbau.l-breit .unten { animation: baulinie 0.81s 5.94s var(--weich) both; }
+body.aufbau .aueber { animation: steig 0.88s 6.32s var(--weich) both; }
+body.aufbau.l-breit .unten { animation: baulinie 1.05s 7.72s var(--weich) both; }
 @keyframes baulinie { from { border-top-color: transparent; } }
 /* Tabs werden „eingehängt“: sie schwingen an ihrer Oberkante aus */
-body.aufbau .tabs .tab { transform-origin: 50% 0; animation: bauhaengen 1.35s calc(8.23s + var(--i, 0) * 216ms) var(--weich) both; }
+body.aufbau .tabs .tab { transform-origin: 50% 0; animation: bauhaengen 1.76s calc(10.7s + var(--i, 0) * 281ms) var(--weich) both; }
 @keyframes bauhaengen {
   0% { opacity: 0; transform: translateY(-38px) rotate(-16deg); }
   40% { opacity: 1; transform: translateY(2px) rotate(9deg); }
@@ -1279,9 +1279,9 @@ body.aufbau .tabs .tab { transform-origin: 50% 0; animation: bauhaengen 1.35s ca
   100% { opacity: 1; transform: none; }
 }
 /* Favoriten auf der Startseite fallen einzeln an ihren Platz */
-body.aufbau #start .favk { animation: baufall 0.94s calc(11.48s + var(--i, 0) * 162ms) var(--weich) both; }
+body.aufbau #start .favk { animation: baufall 1.22s calc(14.92s + var(--i, 0) * 211ms) var(--weich) both; }
 /* Stern und Erweiterungs-Knöpfe springen nach der Adresszeile hinein */
-body.aufbau .adr .stern, body.aufbau .erwleiste > * { animation: baupopp 0.68s 8.1s var(--weich) both; }
+body.aufbau .adr .stern, body.aufbau .erwleiste > * { animation: baupopp 0.88s 10.53s var(--weich) both; }
 
 /* Bühne geht auf: erst eine glühende Naht, dann öffnet sich der Bereich von der Mitte nach oben und unten */
 @keyframes bauoeffnen {
@@ -1294,16 +1294,16 @@ body.aufbau .adr .stern, body.aufbau .erwleiste > * { animation: baupopp 0.68s 8
   box-shadow: 0 0 12px var(--funke-glut), 0 0 28px color-mix(in srgb, var(--a) 40%, transparent); }
 /* Begrüßung: jeder Buchstabe springt einzeln an seinen Platz */
 .bauzeichen { display: inline-block; white-space: pre; }
-body.aufbau #start h1 .bauzeichen { animation: baubuchstabe 0.94s calc(10.26s + var(--j, 0) * 61ms) var(--weich) both; }
+body.aufbau #start h1 .bauzeichen { animation: baubuchstabe 1.22s calc(13.34s + var(--j, 0) * 79ms) var(--weich) both; }
 @keyframes baubuchstabe {
   from { opacity: 0; transform: translateY(-34px) rotate(-14deg) scale(.6); }
   60% { opacity: 1; }
   to { opacity: 1; transform: none; }
 }
 /* Startsuche wächst aus der Mitte, ihre Lupe ploppt hinterher */
-body.aufbau #start .such { animation: bausuche 1.01s 11s var(--weich) both; }
+body.aufbau #start .such { animation: bausuche 1.31s 14.3s var(--weich) both; }
 @keyframes bausuche { from { opacity: 0; transform: scaleX(.15) scaleY(.7); } 40% { opacity: 1; } to { opacity: 1; transform: none; } }
-body.aufbau #start .such .ic { animation: baupopp 0.68s 11.61s var(--weich) both; }
+body.aufbau #start .such .ic { animation: baupopp 0.88s 15.09s var(--weich) both; }
 /* Hinweis in der Statuszeile: Klick oder Taste baut sofort fertig */
 #baustatus small { margin-left: 2px; padding-left: 10px; border-left: 1px solid var(--linie); color: var(--leise); font-size: 12px; font-weight: 500; }
 
@@ -1328,7 +1328,7 @@ body.t-seitlich .tab:not(.an) .zu { opacity: 0; }
 body.t-seitlich .tab:not(.an):hover .zu { opacity: .6; }
 body.t-seitlich .tab .zu:hover { opacity: 1; }
 /* Aufbau: seitliche Tabs gleiten federnd aus der Leiste herein statt zu schwingen */
-body.aufbau.t-seitlich .tabs .tab { transform-origin: 0 50%; animation: bauseite 0.94s calc(8.23s + var(--i, 0) * 216ms) var(--weich) both; }
+body.aufbau.t-seitlich .tabs .tab { transform-origin: 0 50%; animation: bauseite 1.22s calc(10.7s + var(--i, 0) * 281ms) var(--weich) both; }
 body.aufbau.t-seitlich.l-rechts .tabs .tab { transform-origin: 100% 50%; animation-name: bauseiter; }
 @keyframes bauseite { from { opacity: 0; transform: translateX(-46px) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes bauseiter { from { opacity: 0; transform: translateX(46px) scale(.9); } to { opacity: 1; transform: none; } }
@@ -1402,10 +1402,10 @@ body.einrichtung #ki, body.vollbild #ki { display: none !important; }
 /* Bau-Animation: KI-Logos kreisen um den Knopf und werden hineingezogen, die KI-Seite fährt herein */
 .kiorbit { position: fixed; z-index: 216; pointer-events: none; width: 22px; height: 22px; margin: -11px 0 0 -11px; display: flex; align-items: center; justify-content: center; border-radius: var(--r3); background: var(--flaeche); box-shadow: 0 4px 14px var(--schatten); }
 .kiorbit .kilogo { width: 16px; height: 16px; font-size: 10px; border-radius: var(--r1); }
-body.aufbau.ki-an #ki { animation: bauki 1.35s 9.86s var(--weich) both; }
+body.aufbau.ki-an #ki { animation: bauki 1.76s 12.82s var(--weich) both; }
 body.aufbau.ki-an.l-rechts #ki { animation-name: baukil; }
-body.aufbau.ki-an .ki-wahl { animation: baufall 0.94s calc(10.94s + var(--i, 0) * 122ms) var(--weich) both; }
-body.aufbau.ki-an .ki-knoepfe > * { animation: baupopp 0.68s calc(11.48s + var(--i, 0) * 108ms) var(--weich) both; }
+body.aufbau.ki-an .ki-wahl { animation: baufall 1.22s calc(14.22s + var(--i, 0) * 159ms) var(--weich) both; }
+body.aufbau.ki-an .ki-knoepfe > * { animation: baupopp 0.88s calc(14.92s + var(--i, 0) * 140ms) var(--weich) both; }
 @keyframes bauki { from { opacity: 0; transform: translateX(120%) rotate(4deg); } to { opacity: 1; transform: none; } }
 @keyframes baukil { from { opacity: 0; transform: translateX(-120%) rotate(-4deg); } to { opacity: 1; transform: none; } }
 body.ruhig #ki, body.ruhig .ki-wahl, body.ruhig .ki-reihe.frisch .ki-wahl { animation: none !important; }
@@ -1604,7 +1604,7 @@ body.umbau #inhalt { animation: bauoeffnen .6s 1.05s cubic-bezier(.65, 0, .35, 1
 body.umbau #start .favk { animation: baufall .5s calc(1.35s + var(--i, 0) * 60ms) cubic-bezier(.34, 1.4, .64, 1) both; }
 
 /* Bau-Animation der Einrichtung: der Funken-Knopf poppt auf, kurz bevor die ersten Funken hineinfliegen */
-body.aufbau .funkenk { animation: baupopp 0.81s 9.32s var(--weich) both; }
+body.aufbau .funkenk { animation: baupopp 1.05s 12.12s var(--weich) both; }
 
 /* =================== Neues Design nach Nils' Vorlage (15.12.) ===================
    Gleiche Rundungen überall: Knöpfe/Felder 12px, Kacheln 16px, Bühne 18px.
@@ -1713,8 +1713,8 @@ body.d-hell .such { background: rgba(255, 255, 255, .85); }
 .nochmal:hover { opacity: 1; color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
 body.einrichtung .nochmal { visibility: hidden; }
 /* In der Bau-Animation: der KI-Knopf ploppt nach der Lupe ins Suchfeld, „Nochmal aufbauen“ taucht ganz am Ende auf */
-body.aufbau #start .startki { animation: baupopp 0.74s 11.81s var(--weich) both; }
-body.aufbau .nochmal { pointer-events: none; animation: baupopp 0.81s 13.1s var(--weich) both; }
+body.aufbau #start .startki { animation: baupopp 0.96s 15.35s var(--weich) both; }
+body.aufbau .nochmal { pointer-events: none; animation: baupopp 1.05s 17.03s var(--weich) both; }
 
 /* Flammenkern flackert leicht und ruhig */
 .flamme .fl-k { animation-duration: 2.8s; }
@@ -1753,9 +1753,9 @@ body.aufbau #inhalt::after { background: linear-gradient(110deg, transparent 38%
 /* Funken während des Aufbaus kleiner und leiser */
 body.aufbau .funke { opacity: .75; }
 /* Die große Kohle zeichnet sich zu Beginn langsamer ein */
-#bau .flamme.zeichnen .fl-a { animation: zeichne 1.9s ease-in-out both, konturweg .6s 2s var(--weich) both; }
-#bau .flamme.zeichnen .fl-f { animation: fuellen .8s 1.5s var(--weich) both; }
-#bau .flamme.zeichnen .fl-g { animation: zuende .7s 2s var(--weich) both; }
+#bau .flamme.zeichnen .fl-a { animation: zeichne 2.47s ease-in-out both, konturweg 0.78s 2.6s var(--weich) both; }
+#bau .flamme.zeichnen .fl-f { animation: fuellen 1.04s 1.95s var(--weich) both; }
+#bau .flamme.zeichnen .fl-g { animation: zuende 0.91s 2.6s var(--weich) both; }
 
 /* =================== Lebendige Startseite (15.12.) ===================
    Uhr und Datum oben links, Wetter oben rechts (ruhig, ohne Fläche), Gruß als Überschrift mit
@@ -1808,12 +1808,12 @@ body.aufbau .funke { opacity: .75; }
 
 /* Bau-Animation: Uhr gleitet von links herein und dreht sich auf die Zeit, das Wetter kommt von rechts,
    sein Symbol zeichnet sich, die Funken-Karten fallen wie die Favoriten ein (Zeiten = ms × 1,35) */
-body.aufbau .tuhr { animation: bauseite 1.08s 12.02s var(--weich) both; }
-body.aufbau .twetter { animation: bauseiter 1.08s 12.49s var(--weich) both; }
-body.aufbau .twetter .wsym { animation: baupopp .94s 12.9s var(--weich) both; }
-body.aufbau .sfkopf { animation: baupopp .81s 12.6s var(--weich) both; }
-body.aufbau #start .sfkarte { animation: baufall 0.94s calc(12.9s + var(--i, 0) * 162ms) var(--weich) both; }
-body.aufbau .nochmal { animation-delay: 13.8s; }
+body.aufbau .tuhr { animation: bauseite 1.4s 15.63s var(--weich) both; }
+body.aufbau .twetter { animation: bauseiter 1.4s 16.24s var(--weich) both; }
+body.aufbau .twetter .wsym { animation: baupopp 1.22s 16.77s var(--weich) both; }
+body.aufbau .sfkopf { animation: baupopp 1.05s 16.38s var(--weich) both; }
+body.aufbau #start .sfkarte { animation: baufall 1.22s calc(16.77s + var(--i, 0) * 211ms) var(--weich) both; }
+body.aufbau .nochmal { animation-delay: 17.94s; }
 /* Bühnenwechsel: Kopfzeile und Funken-Karten kommen mit den Favoriten */
 body.umbau .tageskopf { animation: baufall .5s 1.3s var(--weich) both; }
 body.umbau #start .startfunken { animation: baufall .5s 1.5s var(--weich) both; }
@@ -1981,7 +1981,7 @@ body.t-seitlich .tab.mit { background-color: color-mix(in srgb, var(--flaeche2) 
 .bauteilung b:last-of-type { right: 14px; }
 .bauteilung i { position: absolute; left: calc(50% - 1px); top: 14px; bottom: 14px; width: 2px; border-radius: 1px; transform: scaleY(0); transform-origin: 50% 0;
   background: linear-gradient(180deg, var(--a), var(--a2)); box-shadow: 0 0 14px var(--a); }
-body.aufbau .teilenk { animation: baupopp 0.81s 13.7s var(--weich) both; }
+body.aufbau .teilenk { animation: baupopp 1.05s 17.81s var(--weich) both; }
 body.umbau .teilenk { animation: baupopp .45s 1.25s cubic-bezier(.34, 1.56, .64, 1) both; }
 
 /* =================== Bau-Animation aus einem Guss (15.12.) ===================
@@ -1990,48 +1990,48 @@ body.umbau .teilenk { animation: baupopp .45s 1.25s cubic-bezier(.34, 1.56, .64,
    kein Zählen und Tippen außer in den beiden Suchfeldern. Gilt nach allen älteren Aufbau-Regeln. */
 body.aufbau { --bau-fahrt: cubic-bezier(.65, 0, .35, 1); }
 /* Kohle (0 – 2,8 s) */
-#bau { animation: bauweg 1s 2.8s cubic-bezier(.4, 0, .2, 1) forwards; }
-#bau h2 { animation: steig .9s .6s var(--weich) both; }
-.baubalken { animation: steig .9s .8s var(--weich) both; }
-.baubalken i { animation: baufuell 1.9s .9s var(--bau-fahrt, cubic-bezier(.65, 0, .35, 1)) both; }
-#baustatus { animation: statusauf .7s 3s var(--weich) both, statusweg .7s 12.3s ease-in forwards; }
+#bau { animation: bauweg 1.3s 3.64s cubic-bezier(.4, 0, .2, 1) forwards; }
+#bau h2 { animation: steig 1.17s 0.78s var(--weich) both; }
+.baubalken { animation: steig 1.17s 1.04s var(--weich) both; }
+.baubalken i { animation: baufuell 2.47s 1.17s var(--bau-fahrt, cubic-bezier(.65, 0, .35, 1)) both; }
+#baustatus { animation: statusauf 0.91s 3.9s var(--weich) both, statusweg 0.91s 15.99s ease-in forwards; }
 /* Rahmen (2,7 – 5,5 s) */
-body.aufbau #leiste { animation: bauoben 1.1s 3s var(--weich) both; }
-body.aufbau #apps { animation: baulinks 1.2s 3.1s var(--weich) both; }
+body.aufbau #leiste { animation: bauoben 1.43s 3.9s var(--weich) both; }
+body.aufbau #apps { animation: baulinks 1.56s 4.03s var(--weich) both; }
 body.aufbau.l-rechts #apps { animation-name: baurechts; }
-body.aufbau #apps .neutab, body.aufbau #apps .app { animation: baufall .9s calc(3.6s + var(--i, 0) * 110ms) var(--weich) both; }
-body.aufbau #apps .heim { animation: bauheim .5s 4s ease-out both; }
-body.aufbau #apps .heim .heimwort, body.aufbau .aueber { animation: steig .8s 4.2s var(--weich) both; }
-body.aufbau.l-breit .unten { animation: baulinie .8s 4.4s var(--weich) both; }
-body.aufbau #zeile { animation: bauzeile 1.2s 3.8s var(--weich) both; }
-body.aufbau #zeile > * { animation: baupopp .7s calc(4.2s + var(--i, 0) * 90ms) var(--weich) both; }
-body.aufbau .adr .stern, body.aufbau .erwleiste > * { animation: baupopp .7s 4.7s var(--weich) both; }
-body.aufbau .funkenk, body.aufbau .teilenk { animation: baupopp .8s 4.8s var(--weich) both; }
-body.aufbau .tabs .tab { transform-origin: 50% 0; animation: bauhaengen 1.1s calc(4.6s + var(--i, 0) * 150ms) var(--weich) both; }
-body.aufbau.t-seitlich .tabs .tab { transform-origin: 0 50%; animation: bauseite .9s calc(4.6s + var(--i, 0) * 150ms) var(--weich) both; }
+body.aufbau #apps .neutab, body.aufbau #apps .app { animation: baufall 1.17s calc(4.68s + var(--i, 0) * 143ms) var(--weich) both; }
+body.aufbau #apps .heim { animation: bauheim 0.65s 5.2s ease-out both; }
+body.aufbau #apps .heim .heimwort, body.aufbau .aueber { animation: steig 1.04s 5.46s var(--weich) both; }
+body.aufbau.l-breit .unten { animation: baulinie 1.04s 5.72s var(--weich) both; }
+body.aufbau #zeile { animation: bauzeile 1.56s 4.94s var(--weich) both; }
+body.aufbau #zeile > * { animation: baupopp 0.91s calc(5.46s + var(--i, 0) * 117ms) var(--weich) both; }
+body.aufbau .adr .stern, body.aufbau .erwleiste > * { animation: baupopp 0.91s 6.11s var(--weich) both; }
+body.aufbau .funkenk, body.aufbau .teilenk { animation: baupopp 1.04s 6.24s var(--weich) both; }
+body.aufbau .tabs .tab { transform-origin: 50% 0; animation: bauhaengen 1.43s calc(5.98s + var(--i, 0) * 195ms) var(--weich) both; }
+body.aufbau.t-seitlich .tabs .tab { transform-origin: 0 50%; animation: bauseite 1.17s calc(5.98s + var(--i, 0) * 195ms) var(--weich) both; }
 body.aufbau.t-seitlich.l-rechts .tabs .tab { transform-origin: 100% 50%; animation-name: bauseiter; }
 /* Bühne (5,4 – 8,8 s): Naht ab 5,6 s, Öffnen ab 6,2 s, Teilung 7,3 – 8,8 s */
-body.aufbau #inhalt { animation: bauoeffnen 1.1s 6.2s var(--bau-fahrt) both; }
-body.aufbau #inhalt::after { animation: bauglanz 2s 11.2s ease-in-out both; }
-body.aufbau.ki-an #ki { animation: bauki 1.2s 7s var(--weich) both; }
+body.aufbau #inhalt { animation: bauoeffnen 1.43s 8.06s var(--bau-fahrt) both; }
+body.aufbau #inhalt::after { animation: bauglanz 2.6s 14.56s ease-in-out both; }
+body.aufbau.ki-an #ki { animation: bauki 1.56s 9.1s var(--weich) both; }
 body.aufbau.ki-an.l-rechts #ki { animation-name: baukil; }
-body.aufbau.ki-an .ki-wahl { animation: baufall .9s calc(7.6s + var(--i, 0) * 110ms) var(--weich) both; }
-body.aufbau.ki-an .ki-knoepfe > * { animation: baupopp .7s calc(7.9s + var(--i, 0) * 100ms) var(--weich) both; }
+body.aufbau.ki-an .ki-wahl { animation: baufall 1.17s calc(9.88s + var(--i, 0) * 143ms) var(--weich) both; }
+body.aufbau.ki-an .ki-knoepfe > * { animation: baupopp 0.91s calc(10.27s + var(--i, 0) * 130ms) var(--weich) both; }
 /* Start (8,3 – 12,3 s) */
-body.aufbau #start h1 .bauzeichen { animation: baubuchstabe .9s calc(8.8s + var(--j, 0) * 45ms) var(--weich) both; }
-body.aufbau #start .tagesgruss { animation: steig .9s 9.4s var(--weich) both; }
-body.aufbau #start .such { animation: bausuche 1s 9.6s var(--weich) both; }
-body.aufbau #start .such .ic { animation: baupopp .7s 10s var(--weich) both; }
-body.aufbau #start .startki { animation: baupopp .7s 10.2s var(--weich) both; }
-body.aufbau #start .favk { animation: baufall .9s calc(10.1s + var(--i, 0) * 110ms) var(--weich) both; }
-body.aufbau .tuhr { animation: bauseite 1s 10.5s var(--weich) both; }
-body.aufbau .twetter { animation: bauseiter 1s 10.7s var(--weich) both; }
-body.aufbau .twetter .wsym { animation: baupopp .9s 11s var(--weich) both; }
-body.aufbau .sfkopf { animation: baupopp .8s 10.8s var(--weich) both; }
-body.aufbau #start .sfkarte { animation: baufall .9s calc(11s + var(--i, 0) * 110ms) var(--weich) both; }
-body.aufbau .nochmal { pointer-events: none; animation: baupopp .8s 11.8s var(--weich) both; }
+body.aufbau #start h1 .bauzeichen { animation: baubuchstabe 1.17s calc(11.44s + var(--j, 0) * 58ms) var(--weich) both; }
+body.aufbau #start .tagesgruss { animation: steig 1.17s 12.22s var(--weich) both; }
+body.aufbau #start .such { animation: bausuche 1.3s 12.48s var(--weich) both; }
+body.aufbau #start .such .ic { animation: baupopp 0.91s 13s var(--weich) both; }
+body.aufbau #start .startki { animation: baupopp 0.91s 13.26s var(--weich) both; }
+body.aufbau #start .favk { animation: baufall 1.17s calc(13.13s + var(--i, 0) * 143ms) var(--weich) both; }
+body.aufbau .tuhr { animation: bauseite 1.3s 13.65s var(--weich) both; }
+body.aufbau .twetter { animation: bauseiter 1.3s 13.91s var(--weich) both; }
+body.aufbau .twetter .wsym { animation: baupopp 1.17s 14.3s var(--weich) both; }
+body.aufbau .sfkopf { animation: baupopp 1.04s 14.04s var(--weich) both; }
+body.aufbau #start .sfkarte { animation: baufall 1.17s calc(14.3s + var(--i, 0) * 143ms) var(--weich) both; }
+body.aufbau .nochmal { pointer-events: none; animation: baupopp 1.04s 15.34s var(--weich) both; }
 /* Marke bleibt unsichtbar, bis die Bühne frei ist (app.js spielt ihr Zeichnen bei BAU.start neu ab) */
-body.aufbau #start .marke { animation: bauheim .01s 8.3s both; }
+body.aufbau #start .marke { animation: bauheim 0.01s 10.79s both; }
 
 /* =================== KI-Seite mit Glimm-Konnektor (15.12.) ===================
    Claude in claude.ai liest über den Glimm-Konnektor selbst die offene Seite und die Funken.
@@ -2072,8 +2072,8 @@ body.aufbau #start .marke { animation: bauheim .01s 8.3s both; }
 .vpunkt.vki .vinfo { background: color-mix(in srgb, var(--a) 14%, var(--flaeche2)); color: var(--at); }
 .vpunkt.vki .kilogo { width: 16px; height: 16px; font-size: 10px; border-radius: var(--r1); }
 /* Bau-Animation: KI-Knopf poppt mit dem Stern, der Hinweis fällt nach den Logos ein, ein Glutkorn wandert zu Claude */
-body.aufbau .adr .adrki { animation: baupopp .7s 4.6s var(--weich) both; }
-body.aufbau.ki-an .ki-anleitung { animation: baufall .9s 8.7s var(--weich) both; }
+body.aufbau .adr .adrki { animation: baupopp 0.91s 5.98s var(--weich) both; }
+body.aufbau.ki-an .ki-anleitung { animation: baufall 1.17s 11.31s var(--weich) both; }
 .baulese { position: fixed; z-index: 216; pointer-events: none; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%;
   background: radial-gradient(circle, #FFF3E0 0 25%, var(--a) 55%, transparent 72%); box-shadow: 0 0 14px var(--a); }
 body.ruhig .kifaden i { animation: none; }
@@ -2146,3 +2146,146 @@ body.ruhig.ki-liest #ki .kilogo-hut.verbunden { animation: none; box-shadow: 0 0
 .adr .lesenk.voll .ic, .adr .pipk.voll .ic { fill: none; animation: none; }
 .adr .pipk.voll .ic path { fill: none; }
 .fch .ic { width: 12px; height: 12px; opacity: .7; }
+/* =================== Nova (15.12. abends) ===================
+   Nils' Wahl: Zeichen „Nova Flare“ – eine Nova geht hinter vier Glutwellen am Horizont auf, mit Lichtstreifen,
+   Strahlen, Bloom und Linsenreflexen. Dasselbe Bild liegt groß unten auf der Startseite, und die Bau-Animation
+   beginnt mit einer Supernova, aus deren Blitz das Zeichen entsteht. Aufgeräumt: die Uhr steht groß in der Mitte,
+   Favoriten sind Glaskugeln statt Kacheln, die Funken sind ruhige Zeilen, oben rechts nur noch Symbole.
+   Feste Farben sind hier erlaubt, weil sie zum Zeichen gehören (wie früher die Flammenfarben). */
+.flamme.nova { overflow: visible; }
+.flamme.nova .nv-h0 { stop-color: #160810; }
+.flamme.nova .nv-h1 { stop-color: #4E1616; }
+.flamme.nova .nv-h2 { stop-color: #B8442A; }
+.flamme.nova .nv-h3 { stop-color: #E8603C; }
+.flamme.nova .nv-licht, .flamme.nova .nv-streif { transform-box: view-box; transform-origin: 32px 36.5px; }
+.flamme.nova:not(.still) .nv-licht { animation: novaatmen 4.5s ease-in-out infinite; }
+.flamme.nova:not(.still) .nv-streif { animation: novastreif 4.5s ease-in-out infinite; }
+@keyframes novaatmen { 0%, 100% { opacity: 1; } 50% { opacity: .8; } }
+@keyframes novastreif { 0%, 100% { transform: none; } 50% { transform: scaleX(.84); } }
+.flamme.nova.grau { filter: grayscale(1); opacity: .45; }
+.flamme.nova.grau .nv-licht, .flamme.nova.grau .nv-streif { animation: none; }
+body.privat .flamme.nova { filter: saturate(.35) hue-rotate(195deg) brightness(1.05); }
+body.pause .flamme.nova .nv-licht, body.pause .flamme.nova .nv-streif, .heim .flamme.nova .nv-licht, .heim .flamme.nova .nv-streif { animation-play-state: paused; }
+.heim:hover .flamme.nova .nv-licht, .heim:hover .flamme.nova .nv-streif { animation-play-state: running; }
+
+/* Oben rechts: nur noch Symbole, keine Text-Pillen (Name steht im Tooltip) */
+.chip { width: 34px; height: 34px; padding: 0; gap: 0; justify-content: center; border-radius: 50%; font-size: 0; transition: color .35s var(--weich), background .2s var(--weich); }
+.chip:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.chip .ic { width: 16px; height: 16px; }
+.pille.kiknopf, .pille.buehnepille, .pille.claudepille { width: 36px; padding: 0; gap: 0; justify-content: center; border-radius: 50%; background: transparent; border-color: transparent; box-shadow: none; }
+.pille.kiknopf:hover, .pille.buehnepille:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.pille.kiknopf.an { background: color-mix(in srgb, var(--a) 18%, transparent); color: var(--text); }
+.kiknopf .kiwort, .buehnepille .bname, .buehnepille .ic, .claudepille { font-size: 0; }
+.buehnepille .bname, .buehnepille > .ic { display: none; }
+.kiknopf .kilogo { width: 18px; height: 18px; }
+.buehnepille .punkt { width: 10px; height: 10px; box-shadow: 0 0 10px color-mix(in srgb, var(--a) 70%, transparent); }
+.claudepille .ic { width: 16px; height: 16px; color: var(--at); }
+
+/* Startseite: große Uhr in der Mitte, Gruß darunter, kein Zeichen mehr über der Überschrift */
+#start .marke { display: none; }
+#start .tageskopf { justify-content: flex-end; }
+#start .tuhr { align-items: center; gap: 8px; padding: 0; margin-bottom: 22px; }
+#start .uzeit { font-family: var(--schrift-kopf); font-weight: 200; font-size: clamp(84px, 16vh, 172px); line-height: .92; letter-spacing: -.05em; }
+#start .udatum { font-size: 14px; }
+#start h1 { margin: 0 0 22px; font-size: 30px; font-weight: 600; letter-spacing: -.015em; }
+#start h1 + .tagesgruss { margin: -12px 0 30px; font-size: 15px; }
+#start .such { border-radius: 30px; border-color: transparent; background: color-mix(in srgb, var(--text) 7%, transparent); box-shadow: 0 12px 36px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(255, 255, 255, .06); }
+body.d-hell #start .such { background: rgba(255, 255, 255, .8); }
+/* Favoriten als Glaskugeln */
+#start .favk.karte { width: 108px; height: auto; padding: 6px 0; gap: 8px; background: transparent; border-color: transparent; isolation: isolate; }
+#start .favk.karte:hover { background: transparent; border-color: transparent; transform: translateY(-2px); }
+#start .favk .kachel { position: relative; margin: 15px 0 8px; }
+#start .favk .kachel::before { content: ""; position: absolute; inset: -15px; border-radius: 50%; z-index: -1; background: color-mix(in srgb, var(--text) 6%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 10px 30px rgba(0, 0, 0, .25); transition: background .2s var(--weich); }
+#start .favk:hover .kachel::before { background: color-mix(in srgb, var(--text) 11%, transparent); }
+#start .favk.neu .kachel::before { background: transparent; box-shadow: none; border: 1.5px dashed color-mix(in srgb, var(--text) 22%, transparent); }
+/* Funken als ruhige Zeilen statt Karten */
+#start .sfkarte { background: transparent; border-color: transparent; }
+#start .sfkarte:hover { background: color-mix(in srgb, var(--text) 6%, transparent); border-color: transparent; }
+
+/* Horizont unten auf der Startseite. Die Kimm liegt 128 px über dem unteren Rand. */
+.horizont { position: absolute; left: 0; right: 0; bottom: 0; height: 72vh; overflow: hidden; pointer-events: none; z-index: -1; }
+.horizont > *, .hz-flare > * { position: absolute; display: block; }
+.hz-himmel { left: 0; right: 0; bottom: 0; height: 100%; background: linear-gradient(180deg, transparent, color-mix(in srgb, #4E1616 42%, transparent) 72%, color-mix(in srgb, #B8442A 50%, transparent)); }
+.hz-schein { left: 50%; bottom: -152px; width: 1100px; height: 560px; margin-left: -550px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 194, 122, .32), rgba(255, 138, 76, .12) 45%, transparent); }
+.hz-sonne { left: 50%; bottom: 94px; width: 68px; height: 68px; margin-left: -34px; border-radius: 50%; background: radial-gradient(circle at 50% 42%, #FFF6E8, #FFD08A 45%, #F27A3C); box-shadow: 0 0 40px rgba(255, 190, 120, .6); }
+.hz-wellen { left: 0; bottom: 0; width: 100%; height: 260px; }
+.hz-d.hz-0 { fill: #1E0807; } .hz-d.hz-1 { fill: #170605; } .hz-d.hz-2 { fill: #110404; } .hz-d.hz-3 { fill: #0B0303; }
+.hz-flare { left: 50%; bottom: 128px; width: 0; height: 0; }
+.hz-bloom, .hz-bloom2 { border-radius: 50%; background: radial-gradient(circle, #FFF 0, rgba(255, 241, 220, .8) 4%, rgba(255, 194, 122, .35) 12%, rgba(255, 138, 76, .1) 30%, transparent 58%); }
+.hz-bloom { width: 520px; height: 520px; margin: -260px 0 0 -260px; opacity: 0; }
+.hz-bloom2 { width: 460px; height: 460px; margin: -230px 0 0 -230px; animation: hzflimmern 6s ease-in-out infinite; }
+.hz-weich { width: 1500px; height: 60px; margin: -30px 0 0 -750px; background: radial-gradient(50% 50% at 50% 50%, rgba(255, 170, 110, .4), transparent); }
+.hz-streif { width: 1500px; height: 3px; margin: -1.5px 0 0 -750px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(255, 201, 154, .6) 25%, #FFF 50%, rgba(255, 201, 154, .6) 75%, transparent);
+  box-shadow: 0 0 12px rgba(255, 190, 140, .85); animation: hzflimmern 5s ease-in-out infinite; }
+.hz-spitze { width: 2px; height: 100px; margin: -50px 0 0 -1px; background: linear-gradient(180deg, transparent, #FFF6EA 50%, transparent); }
+.hz-spiegel { width: 68px; height: 124px; margin: 6px 0 0 -34px; background: radial-gradient(50% 50% at 50% 0%, rgba(255, 226, 194, .6), rgba(255, 170, 110, .2) 45%, transparent); animation: hzflimmern 3s ease-in-out infinite; }
+.hz-geist { display: none; }
+@keyframes hzflimmern { 0%, 100% { opacity: 1; } 50% { opacity: .78; } }
+body.pause .horizont *, body.ruhig .horizont * { animation-play-state: paused; }
+/* Helle Designs: Himmel bleibt hell, nur die Wellen und die Nova glühen */
+body.d-hell .hz-himmel, body.d-sand .hz-himmel, body.d-nebel .hz-himmel, body.d-rose .hz-himmel, body.d-eigen.eg-hell .hz-himmel { opacity: .35; }
+body.privat .horizont { filter: saturate(.3) hue-rotate(195deg); }
+@media (max-height: 760px) { .horizont { transform: translateY(40px); } }
+
+/* Bau-Animation: Supernova statt Einzeichnen (0 – 3,6 s), danach geht alles wie gehabt weiter */
+#bau { background: #0A0807; gap: 0; }
+#bau::before { display: none; }
+#bau .flamme { position: relative; z-index: 2; animation: bnentsteht 1.3s 2.2s cubic-bezier(.2, .8, .3, 1) both; }
+.bau-nova { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.bau-nova > *, .bn-splitter > *, .bn-strahlen > * { position: absolute; display: block; }
+.bn-licht { inset: 0; background: radial-gradient(60% 60% at 50% 50%, rgba(255, 214, 170, .22), rgba(232, 96, 60, .08) 50%, transparent 80%); animation: bnblitz 2.2s ease-out 1.5s both; }
+.bn-bloom { left: 50%; top: 50%; width: 700px; height: 700px; margin: -350px 0 0 -350px; border-radius: 50%;
+  background: radial-gradient(circle, #FFF 0, rgba(255, 241, 220, .9) 6%, rgba(255, 194, 122, .5) 16%, rgba(255, 138, 76, .18) 34%, transparent 62%); animation: bnbloom 3s cubic-bezier(.2, .8, .3, 1) 1.5s both; }
+.bn-welle { left: 50%; top: 50%; box-sizing: border-box; border-radius: 50%; box-shadow: 0 0 40px rgba(232, 96, 60, .45), inset 0 0 40px rgba(232, 96, 60, .3); animation: bnwelle 2.2s cubic-bezier(.15, .8, .3, 1) both; }
+.bn-w1 { width: 1250px; height: 1250px; margin: -625px 0 0 -625px; border: 2px solid rgba(255, 170, 110, .75); animation-delay: 1.55s; }
+.bn-w2 { width: 820px; height: 820px; margin: -410px 0 0 -410px; border: 2px solid rgba(255, 214, 170, .6); animation-delay: 1.75s; }
+.bn-w3 { width: 1500px; height: 1500px; margin: -750px 0 0 -750px; border: 2px solid rgba(232, 96, 60, .35); animation-delay: 2s; }
+.bn-splitter { left: 50%; top: 50%; width: 0; height: 0; }
+.bn-splitter i { width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #FFD9B0; box-shadow: 0 0 10px #FF8A4C;
+  animation: bnsplitter calc(1.6s + var(--n, 0) * .25s) cubic-bezier(.1, .7, .3, 1) 1.7s both; }
+.bn-splitter i:nth-child(odd) { width: 4px; height: 4px; margin: -2px 0 0 -2px; }
+.bn-strahlen { left: 50%; top: 50%; width: 240px; height: 240px; margin: -120px 0 0 -120px; animation: bnauf .3s ease 1.5s both, bndreh 4s linear 1.5s both, bnweg 1.4s ease 3s forwards; }
+.bn-strahlen i { left: 119px; top: 0; width: 2px; height: 240px; background: linear-gradient(180deg, transparent, #FFF 50%, transparent); transform: rotate(calc(var(--n, 0) * 22.5deg)); }
+.bn-strahlen i:nth-child(even) { top: 45px; height: 150px; opacity: .55; }
+.bn-spitze { left: 50%; top: 50%; width: 3px; height: 600px; margin: -300px 0 0 -1.5px; background: linear-gradient(180deg, transparent, #FFF6EA 50%, transparent); animation: bnspitze .7s var(--weich) 1.55s both, bnweg 1.2s ease 2.9s forwards; }
+.bn-weich { left: 1%; right: 1%; top: 50%; height: 70px; margin-top: -35px; background: radial-gradient(50% 50% at 50% 50%, rgba(255, 170, 110, .45), transparent); animation: bnstreif 1s var(--weich) 1.55s both; }
+.bn-streif { left: 1%; right: 1%; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: linear-gradient(90deg, transparent, rgba(255, 201, 154, .7) 25%, #FFF 50%, rgba(255, 201, 154, .7) 75%, transparent);
+  box-shadow: 0 0 14px rgba(255, 190, 140, .9); animation: bnstreif 1s var(--weich) 1.55s both; }
+.bn-geist { left: 50%; top: 50%; border-radius: 50%; box-sizing: border-box; animation: bnauf .4s ease 1.6s both, bnweg 1.6s ease 3s forwards; }
+.bn-g1 { width: 88px; height: 88px; margin: 101px 0 0 141px; border: 1.5px solid rgba(255, 185, 138, .4); }
+.bn-g2 { width: 32px; height: 32px; margin: 212px 0 0 274px; background: rgba(255, 201, 154, .35); }
+.bn-g3 { width: 140px; height: 140px; margin: 245px 0 0 330px; background: rgba(255, 154, 85, .08); }
+.bn-g4 { width: 52px; height: 52px; margin: -148px 0 0 -181px; background: rgba(159, 211, 255, .16); }
+.bn-g5 { width: 120px; height: 120px; margin: -258px 0 0 -310px; border: 1.5px solid rgba(255, 185, 138, .18); }
+.bn-kern { left: 50%; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #FFF;
+  box-shadow: 0 0 16px 6px rgba(255, 214, 170, .9), 0 0 60px 24px rgba(232, 96, 60, .45); animation: bnpop 1.2s var(--weich) .3s both, bnkollaps .55s ease-in .95s both, bnweg 1.2s ease 2.4s forwards; }
+@keyframes bnblitz { 0% { opacity: 0; } 8% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bnbloom { 0% { opacity: 0; transform: scale(.15); } 14% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(1.35); } }
+@keyframes bnwelle { from { opacity: .9; transform: scale(.05); } to { opacity: 0; transform: none; } }
+@keyframes bnsplitter { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate(var(--x), var(--y)) scale(.4); } }
+@keyframes bnauf { from { opacity: 0; } to { opacity: 1; } }
+@keyframes bnweg { to { opacity: 0; } }
+@keyframes bndreh { from { transform: rotate(0); } to { transform: rotate(28deg); } }
+@keyframes bnspitze { from { opacity: 0; transform: scaleY(0); } to { opacity: 1; transform: none; } }
+@keyframes bnstreif { 0% { opacity: 0; transform: scaleX(0); } 25% { opacity: 1; } 100% { opacity: 1; transform: none; } }
+@keyframes bnpop { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: none; } }
+@keyframes bnkollaps { 0%, 100% { transform: none; } 55% { transform: scale(.45); } }
+@keyframes bnentsteht { from { opacity: 0; transform: scale(.2); filter: brightness(3); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes hzaufgang { from { transform: translateY(150px); } to { transform: none; } }
+@keyframes hzbloom { 0% { opacity: 0; transform: scale(.15); } 14% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(1.35); } }
+/* Horizont im Aufbau: Wellen erst dunkel, die Nova steigt auf, blitzt, und leuchtet die Wellen von hinten nach vorn an */
+body.aufbau .hz-d { animation: bnauf 1.6s 8.6s ease both; }
+body.aufbau .hz-sonne { animation: hzaufgang 5s cubic-bezier(.25, .8, .3, 1) 9.4s both; }
+body.aufbau .hz-himmel { animation: bnauf 4s 10.6s ease both; }
+body.aufbau .hz-schein { animation: bnauf 4s 11s ease both; }
+body.aufbau .hz-l { animation: bnauf 2.4s ease both; }
+body.aufbau .hz-l.hz-0 { animation-delay: 12.6s; } body.aufbau .hz-l.hz-1 { animation-delay: 13.05s; }
+body.aufbau .hz-l.hz-2 { animation-delay: 13.5s; } body.aufbau .hz-l.hz-3 { animation-delay: 13.95s; }
+body.aufbau .hz-bloom { animation: hzbloom 2.4s cubic-bezier(.2, .8, .3, 1) 12.4s both; }
+body.aufbau .hz-bloom2 { animation: bnauf 2s 13.2s ease both; }
+body.aufbau .hz-weich, body.aufbau .hz-streif { animation: bnstreif 2s var(--weich) 12.8s both; }
+body.aufbau .hz-spitze { animation: bnspitze 1.2s var(--weich) 13s both; }
+body.aufbau .hz-spiegel { animation: bnauf 2s 13.4s ease both; }
+body.aufbau .hz-geist { animation: bnauf 1.4s 13.6s ease both; }
+body.ruhig #bau .flamme, body.ruhig .bau-nova * { animation: none; }
