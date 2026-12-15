@@ -108,7 +108,7 @@ module.exports = function (g) {
 
       // Einstellungen
       g.befehl('seite', { name: 'einstellungen' }); await w(1200);
-      await ui("(() => { const k = [...document.querySelectorAll('.ekarte')].find((x) => x.querySelector('.lbl').textContent === 'KI'); k.scrollIntoView({ block: 'start' }); return 1; })()"); await w(700);
+      await ui("(() => { einstellungenZeigen('ki'); const k = [...document.querySelectorAll('.ekarte')].find((x) => x.querySelector('.lbl').textContent === 'KI-Seite'); k.scrollIntoView({ block: 'start' }); return 1; })()"); await w(700);
       await foto('einstellungen');
       g.befehl('ki', { an: false }); await w(900);
       await foto('einstellungen-zu');

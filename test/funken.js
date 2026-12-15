@@ -188,7 +188,7 @@ module.exports = function (g) {
 
       // 8. Einstellungen
       g.befehl('seite', { name: 'einstellungen' }); await w(1000);
-      await ui("[...document.querySelectorAll('.ekarte')].find((k) => k.textContent.startsWith('Funken')).scrollIntoView({ block: 'center' }); 1"); await w(500);
+      await ui("einstellungenZeigen('funken'); [...document.querySelectorAll('.ekarte')].find((k) => k.textContent.startsWith('Funken')).scrollIntoView({ block: 'center' }); 1"); await w(500);
       foto('einstellungen');
       g.befehl('funkenHalten'); await w(300);
       pruefe(g.zustand().einst.funkenHalten === false, 'Halten abschaltbar');

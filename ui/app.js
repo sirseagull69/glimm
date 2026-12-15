@@ -38,6 +38,9 @@ const SYMBOLE = {
   puzzle: 'M10 4.5a2 2 0 0 1 4 0V6h4v4h-1.5a2 2 0 0 0 0 4H18v4h-4v-1.5a2 2 0 0 0-4 0V18H6v-4h1.5a2 2 0 0 0 0-4H6V6h4z',
   frage: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.7M12 17h.01',
   zurueck: 'M15 6l-6 6 6 6',
+  pinsel: 'M18.5 3.5a2 2 0 0 1 2.8 2.8L12 15.6 8.4 12zM8.4 12c-2.4 0-4 1.6-4 4 0 1.6-.8 2.8-1.9 3.5 1.2.6 2.5 1 4 1 3 0 5.5-2 5.5-4.9',
+  tastatur: 'M3.5 6.5h17v11h-17zM7 10h.01M10.5 10h.01M14 10h.01M17.5 10h.01M8 14h8',
+  info: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 11v5.5M12 7.8h.01',
   vor: 'M9 6l6 6-6 6',
   neu: 'M20 12a8 8 0 1 1-2.3-5.7M20 4v4h-4',
   x: 'M6 6l12 12M18 6L6 18',
@@ -424,7 +427,7 @@ function baue() {
   teile.teilenK = el('button', { klasse: 'ib teilenk', 'aria-label': 'Geteilte Ansicht', 'aria-haspopup': 'dialog', title: 'Geteilte Ansicht: zwei Seiten nebeneinander (Strg+Umschalt+S)', klick: (e) => teilenMenue(e) }, el('span', { klasse: 'teilbild' }, el('i'), el('i')));
   teile.funkenZahl = el('span', { klasse: 'funkenzahl' });
   teile.funkenK = el('button', { klasse: 'ib funkenk fkleer', 'aria-label': 'Funken', 'aria-haspopup': 'dialog', klick: (e) => funkenMenue(e) }, el('span', { klasse: 'funkenbild' }, symbol('funken')), teile.funkenZahl);
-  teile.claude = el('span', { klasse: 'pille claudepille', hidden: true, title: 'Claude bedient Glimm gerade über den Konnektor (Einstellungen › Claude)' }, symbol('funke'), 'Claude');
+  teile.claude = el('span', { klasse: 'pille claudepille', hidden: true, title: 'Claude bedient Glimm gerade über den Konnektor (Einstellungen › KI und Claude)' }, symbol('funke'), 'Claude');
   teile.buehne = el('button', { klasse: 'pille buehnepille', title: 'Bühne wechseln (' + (MAC ? '⌘⌥1 … 9' : 'Strg+Umschalt+1 … 9') + ')', klick: (e) => buehnenMenue(e) });
   document.getElementById('zeile').append(teile.zurueck, teile.vor, teile.neu, formular, teile.erw, teile.claude, teile.privatHinweis, teile.update, teile.teilenK, teile.funkenK, teile.kiKnopf, teile.buehne, teile.alle, teile.fensterZeile, teile.ladebalken);
 
@@ -1378,6 +1381,13 @@ function zeile(titel, text, steuerung) {
     steuerung);
 }
 
+// Zeile mit großer Auswahl (Designs, Farben): Text oben, Auswahl darunter in voller Breite
+function zeileUnten(titel, text, steuerung) {
+  const z0 = zeile(titel, text, steuerung);
+  z0.classList.add('unten');
+  return z0;
+}
+
 function karte(titel, ...zeilen) {
   return el('section', { klasse: 'ekarte' }, el('div', { klasse: 'lbl', text: titel }), el('div', { klasse: 'ezeilen' }, ...zeilen));
 }
@@ -1427,42 +1437,146 @@ function zeichneEinstellungen() {
   const tasten = el('div', { klasse: 'tasten' });
   kuerzel.forEach((k) => tasten.append(el('span', { klasse: 'taste', text: k[0] }), el('span', { klasse: 'leise', text: k[1] })));
 
-  teile.eInhalt.replaceChildren(
-    el('div', { klasse: 'seitenkopf' }, el('div', {}, el('h1', { text: 'Einstellungen' }), el('div', { klasse: 'leise unter', text: 'Mach Glimm zu deinem.' }))),
-    karte('Aussehen',
-      zeile('Design', 'Fertige Designs oder „Eigenes“: Grundfarbe wählen, Glimm baut daraus das ganze Design.' + (z.bereiche.length > 1 ? ' Gilt für die Bühne „' + b.name + '“.' : ''), designs),
-      zeile('Akzentfarbe', 'Färbt Knöpfe, Markierungen und die Flamme. Zweifarbige Akzente laufen als Verlauf.', farben),
-      zeile('Animationen', (MAC ? '„Wie macOS“ schaltet sie ab, wenn in den Systemeinstellungen „Bewegung reduzieren“ an ist.' : '„Wie Windows“ schaltet sie ab, wenn Windows-Animationen aus sind, wie oft auf Firmenrechnern.'), animationen)),
-    karte('Passwörter',
-      zeile('Passwörter speichern', z.pw && z.pw.moeglich ? 'Glimm fragt nach dem Anmelden, ob es das Passwort speichern soll, und füllt es beim nächsten Mal ein. ' + (MAC ? 'Verschlüsselt, der Schlüssel liegt im Mac-Schlüsselbund.' : 'Verschlüsselt mit deinem Windows-Konto.') : 'Auf diesem Gerät ist keine Verschlüsselung verfügbar, deshalb speichert Glimm keine Passwörter.', el('button', { klasse: 'tg' + (z.einst.passwoerter !== false ? ' an' : ''), 'aria-label': 'Passwörter speichern', 'aria-pressed': z.einst.passwoerter !== false ? 'true' : 'false', klick: () => sende('passwoerter') })),
-      ...((z.pw && z.pw.liste) || []).map((p, i) => zeile(p.host, p.user || 'ohne Benutzername', el('button', { klasse: 'knopf2', klick: () => sende('pwWeg', { index: i }) }, symbol('muell'), 'Löschen')))),
-    karteStartseite(schalter),
-    karteKi(),
-    karteFunken(schalter),
-    karteBuehnen(),
-    karteClaude(schalter),
-    karteSync(),
-    karte('Erweiterungen', zeile('Chrome-Erweiterungen', 'Dark Reader, Bitwarden und Co. aus dem Chrome Web Store. Installieren, an- und ausschalten, entfernen.', el('button', { klasse: 'knopf2', klick: () => sende('seite', { name: 'erweiterungen' }) }, 'Verwalten', symbol('pfeil')))),
-    karte('Aufbau', zeile('Glimm zusammenbauen', 'Tabs oben oder seitlich, Leiste links oder rechts, eigene Apps, Knöpfe ein- und ausblenden.', el('button', { klasse: 'knopf2', klick: () => sende('seite', { name: 'anpassen' }) }, 'Anpassen', symbol('pfeil')))),
-    karte('Suche', zeile('Suchmaschine', 'Wird benutzt, wenn du in die Adresszeile etwas anderes als eine Adresse tippst.', suche)),
-    karte('Start', zeile('Letzte Tabs wieder öffnen', 'Beim Start sind deine Tabs wieder da. Sie laden erst, wenn du sie anklickst.', schalter(z.einst.wiederherstellen, 'wiederherstellen', 'Letzte Tabs wieder öffnen'))),
-    karte('Schutz',
-      zeile('Werbung und Tracker blockieren', 'Einfache eingebaute Liste mit bekannten Werbe- und Tracking-Servern.', schalter(z.blockerAn, 'blocker', 'Werbeblocker')),
-      zeile('Verlauf löschen', 'Entfernt alle besuchten Seiten aus dem Verlauf.', loesch('verlauf', 'Verlauf löschen')),
-      zeile('Cookies und Logins löschen', 'Du wirst danach auf allen Seiten abgemeldet.', loesch('cookies', 'Cookies löschen')),
-      zeile('Cache leeren', 'Gespeicherte Bilder und Dateien von Webseiten. Seiten laden danach einmal langsamer.', loesch('cache', 'Cache leeren'))),
-    karte('Downloads', zeile('Speicherort', z.downloadOrdner, el('button', { klasse: 'knopf2', klick: () => sende('dl', { was: 'ordnerAuf' }) }, symbol('ordner'), 'Ordner öffnen'))),
-    karte('Tastenkürzel', tasten),
-    karte('Über Glimm',
+  const k = {
+    allgemein: () => [
+      karte('Beim Start', zeile('Letzte Tabs wieder öffnen', 'Beim Start sind deine Tabs wieder da. Sie laden erst, wenn du sie anklickst.', schalter(z.einst.wiederherstellen, 'wiederherstellen', 'Letzte Tabs wieder öffnen'))),
+      karte('Suche', zeile('Suchmaschine', 'Wird benutzt, wenn du in die Adresszeile etwas anderes als eine Adresse tippst.', suche)),
+      karte('Downloads', zeile('Speicherort', z.downloadOrdner, el('button', { klasse: 'knopf2', klick: () => sende('dl', { was: 'ordnerAuf' }) }, symbol('ordner'), 'Ordner öffnen')))],
+    aussehen: () => [
+      karte('Farben',
+        zeileUnten('Design', 'Fertige Designs oder „Eigenes“: Grundfarbe wählen, Glimm baut daraus das ganze Design.' + (z.bereiche.length > 1 ? ' Gilt für die Bühne „' + b.name + '“.' : ''), designs),
+        zeileUnten('Akzentfarbe', 'Färbt Knöpfe, Markierungen und das Logo. Zweifarbige Akzente laufen als Verlauf.', farben)),
+      karte('Bewegung', zeile('Animationen', (MAC ? '„Wie macOS“ schaltet sie ab, wenn in den Systemeinstellungen „Bewegung reduzieren“ an ist.' : '„Wie Windows“ schaltet sie ab, wenn Windows-Animationen aus sind, wie oft auf Firmenrechnern.'), animationen)),
+      karte('Aufbau', zeile('Glimm zusammenbauen', 'Tabs oben oder seitlich, Leiste links oder rechts, eigene Apps, Knöpfe ein- und ausblenden.', el('button', { klasse: 'knopf2', klick: () => sende('seite', { name: 'anpassen' }) }, 'Anpassen', symbol('pfeil'))))],
+    startseite: () => [karteStartseite(schalter)],
+    ki: () => [karteKi(), karteClaude(schalter)],
+    funken: () => [karteFunken(schalter), karteBuehnen()],
+    datenschutz: () => [
+      karte('Passwörter',
+        zeile('Passwörter speichern', z.pw && z.pw.moeglich ? 'Glimm fragt nach dem Anmelden, ob es das Passwort speichern soll, und füllt es beim nächsten Mal ein. ' + (MAC ? 'Verschlüsselt, der Schlüssel liegt im Mac-Schlüsselbund.' : 'Verschlüsselt mit deinem Windows-Konto.') : 'Auf diesem Gerät ist keine Verschlüsselung verfügbar, deshalb speichert Glimm keine Passwörter.', schalter(z.einst.passwoerter !== false, 'passwoerter', 'Passwörter speichern')),
+        ...((z.pw && z.pw.liste) || []).map((p, i) => zeile(p.host, p.user || 'ohne Benutzername', el('button', { klasse: 'knopf2', klick: () => sende('pwWeg', { index: i }) }, symbol('muell'), 'Löschen')))),
+      karte('Schutz', zeile('Werbung und Tracker blockieren', 'Einfache eingebaute Liste mit bekannten Werbe- und Tracking-Servern.', schalter(z.blockerAn, 'blocker', 'Werbeblocker'))),
+      karte('Daten löschen',
+        zeile('Verlauf löschen', 'Entfernt alle besuchten Seiten aus dem Verlauf.', loesch('verlauf', 'Verlauf löschen')),
+        zeile('Cookies und Logins löschen', 'Du wirst danach auf allen Seiten abgemeldet.', loesch('cookies', 'Cookies löschen')),
+        zeile('Cache leeren', 'Gespeicherte Bilder und Dateien von Webseiten. Seiten laden danach einmal langsamer.', loesch('cache', 'Cache leeren')))],
+    sync: () => [karteSync()],
+    erweiterungen: () => [karte('Erweiterungen', zeile('Chrome-Erweiterungen', 'Dark Reader, Bitwarden und Co. aus dem Chrome Web Store. Installieren, an- und ausschalten, entfernen.', el('button', { klasse: 'knopf2', klick: () => sende('seite', { name: 'erweiterungen' }) }, 'Verwalten', symbol('pfeil'))))],
+    kuerzel: () => [karte('Tastenkürzel', tasten)],
+    ueber: () => [karte('Über Glimm',
       el('div', { klasse: 'uebermarke' }, logo(46, true), el('span', { klasse: 'marke' }, el('span', { klasse: 'wort' }, 'gl', el('i', { text: 'i' }), 'mm'))),
       zeile('Glimm ' + z.info.version, 'Chromium ' + z.info.chrome + ' · Electron ' + z.info.electron, updateKnopf()),
-      zeile('Automatisch aktualisieren', 'Sucht beim Start und alle zwei Stunden nach einer neuen Version und lädt sie im Hintergrund.', schalter(z.einst.autoUpdate !== false, 'autoUpdate', 'Automatisch aktualisieren')))
-  );
+      zeile('Automatisch aktualisieren', 'Sucht beim Start und alle zwei Stunden nach einer neuen Version und lädt sie im Hintergrund.', schalter(z.einst.autoUpdate !== false, 'autoUpdate', 'Automatisch aktualisieren')))]
+  };
+  zeichneEinstellungsSeite(k);
+}
+
+/* Einstellungen in Kategorien: links die Liste mit Suche, rechts immer nur eine Kategorie
+   (oder beim Suchen alle passenden Zeilen, nach Kategorie sortiert). Suchfeld und Liste
+   bleiben stehen, damit der Fokus beim Neuzeichnen nicht verloren geht. */
+const E_KATEGORIEN = [
+  ['allgemein', 'zahnrad', 'Allgemein', 'Start, Suche und Downloads.'],
+  ['aussehen', 'pinsel', 'Aussehen', 'Design, Farben, Animationen und Aufbau.'],
+  ['startseite', 'sonne', 'Startseite', 'Was ein neuer Tab zeigt.'],
+  ['ki', 'ki', 'KI und Claude', 'Die KI neben der Webseite und was Claude in Glimm darf.'],
+  ['funken', 'funken', 'Funken und Bühnen', 'Sammeln und Arbeitsbereiche.'],
+  ['datenschutz', 'schild', 'Datenschutz', 'Passwörter, Werbeblocker und Daten löschen.'],
+  ['sync', 'wolke', 'Sync', 'Glimm auf all deinen PCs gleich halten.'],
+  ['erweiterungen', 'puzzle', 'Erweiterungen', 'Chrome-Erweiterungen in Glimm.'],
+  ['kuerzel', 'tastatur', 'Tastenkürzel', 'Schneller mit der Tastatur.'],
+  ['ueber', 'info', 'Über Glimm', 'Version und Updates.']
+];
+let eKategorie = 'allgemein';
+let eSuche = '';
+let eKategorieVorher = '';
+// von außen (Startseite, Funken, Bühnen-Menü, KI-Menü, Tests): Einstellungen mit dieser Kategorie zeigen
+function einstellungenZeigen(kat) {
+  if (E_KATEGORIEN.some((x) => x[0] === kat)) eKategorie = kat;
+  eSuche = '';
+  if (teile.eSuchfeld) teile.eSuchfeld.value = '';
+  if (z && aktiverTab() && aktiverTab().intern === 'einstellungen') zeichneEinstellungen();
+}
+window.glimm.bei('springe', (kat) => { springeZu = String(kat || ''); });
+
+function einstellungsGeruest() {
+  if (teile.eNav) return;
+  teile.eSuchfeld = el('input', { type: 'text', 'aria-label': 'Einstellungen durchsuchen', placeholder: 'Suchen', spellcheck: 'false' });
+  teile.eSuchfeld.addEventListener('input', () => { eSuche = teile.eSuchfeld.value; zeichneEinstellungen(); });
+  teile.eSuchfeld.addEventListener('keydown', (e) => { if (e.key === 'Escape' && teile.eSuchfeld.value) { e.stopPropagation(); teile.eSuchfeld.value = ''; eSuche = ''; zeichneEinstellungen(); } });
+  teile.eListe = el('nav', { klasse: 'ekats', 'aria-label': 'Kategorien' });
+  teile.eNav = el('aside', { klasse: 'enav' },
+    el('h1', { text: 'Einstellungen' }),
+    el('label', { klasse: 'esuch' }, symbol('lupe'), teile.eSuchfeld),
+    teile.eListe);
+  teile.eRechts = el('div', { klasse: 'erechts' });
+  teile.eInhalt.className = 'eseite';
+  teile.eInhalt.replaceChildren(teile.eNav, teile.eRechts);
+}
+
+function zeichneEinstellungsSeite(k) {
+  einstellungsGeruest();
+  if (springeZu && E_KATEGORIEN.some((x) => x[0] === springeZu)) { eKategorie = springeZu; eSuche = ''; teile.eSuchfeld.value = ''; }
+  const such = eSuche.trim().toLowerCase();
+  const kat = E_KATEGORIEN.find((x) => x[0] === eKategorie) || E_KATEGORIEN[0];
+  // Liste links: beim Suchen sind Kategorien ohne Treffer leiser
+  const treffer = {};
+  const bloecke = E_KATEGORIEN.map((x) => {
+    const karten = k[x[0]]().filter(Boolean);
+    if (such) treffer[x[0]] = filtereKarten(karten, such, x[2]);
+    return [x, karten];
+  });
+  teile.eListe.replaceChildren(...E_KATEGORIEN.map((x) => {
+    const an = !such && x[0] === kat[0];
+    return el('button', {
+      klasse: 'ekat' + (an ? ' an' : '') + (such && !treffer[x[0]] ? ' leer' : ''), 'aria-current': an ? 'page' : null,
+      klick: () => { eKategorie = x[0]; eSuche = ''; teile.eSuchfeld.value = ''; zeichneEinstellungen(); document.getElementById('einstellungen').scrollTop = 0; }
+    }, symbol(x[1]), el('span', { text: x[2] }), such && treffer[x[0]] ? el('small', { text: String(treffer[x[0]]) }) : null);
+  }));
+  const neu = such ? 'suche' : kat[0];
+  const frisch = neu !== eKategorieVorher;
+  eKategorieVorher = neu;
+  if (such) {
+    const gefunden = bloecke.filter((x) => treffer[x[0][0]]);
+    teile.eRechts.replaceChildren(
+      el('div', { klasse: 'ekopf' }, el('h2', { text: gefunden.length ? 'Gefunden' : 'Nichts gefunden' }),
+        el('span', { klasse: 'leise', text: gefunden.length ? 'Für „' + eSuche.trim() + '“' : 'Versuch es mit einem anderen Wort, z. B. „Passwort“ oder „Farbe“.' })),
+      ...gefunden.map((x) => el('div', { klasse: 'etreffer' },
+        el('button', { klasse: 'ewohin', klick: () => { eKategorie = x[0][0]; eSuche = ''; teile.eSuchfeld.value = ''; zeichneEinstellungen(); document.getElementById('einstellungen').scrollTop = 0; } }, symbol(x[0][1]), x[0][2], symbol('pfeil')),
+        ...x[1])));
+  } else {
+    const karten = bloecke.find((x) => x[0][0] === kat[0])[1];
+    // Heißt die einzige Gruppe wie die Kategorie, steht der Name schon groß darüber
+    karten.forEach((kk) => { const l = kk.querySelector(':scope > .lbl'); if (l && l.textContent === kat[2]) l.classList.add('doppelt'); });
+    teile.eRechts.replaceChildren(
+      el('div', { klasse: 'ekopf' }, el('h2', { text: kat[2] }), el('span', { klasse: 'leise', text: kat[3] })),
+      ...karten);
+  }
+  teile.eRechts.classList.toggle('frisch', frisch && animiert());
   if (springeZu) {
     const ziel = document.getElementById('karte-' + springeZu);
     springeZu = '';
-    if (ziel) requestAnimationFrame(() => ziel.scrollIntoView({ block: 'start', behavior: animiert() ? 'smooth' : 'auto' }));
+    document.getElementById('einstellungen').scrollTop = 0;
+    if (ziel) requestAnimationFrame(() => ziel.scrollIntoView({ block: 'start', behavior: 'auto' }));
   }
+}
+
+// Suche in den Einstellungen: Zeilen, deren Titel oder Text passt, bleiben stehen. Passt der Name
+// einer Gruppe oder Kategorie, bleibt die ganze Gruppe. Gibt die Zahl der Treffer zurück.
+function filtereKarten(karten, such, katName) {
+  const passt = (t) => (t || '').toLowerCase().includes(such);
+  const ganz = passt(katName);
+  let n = 0;
+  karten.forEach((kk) => {
+    const lbl = kk.querySelector('.lbl');
+    if (ganz || (lbl && passt(lbl.textContent))) { n += Math.max(1, kk.querySelectorAll('.ezeile').length); return; }
+    const reihen = kk.querySelectorAll('.ezeile');
+    if (!reihen.length) { if (passt(kk.textContent)) n++; else kk.hidden = true; return; }
+    let sichtbar = 0;
+    reihen.forEach((r) => { if (passt(r.textContent)) sichtbar++; else r.hidden = true; });
+    if (!sichtbar) kk.hidden = true;
+    n += sichtbar;
+  });
+  return n;
 }
 
 function vorWann(zeit) {
@@ -1606,7 +1720,7 @@ function karteKi() {
   const breite = el('div', { klasse: 'filter' }, ...[['schmal', 'Schmal'], ['mittel', 'Mittel'], ['breit', 'Breit']].map((b) =>
     el('button', { klasse: 'fch' + (e.breite === b[0] ? ' an' : ''), text: b[1], klick: () => sende('kiEinst', { schluessel: 'breite', wert: b[0] }) })));
   const name = (k.liste.find((x) => x.id === e.standard) || k.liste[0]).name;
-  return karte('KI',
+  return karte('KI-Seite',
     zeile('KI-Seite', 'Deine KI sitzt rechts neben der Webseite. Du meldest dich dort mit deinem normalen Konto an, kein API-Schlüssel nötig.',
       el('button', { klasse: 'knopf2' + (k.an ? '' : ' voll'), klick: () => sende('ki') }, symbol('ki'), k.an ? 'Schließen' : 'Öffnen', el('span', { klasse: 'taste', text: 'Strg+Umschalt+K' }))),
     zeileKiKonnektor(k),
@@ -1619,7 +1733,7 @@ function karteKi() {
 }
 function zeileKiKonnektor(k) {
   const ks = k.konnektor || {};
-  const status = ks.bereit ? 'Verbunden: Claude sieht, was du in Glimm liest.' : (ks.ok && !ks.an ? 'Eingerichtet, aber gerade aus (Einstellungen › Claude).' : (ks.status === 'fehler' ? (ks.fehler || 'Glimm-Brücke nicht erreichbar') : 'Noch nicht verbunden.'));
+  const status = ks.bereit ? 'Verbunden: Claude sieht, was du in Glimm liest.' : (ks.ok && !ks.an ? 'Eingerichtet, aber gerade aus (Einstellungen › KI und Claude › Claude-Konnektor).' : (ks.status === 'fehler' ? (ks.fehler || 'Glimm-Brücke nicht erreichbar') : 'Noch nicht verbunden.'));
   return zeile('Claude sieht mit', 'Über den Glimm-Konnektor liest Claude in claude.ai selbst die Seite, die du offen hast, und deine Funken. Dann reicht ein Klick, statt Text einzufügen. Einmal einrichten, dauert eine halbe Minute.',
     el('div', { klasse: 'upd' },
       el('span', { klasse: 'kstatus' + (ks.bereit ? ' an' : (ks.status === 'fehler' ? ' fehl' : '')) }, el('i'), status),
@@ -2919,7 +3033,7 @@ function zeichneFunkenLeiste(frisch) {
     el('div', { klasse: 'fltitel' }, el('b', { text: 'Funken' }), el('small', { text: n ? n + (n === 1 ? ' Funke' : ' Funken') + (z.bereiche.length > 1 ? ' · ' + b.name : '') : 'Noch leer' + (z.bereiche.length > 1 ? ' · ' + b.name : '') })),
     plus,
     el('button', { type: 'button', klasse: 'ib klein', 'aria-label': 'Mehr', title: 'Mehr', klick: (e) => zeigeMenue(e, [
-      ['Funken-Einstellungen', 'zahnrad', () => sende('seite', { name: 'einstellungen' })],
+      ['Funken-Einstellungen', 'zahnrad', () => { springeZu = 'funken'; sende('seite', { name: 'einstellungen' }); }],
       n ? ['Alle Funken dieser Bühne löschen', 'muell', () => sende('funkenLeeren'), true] : null]) }, symbol('mehr')),
     el('button', { type: 'button', klasse: 'ib klein', 'aria-label': 'Leiste schließen', title: 'Schließen', klick: () => sende('funkenLeiste', { an: false }) }, symbol('x')));
   let inhalt;
@@ -3406,7 +3520,7 @@ function buehnenMenue(e) {
       b.id === z.bereich ? symbol('haken') : el('span', { klasse: 'taste klein', text: i < 9 ? (MAC ? '⌘⌥' : 'Strg+⇧+') + (i + 1) : '' }))),
     el('div', { klasse: 'ktrenner' }),
     z.bereiche.length < 8 ? el('button', { klasse: 'keintrag', role: 'menuitem', klick: (ev) => neueBuehne(ev) }, symbol('plus'), el('span', { text: 'Neue Bühne …' })) : null,
-    el('button', { klasse: 'keintrag', role: 'menuitem', klick: () => { schliesseMenue(); sende('seite', { name: 'einstellungen' }); } }, symbol('regler'), el('span', { text: 'Bühnen verwalten' })));
+    el('button', { klasse: 'keintrag', role: 'menuitem', klick: () => { schliesseMenue(); springeZu = 'funken'; sende('seite', { name: 'einstellungen' }); } }, symbol('regler'), el('span', { text: 'Bühnen verwalten' })));
   const r = teile.buehne.getBoundingClientRect();
   oeffneSchwebend({ preventDefault() {}, stopPropagation() {}, clientX: r.left, clientY: r.bottom + 6 }, knoten);
   e.stopPropagation();

@@ -152,7 +152,7 @@ module.exports = function (g) {
     g.befehl('konnektorKopieren', { was: 'desktop' }); await w(200);
     log('Desktop', String((await require('electron').clipboard.readText()) || '').replace(/\s+/g, ' '));
     g.befehl('seite', { name: 'einstellungen' }); await w(1500);
-    await g.fenster().webContents.executeJavaScript("(() => { const k = [...document.querySelectorAll('.ekarte')].find((x) => /^Claude/.test(x.querySelector('.lbl').textContent)); const s = k.closest('.einhalt, .inhalt, main') || document.scrollingElement; k.scrollIntoView({ block: 'start' }); return 1; })()");
+    await g.fenster().webContents.executeJavaScript("(() => { einstellungenZeigen('ki'); const k = [...document.querySelectorAll('.ekarte')].find((x) => /^Claude/.test(x.querySelector('.lbl').textContent)); const s = k.closest('.einhalt, .inhalt, main') || document.scrollingElement; k.scrollIntoView({ block: 'start' }); return 1; })()");
     await w(700);
     await foto('einstellungen');
 
