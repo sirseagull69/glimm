@@ -1,5 +1,20 @@
 /* Glimm-Webseite – gleiche Stufen und Farben wie die App (ui/app.css). */
 @font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(fonts/inter-latin-ext-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(fonts/inter-latin-wght-normal.woff2) format('woff2-variations');
+}
+@font-face {
   font-family: 'Outfit';
   font-style: normal;
   font-display: swap;
@@ -18,22 +33,23 @@
 :root {
   --weich: cubic-bezier(.22, 1, .36, 1);
   --feder: cubic-bezier(.34, 1.4, .64, 1);
-  --a: #FF7557;
+  --a: #E8603C;
   --a2: #E8603C;
-  --verlauf: linear-gradient(135deg, #FF8A5C, #E8603C);
+  --kern: #FFD6B0;
+  --verlauf: linear-gradient(135deg, #EC6B47, #E8603C);
   --auf-a: #151214;
-  --grund: #151214;
-  --flaeche: #1E1A1D;
-  --flaeche2: #2A2529;
-  --flaeche3: #342E32;
-  --linie: #3A3338;
-  --linie2: #2F292D;
-  --text: #F6F2F4;
-  --leise: #C2B8BD;
-  --aus: #8C8287;
+  --grund: #17141A;
+  --flaeche: #211D24;
+  --flaeche2: #2B262F;
+  --flaeche3: #36303A;
+  --linie: #2F2A33;
+  --linie2: #262229;
+  --text: #F6F1F3;
+  --leise: #B5AAB8;
+  --aus: #857B88;
   --fokus: #E8603C;
   --schatten: rgba(0, 0, 0, .45);
-  --schrift: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --schrift: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --schrift-kopf: 'Outfit', 'Segoe UI', system-ui, sans-serif;
   --r1: 4px; --r2: 6px; --r3: 8px; --r4: 10px; --r5: 12px; --r6: 14px; --r7: 16px; --r8: 18px;
   --breite: 1120px;
@@ -97,7 +113,7 @@ body.gerollt .kopf::before { border-bottom-color: var(--linie2); }
   position: absolute; z-index: -1; left: 50%; top: -120px; width: 1200px; height: 900px; transform: translateX(-50%);
   background:
     radial-gradient(closest-side at 50% 32%, rgba(232, 96, 60, .22), transparent 70%),
-    radial-gradient(closest-side at 20% 60%, rgba(255, 117, 87, .08), transparent 70%),
+    radial-gradient(closest-side at 20% 60%, rgba(232, 96, 60, .08), transparent 70%),
     radial-gradient(closest-side at 82% 55%, rgba(255, 179, 71, .07), transparent 70%);
   pointer-events: none;
 }
@@ -111,7 +127,7 @@ body.gerollt .kopf::before { border-bottom-color: var(--linie2); }
 @keyframes atmen { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.035, 1.05) rotate(-1deg); } }
 @keyframes schein { 0%, 100% { transform: scale(.92); opacity: .8; } 50% { transform: scale(1.06); opacity: 1; } }
 .held-titel { font-size: clamp(42px, 7vw, 76px); line-height: 1.02; font-weight: 700; letter-spacing: -.03em; }
-.held-titel em { font-style: normal; background: linear-gradient(100deg, #FFB347, #FF7557 55%, #E8603C); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.held-titel em { font-style: normal; background: linear-gradient(100deg, #FFB347, #F08050 50%, #E8603C); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .held-text { max-width: 620px; margin: 22px auto 0; font-size: 19px; color: var(--leise); }
 .held-knoepfe { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-top: 34px; }
 .held-klein { margin: 16px 0 0; font-size: 14px; color: var(--aus); }
@@ -127,7 +143,7 @@ body.gerollt .kopf::before { border-bottom-color: var(--linie2); }
 .buehne-zeigen { padding: 0 24px 40px; }
 .fenster {
   position: relative; max-width: var(--breite); margin: 0 auto; aspect-ratio: 16 / 10;
-  background: #151214; border: 1px solid var(--linie); border-radius: var(--r6); overflow: hidden;
+  background: var(--grund); border: 1px solid var(--linie); border-radius: var(--r6); overflow: hidden;
   box-shadow: 0 40px 120px rgba(0, 0, 0, .55), 0 0 0 1px rgba(255, 180, 120, .04), 0 -20px 80px rgba(232, 96, 60, .08);
 }
 .fenster video, .fenster img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }

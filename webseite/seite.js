@@ -8,7 +8,7 @@ const fenster = document.getElementById('fenster');
 
 // Designs wie in ui/app.css: Name, Bild (bilder/<datei>.jpg), Grundfarbe, Fläche
 const DESIGNS = [
-  ['Dunkel', 'dunkel', '#151214', '#2A2529'], ['Dämmerung', 'daemmerung', '#2B2629', '#433C41'],
+  ['Dunkel', 'dunkel', '#17141A', '#2B262F'], ['Dämmerung', 'daemmerung', '#2B2629', '#433C41'],
   ['Schwarz', 'schwarz', '#000000', '#1A1A1D'], ['Graphit', 'graphit', '#1B1C1E', '#303235'],
   ['Mokka', 'mokka', '#1C1511', '#332821'], ['Ozean', 'ozean', '#0F1724', '#213047'],
   ['Wald', 'wald', '#101A15', '#213329'], ['Pflaume', 'pflaume', '#1A1220', '#32233D'],
