@@ -1692,7 +1692,7 @@ body.aufbau .funke { opacity: .75; }
 .udatum { font-size: 13px; color: var(--leise); }
 .twetter { margin-left: auto; display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 10px; border-radius: var(--r7); text-align: left; color: var(--text); transition: background .2s var(--weich); }
 .twetter:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
-.twetter .wsym { width: 34px; height: 34px; stroke-width: 1.6; color: var(--at); }
+.twetter .wsym { width: 44px; height: 44px; margin: -6px -2px -6px 0; }
 .wtemp { font-family: var(--schrift-kopf); font-size: 40px; font-weight: 600; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 .wtext { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--leise); white-space: nowrap; }
 .wtext b { color: var(--text); font-size: 13px; font-weight: 600; }
@@ -1735,8 +1735,7 @@ body.aufbau .funke { opacity: .75; }
    sein Symbol zeichnet sich, die Funken-Karten fallen wie die Favoriten ein (Zeiten = ms × 1,35) */
 body.aufbau .tuhr { animation: bauseite 1.08s 12.02s var(--weich) both; }
 body.aufbau .twetter { animation: bauseiter 1.08s 12.49s var(--weich) both; }
-body.aufbau .twetter .wsym path { stroke-dasharray: 1; animation: wzeichnen 1.6s 12.9s var(--weich) both; }
-@keyframes wzeichnen { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+body.aufbau .twetter .wsym { animation: baupopp .94s 12.9s var(--weich) both; }
 body.aufbau .sfkopf { animation: baupopp .81s 12.6s var(--weich) both; }
 body.aufbau #start .sfkarte { animation: baufall 0.94s calc(12.9s + var(--i, 0) * 162ms) var(--weich) both; }
 body.aufbau .nochmal { animation-delay: 13.8s; }
@@ -1766,3 +1765,60 @@ body.l-breit .heimwort, body.t-seitlich .heimwort { font-size: 19px; line-height
 body.d-hell :is(.heimwort, .wk-marke) i, body.d-sand :is(.heimwort, .wk-marke) i, body.d-nebel :is(.heimwort, .wk-marke) i, body.d-rose :is(.heimwort, .wk-marke) i, body.d-eigen.eg-hell :is(.heimwort, .wk-marke) i { background: none; -webkit-text-fill-color: #D54A26; color: #D54A26; }
 body.privat :is(.heimwort, .wk-marke) i { background: linear-gradient(180deg, #B4C3D4, #7F95AD); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 body.l-breit #apps .heim:hover .heimwort i, body.t-seitlich #apps .heim:hover .heimwort i { -webkit-text-fill-color: currentColor; background: none; }
+
+/* =================== Wetterbilder und Wochenvorschau (15.12.) ===================
+   Kleine Szenen statt Liniensymbol: Sonne in der Akzentfarbe, Wolken als weiche Fläche, Regen, Schnee,
+   Blitz und Nebel. Bewegung nur über transform/opacity, ganz langsam; in der Wochenliste stehen sie still. */
+.wbild { width: 24px; height: 24px; flex: none; overflow: visible;
+  --wb-sonne: var(--a); --wb-wolke: color-mix(in srgb, var(--text) 16%, var(--buehne, var(--grund))); --wb-rand: color-mix(in srgb, var(--text) 52%, transparent); }
+.wb-sonne line { stroke: var(--wb-sonne); stroke-width: 2.4; stroke-linecap: round; }
+.wb-sonne .wb-kern { fill: var(--wb-sonne); }
+.wb-mond path { fill: color-mix(in srgb, var(--a) 30%, var(--text)); }
+.wb-mond .wb-stern { fill: var(--text); opacity: .7; }
+.wb-wolke path { fill: var(--wb-wolke); stroke: var(--wb-rand); stroke-width: 1.6; stroke-linejoin: round; }
+.wb-wolke.dunkel path { fill: color-mix(in srgb, var(--text) 9%, var(--buehne, var(--grund))); }
+.wb-wolke.hinten path { opacity: .55; }
+.wb-regen line { stroke: color-mix(in srgb, var(--text) 62%, transparent); stroke-width: 2.2; stroke-linecap: round; }
+.wb-schnee circle { fill: var(--text); opacity: .85; }
+.wb-blitz { fill: var(--a); }
+.wb-nebel line { stroke: color-mix(in srgb, var(--text) 45%, transparent); stroke-width: 2.4; stroke-linecap: round; }
+/* Bewegung */
+.wb-strahlen { animation: wbdrehen 40s linear infinite; }
+.wb-kern { animation: wbatmen 4s ease-in-out infinite; }
+.wb-wolke path { animation: wbtreiben 7s ease-in-out infinite alternate; }
+.wb-wolke.hinten path { animation-direction: alternate-reverse; animation-duration: 9s; }
+.wb-regen line { animation: wbfallen 1.5s calc(var(--i) * -.5s) linear infinite; }
+.wb-schnee circle { animation: wbschweben 3s calc(var(--i) * -1s) ease-in-out infinite; }
+.wb-blitz { animation: wbblitz 4.5s ease-in-out infinite; }
+.wb-nebel line { animation: wbtreiben 5s calc(var(--i) * -2.5s) ease-in-out infinite alternate; }
+.wb-stern { animation: wbfunkeln 3.4s ease-in-out infinite; }
+@keyframes wbdrehen { to { transform: rotate(360deg); } }
+@keyframes wbatmen { 0%, 100% { transform: scale(1); } 50% { transform: scale(.93); } }
+@keyframes wbtreiben { from { transform: translateX(-1.2px); } to { transform: translateX(1.6px); } }
+@keyframes wbfallen { 0% { transform: translate(1px, -4px); opacity: 0; } 25% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translate(-1px, 5px); opacity: 0; } }
+@keyframes wbschweben { 0% { transform: translate(0, -3px); opacity: 0; } 30% { opacity: .9; } 100% { transform: translate(1.5px, 5px); opacity: 0; } }
+@keyframes wbblitz { 0%, 58%, 66%, 72%, 100% { opacity: .95; } 62%, 69% { opacity: .2; } }
+@keyframes wbfunkeln { 0%, 100% { opacity: .2; } 50% { opacity: .9; } }
+.wbild.still *, body.ruhig .wbild * { animation: none !important; }
+
+/* Wochenvorschau (Klick aufs Wetter) */
+.wettermenue { width: 360px; padding: 14px 14px 10px; display: flex; flex-direction: column; gap: 10px; }
+.wkopf { display: flex; align-items: center; gap: 12px; padding: 2px 2px 8px; border-bottom: 1px solid var(--linie); }
+.wkopf .wbild.gross { width: 56px; height: 56px; }
+.wkopftext { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.wkopftext b { font-family: var(--schrift-kopf); font-size: 32px; font-weight: 600; line-height: 1; letter-spacing: -.02em; }
+.wkopftext span { font-size: 12.5px; color: var(--leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wwoche { display: flex; flex-direction: column; }
+.wzeile { display: grid; grid-template-columns: 58px 30px 38px 30px 1fr 30px; align-items: center; gap: 8px; height: 38px; padding: 0 6px; border-radius: var(--r4); font-size: 13px; animation: wzeile .4s calc(var(--i) * 40ms) var(--weich) both; }
+.wzeile:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.wzeile > b { font-weight: 600; }
+.wzeile .wbild { width: 28px; height: 28px; }
+.wregen { font-size: 11.5px; font-weight: 600; color: color-mix(in srgb, var(--a) 75%, var(--text)); }
+.wmin { color: var(--leise); text-align: right; font-variant-numeric: tabular-nums; }
+.wmax { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.wbalken { position: relative; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 9%, transparent); }
+.wbalken i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, color-mix(in srgb, var(--a) 45%, var(--text) 10%), var(--a)); }
+.wbalken em { position: absolute; top: 50%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--flaeche); }
+.wquelle { font-size: 11px; color: var(--leise); text-align: right; padding: 2px 4px 0; }
+@keyframes wzeile { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+body.ruhig .wzeile { animation: none; }

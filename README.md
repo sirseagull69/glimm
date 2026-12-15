@@ -57,6 +57,7 @@ Jeder neue Tab zeigt oben links Uhr und Datum, oben rechts das Wetter, als Über
 (auf Wunsch mit deinem Namen) und darunter einen kurzen Satz für heute (Feiertage, Wetter, Wochentag).
 Unter den Favoriten liegen die drei zuletzt gesammelten Funken.
 
+- Klick aufs Wetter zeigt die Woche (7 Tage mit Regenwahrscheinlichkeit und Temperaturbalken), das Zahnrad dort führt zu den Einstellungen. Die Wetterbilder bewegen sich ganz leicht (Sonne dreht, Regen fällt), bei „Animationen aus“ stehen sie still.
 - Alles einzeln abschaltbar unter **Einstellungen › Startseite**, dort auch Name und Ort fürs Wetter.
 - Wetter von [Open-Meteo](https://open-meteo.com), ohne Konto und Schlüssel, höchstens alle 30 Minuten und nur bei offener Startseite (`wetter.js`, läuft im Hauptprozess).
   Ohne eigenen Ort bestimmt Glimm die Stadt grob über die IP-Adresse (get.geojs.io).

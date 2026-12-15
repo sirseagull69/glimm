@@ -42,6 +42,22 @@ module.exports = function (g) {
       pruefe('3 Funken-Karten + Alle 4', s.karten === 3 && s.alle === 'Alle 4');
       for (const d of (process.env.GLIMM_DESIGNS || 'dunkel,hell').split(',')) { g.befehl('design', { wert: d }); await w(1000); await foto('start-' + d); }
       g.befehl('design', { wert: 'dunkel' }); await w(800);
+      // Klick aufs Wetter: Wochenvorschau
+      await ui("document.querySelector('.twetter').click(); 1"); await w(900);
+      const woche = await ui("document.querySelectorAll('.wettermenue .wzeile').length");
+      pruefe('Wochenvorschau mit 7 Tagen', woche === 7);
+      await foto('wetter-woche');
+      await ui("document.querySelector('.twetter').click(); 1"); await w(400);
+      g.befehl('design', { wert: 'hell' }); await w(900);
+      await ui("document.querySelector('.twetter').click(); 1"); await w(900); await foto('wetter-woche-hell');
+      await ui("document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); 1"); await w(400);
+      g.befehl('design', { wert: 'dunkel' }); await w(800);
+      // Alle Wetterbilder nebeneinander
+      await ui(`(() => { const d = document.createElement('div'); d.id = 'galerie'; d.style.cssText = 'position:fixed;left:120px;right:40px;bottom:60px;display:flex;gap:28px;justify-content:center;padding:24px;border-radius:18px;background:var(--flaeche);z-index:500';
+        ['sonne','mond','sonnewolke','mondwolke','wolke','regen','schnee','gewitter','nebel'].forEach((a) => { const b = wetterBild(a); b.style.cssText = 'width:84px;height:84px'; d.append(b); }); document.body.append(d); return 1; })()`);
+      await w(700); await foto('wetter-bilder');
+      if (process.env.GLIMM_FILM_GALERIE) { fs.writeFileSync(ziel + '/film.start', ''); await w(7000); fs.writeFileSync(ziel + '/film.ende', ''); await w(300); }
+      await ui("document.getElementById('galerie').remove(); 1");
       // Abschalten wirkt sofort
       for (const t of ['uhr', 'wetter', 'gruss', 'funken']) g.befehl('startTeil', { teil: t });
       await w(600);
@@ -52,10 +68,11 @@ module.exports = function (g) {
       await w(600);
       // Klein: Fenster niedrig
       g.fenster().setSize(1100, 700); await w(900); await foto('start-klein'); g.fenster().setSize(1440, 900); await w(600);
-      // Klick aufs Wetter öffnet Einstellungen › Startseite
-      await ui("document.querySelector('.twetter').click(); 1"); await w(2200);
+      // Zahnrad in der Wochenvorschau öffnet Einstellungen › Startseite
+      await ui("document.querySelector('.twetter').click(); 1"); await w(700);
+      await ui("document.querySelector('.wettermenue .ib').click(); 1"); await w(2200);
       const imBild = await ui("(() => { const r = document.getElementById('karte-startseite').getBoundingClientRect(); return r.top >= 0 && r.top < 400; })()");
-      pruefe('Wetter-Klick springt zu Startseite-Einstellungen', imBild);
+      pruefe('Zahnrad springt zu Startseite-Einstellungen', imBild);
       await foto('einstellungen');
       console.log(fehler ? 'FEHLER ' + fehler : 'ALLES OK');
       console.log('FERTIG');

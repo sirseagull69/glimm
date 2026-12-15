@@ -25,11 +25,20 @@ function erstelle(holeJson) {
 
   async function wetterFuer(ort) {
     const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + ort.lat + '&longitude=' + ort.lon +
-      '&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunset' +
-      '&timezone=auto&forecast_days=1';
+      '&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max' +
+      '&timezone=auto&forecast_days=7';
     const d = await holeJson(url);
     const c = d.current || {}, t = d.daily || {};
     const erstes = (a) => (Array.isArray(a) ? zahl(a[0]) : null);
+    const rund = (x) => (x === null ? null : Math.round(x));
+    // Die Woche: Tag (JJJJ-MM-TT, Ortszeit), Wettercode, Höchst-/Tiefstwert, Regenwahrscheinlichkeit
+    const woche = (Array.isArray(t.time) ? t.time : []).slice(0, 7).map((tag, i) => ({
+      tag: String(tag).slice(0, 10),
+      code: zahl((t.weather_code || [])[i]) || 0,
+      max: rund(zahl((t.temperature_2m_max || [])[i])),
+      min: rund(zahl((t.temperature_2m_min || [])[i])),
+      regen: zahl((t.precipitation_probability_max || [])[i])
+    })).filter((x) => /^\d{4}-\d\d-\d\d$/.test(x.tag) && x.max !== null && x.min !== null);
     const temp = zahl(c.temperature_2m);
     if (temp === null) throw new Error('Kein Wetter bekommen');
     return {
@@ -37,6 +46,7 @@ function erstelle(holeJson) {
       max: erstes(t.temperature_2m_max) === null ? null : Math.round(erstes(t.temperature_2m_max)),
       min: erstes(t.temperature_2m_min) === null ? null : Math.round(erstes(t.temperature_2m_min)),
       regen: erstes(t.precipitation_probability_max),
+      woche: woche,
       zeit: Date.now()
     };
   }
@@ -45,7 +55,7 @@ function erstelle(holeJson) {
   // Gibt das neue Wetter zurück, oder den alten Stand, wenn er noch frisch ist.
   function auffrischen(stand, ort, erzwingen) {
     const name = ort ? ort.name : '';
-    if (!erzwingen && stand && !stand.fehler && Date.now() - stand.zeit < FRISCH && (!ort || stand.ort === name)) return Promise.resolve(stand);
+    if (!erzwingen && stand && !stand.fehler && Array.isArray(stand.woche) && Date.now() - stand.zeit < FRISCH && (!ort || stand.ort === name)) return Promise.resolve(stand);
     if (laeuft) return laeuft;
     laeuft = (async () => {
       try {

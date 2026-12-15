@@ -460,7 +460,7 @@ function baue() {
   teile.uhrZeit = el('b', { klasse: 'uzeit' });
   teile.uhrDatum = el('span', { klasse: 'udatum' });
   teile.uhr = el('div', { klasse: 'tuhr' }, teile.uhrZeit, teile.uhrDatum);
-  teile.wetter = el('button', { type: 'button', klasse: 'twetter', hidden: true, klick: () => { springeZu = 'startseite'; sende('seite', { name: 'einstellungen' }); } });
+  teile.wetter = el('button', { type: 'button', klasse: 'twetter', hidden: true, 'aria-haspopup': 'dialog', klick: (e) => wetterMenue(e) });
   teile.startH1 = el('h1', { text: 'Wohin heute?' });
   teile.gruss = el('p', { klasse: 'tagesgruss' });
   teile.startFunken = el('div', { klasse: 'startfunken', hidden: true });
@@ -2216,7 +2216,7 @@ function zeichneWillkommen() {
     const wo = s.ort ? s.ort.name : (w && w.ort ? w.ort : '');
     const wetterZeile = s.wetter === false ? el('div', { klasse: 'leise', text: 'Das Wetter ist ausgeschaltet.' })
       : el('div', { klasse: 'wk-wetter' },
-        w && Number.isFinite(w.temp) ? symbol(wetterArt(w)[0], 'wsym') : symbol('standort'),
+        w && Number.isFinite(w.temp) ? wetterBild(wetterArt(w)[0], 'wsym') : symbol('standort'),
         el('div', {}, el('b', { text: wo ? wo + (w && Number.isFinite(w.temp) ? ' · ' + w.temp + '° ' + wetterArt(w)[1] : '') : (w && w.fehler ? 'Wetter gerade nicht erreichbar' : 'Ort wird gesucht …') }),
           el('span', { klasse: 'leise', text: s.ort ? 'Selbst gewählt.' : 'Ungefähr über deine Internetverbindung bestimmt. Stimmt nicht? Such einfach deine Stadt.' })));
     inhalt = [
@@ -2753,11 +2753,10 @@ function zeichneTag() {
     const sig = [art, w.temp, wort, unten, w.fehler ? 1 : 0].join('|');
     if (teile.wetter.dataset.sig !== sig && !teile.wetter.classList.contains('baut')) {
       teile.wetter.dataset.sig = sig;
-      const ic = symbol(art, 'wsym');
-      ic.firstChild.setAttribute('pathLength', '1');
+      const ic = wetterBild(art, 'wsym');
       teile.wetterTemp = el('b', { klasse: 'wtemp', text: w.temp + '°' });
       teile.wetter.replaceChildren(ic, teile.wetterTemp, el('span', { klasse: 'wtext' }, el('b', { text: wort }), el('span', { text: unten })));
-      teile.wetter.title = (w.auto ? 'Ort ungefähr bestimmt' : 'Ort: ' + w.ort) + (w.fehler ? ' · Gerade kein neues Wetter bekommen' : '') + ' – Klick: Startseite einstellen';
+      teile.wetter.title = (w.auto ? 'Ort ungefähr bestimmt' : 'Ort: ' + w.ort) + (w.fehler ? ' · Gerade kein neues Wetter bekommen' : '') + ' – Klick zeigt die Woche';
       teile.wetter.setAttribute('aria-label', 'Wetter: ' + wort + ', ' + w.temp + ' Grad, ' + unten);
     }
   }
@@ -2774,6 +2773,78 @@ function zeichneTag() {
     wetterGefragt = Date.now();
     sende('wetterHolen');
   }
+}
+// Wetterbilder: kleine Szenen aus Sonne, Mond, Wolke, Tropfen, Flocken, Blitz und Nebel.
+// Leicht animiert (Strahlen drehen sich langsam, Wolken treiben, Regen fällt, Flocken schweben),
+// alles über transform/opacity in app.css, bei „Animationen aus“ steht alles still.
+const SVGNS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs, ...kinder) {
+  const e = document.createElementNS(SVGNS, tag);
+  // style-Attribute verbietet die CSP, deshalb Versatz (--i) über CSSOM setzen
+  Object.entries(attrs || {}).forEach(([k, v]) => { if (k === 'i') e.style.setProperty('--i', v); else e.setAttribute(k, v); });
+  kinder.forEach((k) => k && e.append(k));
+  return e;
+}
+const WOLKE = 'M14 38h21a8 8 0 0 0 1.2-15.9A11 11 0 0 0 15.3 19.6 9.2 9.2 0 0 0 14 38z';
+function wetterBild(art, klasse) {
+  const sonne = (x, y, k) => svgEl('g', { class: 'wb-sonne', transform: 'translate(' + x + ' ' + y + ') scale(' + k + ')' },
+    svgEl('g', { class: 'wb-strahlen' }, ...[0, 45, 90, 135, 180, 225, 270, 315].map((w) => svgEl('line', { x1: '0', y1: '-12.5', x2: '0', y2: '-16', transform: 'rotate(' + w + ')' }))),
+    svgEl('circle', { class: 'wb-kern', r: '8.5' }));
+  const mond = (x, y, k) => svgEl('g', { class: 'wb-mond', transform: 'translate(' + x + ' ' + y + ') scale(' + k + ')' },
+    svgEl('path', { d: 'M4.5 -10.5A11 11 0 1 0 10.5 6.5 9 9 0 0 1 4.5 -10.5z' }),
+    svgEl('circle', { class: 'wb-stern', cx: '12', cy: '-9', r: '1.1' }));
+  const wolke = (dy, dunkel) => svgEl('g', { class: 'wb-wolke' + (dunkel ? ' dunkel' : ''), transform: 'translate(0 ' + dy + ')' }, svgEl('path', { d: WOLKE }));
+  const teile = [];
+  if (art === 'sonne') teile.push(sonne(24, 24, 1));
+  else if (art === 'mond') teile.push(mond(23, 25, 1.15));
+  else if (art === 'sonnewolke') teile.push(sonne(17, 17, 0.78), wolke(2));
+  else if (art === 'mondwolke') teile.push(mond(18, 16, 0.85), wolke(2));
+  else if (art === 'wolke') teile.push(svgEl('g', { class: 'wb-wolke hinten', transform: 'translate(9 -8) scale(.62)' }, svgEl('path', { d: WOLKE })), wolke(0));
+  else if (art === 'regen') teile.push(wolke(-6, true), svgEl('g', { class: 'wb-regen' }, ...[[16, 0], [24, 1], [32, 2]].map(([x, i]) => svgEl('line', { x1: x, y1: '36', x2: x - 2, y2: '41', i: i }))));
+  else if (art === 'schnee') teile.push(wolke(-6), svgEl('g', { class: 'wb-schnee' }, ...[[16, 37, 0], [24, 40, 1], [32, 37, 2]].map(([x, y, i]) => svgEl('circle', { cx: x, cy: y, r: '1.9', i: i }))));
+  else if (art === 'gewitter') teile.push(wolke(-6, true), svgEl('path', { class: 'wb-blitz', d: 'M25 30l-5 8h5l-3 7 8-10h-5l3-5z' }));
+  else if (art === 'nebel') teile.push(wolke(-7), svgEl('g', { class: 'wb-nebel' }, ...[[12, 38, 26, 0], [16, 43, 24, 1]].map(([x, y, b, i]) => svgEl('line', { x1: x, y1: y, x2: x + b, y2: y, i: i }))));
+  return svgEl('svg', { viewBox: '0 0 48 48', class: 'wbild wb-' + art + (klasse ? ' ' + klasse : ''), 'aria-hidden': 'true' }, ...teile);
+}
+
+// Klick aufs Wetter: die Woche als kleines Menü (Tag, Bild, Regen, Temperaturbalken), Zahnrad führt zu den Einstellungen
+function wetterMenue(e) {
+  e.stopPropagation();
+  if (menue && menue.knoten.classList.contains('wettermenue')) { schliesseMenue(); return; }
+  const w = z.wetter;
+  if (!w) return;
+  const [art, wort] = wetterArt(w);
+  const woche = Array.isArray(w.woche) ? w.woche : [];
+  const tief = Math.min(...woche.map((x) => x.min), w.temp), hoch = Math.max(...woche.map((x) => x.max), w.temp);
+  const spanne = Math.max(1, hoch - tief);
+  const tagName = (iso, i) => {
+    if (i === 0) return 'Heute';
+    if (i === 1) return 'Morgen';
+    const [j, m, t] = iso.split('-').map(Number);
+    return new Date(j, m - 1, t).toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', '');
+  };
+  const zeilen = woche.map((x, i) => {
+    const a = (x.min - tief) / spanne, b = (x.max - tief) / spanne;
+    const balken = el('span', { klasse: 'wbalken' }, el('i', { stil: { left: (a * 100).toFixed(1) + '%', right: ((1 - b) * 100).toFixed(1) + '%' } }));
+    if (i === 0) balken.append(el('em', { stil: { left: (((w.temp - tief) / spanne) * 100).toFixed(1) + '%' }, title: 'Jetzt ' + w.temp + '°' }));
+    const ta = wetterArt({ code: x.code, tag: true });
+    return el('div', { klasse: 'wzeile', stil: { '--i': i }, title: ta[1] + (x.regen ? ' · Regen ' + x.regen + ' %' : '') },
+      el('b', { text: tagName(x.tag, i) }),
+      wetterBild(ta[0], 'still'),
+      el('span', { klasse: 'wregen', text: (x.regen || 0) >= 20 ? x.regen + ' %' : '' }),
+      el('span', { klasse: 'wmin', text: x.min + '°' }), balken, el('span', { klasse: 'wmax', text: x.max + '°' }));
+  });
+  const knoten = el('div', { klasse: 'kmenue wettermenue', role: 'dialog', 'aria-label': 'Wetter der Woche' },
+    el('div', { klasse: 'wkopf' },
+      wetterBild(art, 'gross'),
+      el('div', { klasse: 'wkopftext' }, el('b', { text: w.temp + '°' }), el('span', { text: wort + ' · ' + w.ort })),
+      el('button', { type: 'button', klasse: 'ib klein', 'aria-label': 'Wetter einstellen', title: 'Ort und Wetter einstellen', klick: () => { schliesseMenue(); springeZu = 'startseite'; sende('seite', { name: 'einstellungen' }); } }, symbol('zahnrad'))),
+    woche.length ? el('div', { klasse: 'wwoche' }, ...zeilen) : el('div', { klasse: 'leise', text: 'Die Vorschau für die Woche kommt beim nächsten Abruf.' }),
+    el('div', { klasse: 'wquelle' }, 'Open-Meteo · ' + (w.auto ? 'Ort ungefähr' : 'Ort selbst gewählt') + ' · ' + vorWann(w.zeit)));
+  document.body.append(knoten);
+  const r = teile.wetter.getBoundingClientRect();
+  const breite = knoten.offsetWidth || 340;
+  oeffneSchwebend({ preventDefault() {}, stopPropagation() {}, clientX: Math.max(8, r.right - breite), clientY: r.bottom + 6 }, knoten);
 }
 function setzeText(k, t) { if (k.textContent !== t) k.textContent = t; }
 setInterval(() => { if (z && gebaut && !document.getElementById('start').hidden) zeichneTag(); }, 1000);
