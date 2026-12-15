@@ -96,8 +96,8 @@ function baue() {
 if (!ruhig) {
   fenster.classList.add('bau');
   new IntersectionObserver((e, b) => {
-    if (e[0].isIntersecting) { b.disconnect(); setTimeout(baue, 250); }
-  }, { threshold: .35 }).observe(fenster);
+    if (e[0].isIntersecting) { b.disconnect(); setTimeout(baue, 400); }
+  }, { threshold: 0 }).observe(fenster);
 }
 
 /* ---------- Designs ---------- */

@@ -347,7 +347,7 @@ a.dl-neben:hover { color: var(--text); text-decoration: underline; text-underlin
 @media (max-width: 900px) {
   .gross-karten, .klein-karten { grid-template-columns: 1fr 1fr; }
   .gross-karten .karte:last-child { grid-column: 1 / -1; }
-  .kopf-links a:not([href="#download"]) { display: none; }
+  .kopf-links .breit-nur { display: none; }
 }
 @media (max-width: 640px) {
   .kopf-links { display: none; }
