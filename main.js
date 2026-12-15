@@ -83,7 +83,7 @@ const SUCHMASCHINEN = {
   startpage: { name: 'Startpage', url: 'https://www.startpage.com/do/search?q=' }
 };
 // Stand der Bau-Animation: erhöhen, wenn alle die Einrichtung mit neuem Aufbau noch einmal sehen sollen
-const BAU_STAND = 3;   // 3: KI-Seite kam dazu (neuer Schritt in der Einrichtung, KI-Knopf im Aufbau)
+const BAU_STAND = 4;   // 4: neues Logo „Glutstein“ (zeichnet sich in der Bau-Animation ein); 3: KI-Seite kam dazu
 const STANDARD_FAVORITEN = [
   { name: 'GitHub', url: 'https://github.com' },
   { name: 'YouTube', url: 'https://www.youtube.com' },
