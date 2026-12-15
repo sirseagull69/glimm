@@ -29,16 +29,16 @@ function tastenText(t) {
 }
 
 // Maße der Oberfläche in Pixeln. Müssen zu ui/app.css passen.
-const OBEN = 98;   // Tableiste (46) + Adresszeile (52)
-const LINKS = 60;  // App-Leiste
-const RAND = 10;   // Abstand rechts und unten
-const ECKE = 14;
+const OBEN = 100;  // Tableiste (46) + Adresszeile (54)
+const LINKS = 64;  // App-Leiste
+const RAND = 12;   // Abstand rechts und unten
+const ECKE = 18;
 
 // Bühnen: eigene Arbeitsbereiche (z. B. Arbeit, Freizeit) mit eigenem Design, eigenen Apps und Tabs.
 // Intern heißen sie „Bereich“. Die erste Bühne hat die ID 'privat' (so hieß der einzige Bereich früher,
 // ihre Logins liegen in persist:privat) und nimmt Design/Apps direkt aus einst. Weitere Bühnen liegen in
 // einst.buehnen mit eigenen Feldern design, eigeneFarbe, apps. Jedes Fenster zeigt genau eine Bühne.
-const ERSTE_BUEHNE = { id: 'privat', name: 'Alltag', farbe: '#FF7557' };
+const ERSTE_BUEHNE = { id: 'privat', name: 'Alltag', farbe: '#E8603C' };
 const MAX_BUEHNEN = 8;
 function buehnen() { return [{ id: 'privat', name: einst.buehneName || ERSTE_BUEHNE.name }, ...einst.buehnen]; }
 function gibtBuehne(id) { return id === 'privat' || einst.buehnen.some((b) => b.id === id); }
@@ -60,7 +60,7 @@ const START = 'glimm://start';
 const SEITEN = { start: 'Neuer Tab', einstellungen: 'Einstellungen', verlauf: 'Verlauf', downloads: 'Downloads', lesezeichen: 'Lesezeichen', anpassen: 'Anpassen', willkommen: 'Einrichten', erweiterungen: 'Erweiterungen' };
 // Fertige Stil-Vorlagen für die Einrichtung (müssen zu VORLAGEN in ui/app.js passen)
 const VORLAGEN = [
-  { id: 'klassisch', name: 'Klassisch', text: 'Tabs oben, schmale Leiste. Wie du es kennst, nur schöner.', design: 'daemmerung', farbe: '#FF7557', layout: { tabs: 'oben', seite: 'links', breite: 'kompakt' } },
+  { id: 'klassisch', name: 'Klassisch', text: 'Tabs oben, schmale Leiste. Wie du es kennst, nur schöner.', design: 'dunkel', farbe: '#E8603C', layout: { tabs: 'oben', seite: 'links', breite: 'kompakt' } },
   { id: 'shift', name: 'Wie Shift', text: 'Tabs seitlich als Liste, deine Apps oben drüber. Alles auf einen Blick.', design: 'dunkel', farbe: '#8EDDB0,#8FB8FF', layout: { tabs: 'seitlich', seite: 'links' } },
   { id: 'hell', name: 'Hell & klar', text: 'Helles Design, Leiste mit Namen. Gut fürs Büro und tagsüber.', design: 'hell', farbe: '#7C7CFF', layout: { tabs: 'oben', seite: 'links', breite: 'breit' } },
   { id: 'fokus', name: 'Fokus', text: 'Schwarz und reduziert: nur die nötigsten Knöpfe, nichts lenkt ab.', design: 'schwarz', farbe: '#C9A7FF', layout: { tabs: 'seitlich', vor: false, neuLaden: false, stern: false, blocker: false, hintergrund: false } },
@@ -83,16 +83,16 @@ const SUCHMASCHINEN = {
   startpage: { name: 'Startpage', url: 'https://www.startpage.com/do/search?q=' }
 };
 // Stand der Bau-Animation: erhöhen, wenn alle die Einrichtung mit neuem Aufbau noch einmal sehen sollen
-const BAU_STAND = 4;   // 4: neues Logo „Glutstein“ (zeichnet sich in der Bau-Animation ein); 3: KI-Seite kam dazu
+const BAU_STAND = 5;   // 5: neues Design nach Nils' Vorlage (dunkel Standard, Inter); 4: neues Logo „Glutstein“ (zeichnet sich in der Bau-Animation ein); 3: KI-Seite kam dazu
 const STANDARD_FAVORITEN = [
   { name: 'GitHub', url: 'https://github.com' },
   { name: 'YouTube', url: 'https://www.youtube.com' },
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { buehnen: [], buehneName: '', glutAn: true, glutZeit: 180, suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'daemmerung', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false,
+const einst = { buehnen: [], buehneName: '', glutAn: true, glutZeit: 180, suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'dunkel', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false,
   ki: { standard: 'claude', zeigen: ['claude', 'chatgpt', 'gemini', 'lechat', 'perplexity', 'copilot'], breite: 'mittel', menue: true, offen: false } };
-const DESIGN_FARBE = { hell: '#F4F0ED', sand: '#F1E8DA', nebel: '#EEF1F6', daemmerung: '#363034', dunkel: '#1E1A1D', schwarz: '#0E0E10', ozean: '#172234', wald: '#17241D', pflaume: '#24192C' };
+const DESIGN_FARBE = { hell: '#FFF7F6', sand: '#F1E8DA', nebel: '#EEF1F6', daemmerung: '#363034', dunkel: '#1B171E', schwarz: '#0E0E10', ozean: '#172234', wald: '#17241D', pflaume: '#24192C' };
 const FARBMUSTER = /^#[0-9a-f]{6}(,#[0-9a-f]{6})?$/i;
 Object.assign(DESIGN_FARBE, { rose: '#FBEFF2', graphit: '#242528', mokka: '#261D18', mitternacht: '#191936', eigen: '#2B3A4A' });
 function designHintergrund() { const b = B(bereich); return b.design === 'eigen' ? b.eigeneFarbe : DESIGN_FARBE[b.design] || DESIGN_FARBE.daemmerung; }
@@ -1059,7 +1059,7 @@ function rahmen() {
   const l = einst.layout;
   const seitlich = l.tabs === 'seitlich';
   const leiste = seitlich ? 252 : (l.breite === 'breit' ? 196 : LINKS);
-  const y = seitlich ? 52 : OBEN;
+  const y = seitlich ? 54 : OBEN;
   return { leiste: leiste, y: y, x: l.seite === 'rechts' ? RAND : leiste, ki: kiSichtbar() ? ki.breite() + RAND : 0 };
 }
 
@@ -1102,7 +1102,7 @@ async function seiteFuerKi(tab) {
   if (!tab || tab.privat || tab.intern || tab.schlafend || tab.fehler) return null;
   try { return await tab.view.webContents.executeJavaScript(SEITE_JS); } catch (e) { return null; }
 }
-// Auftrag an die KI: was = zusammenfassen | seite | erklaeren | fragen | uebersetzen
+// Auftrag an die KI: was = zusammenfassen | seite | erklaeren | fragen | uebersetzen | frage (Text direkt senden)
 async function kiAuftrag(was, auswahlText, tabArg) {
   const f = aktuellesF;
   if (!f || f.privat || !f.ki) return;
@@ -1122,6 +1122,7 @@ async function kiAuftrag(was, auswahlText, tabArg) {
     if (!a) return;
     const herkunft = tab && !tab.intern ? ' (von ' + (hostVon(tab.url) || 'einer Webseite') + ')' : '';
     if (was === 'erklaeren') text = 'Erkläre mir diesen Text' + herkunft + ' einfach und kurz auf Deutsch:\n\n„' + a + '“';
+    else if (was === 'frage') text = a;
     else if (was === 'uebersetzen') text = 'Übersetze diesen Text ins Deutsche. Ist er schon Deutsch, dann ins Englische. Nur die Übersetzung:\n\n' + a;
     else { text = 'Zu diesem Text' + herkunft + ':\n\n„' + a + '“\n\n'; senden = false; }
   }
@@ -1385,6 +1386,7 @@ function ladeSitzung() {
     // Neue Bau-Animation: wer schon eingerichtet war, sieht die Einrichtung einmal neu (Daten bleiben alle)
     einst.bauStand = Number(daten.einst.bauStand) || 0;
     if (einst.eingerichtet && einst.bauStand < BAU_STAND) einst.eingerichtet = false;
+    einst.designStand = Number(daten.einst.designStand) || 0;
     if (typeof daten.einst.passwoerter === 'boolean') einst.passwoerter = daten.einst.passwoerter;
     if (typeof daten.einst.konnektor === 'boolean') einst.konnektor = daten.einst.konnektor;
     if (daten.einst.ki && typeof daten.einst.ki === 'object') kiEinstLesen(daten.einst.ki, true);
@@ -1404,6 +1406,12 @@ function ladeSitzung() {
       einst.apps = daten.einst.apps.map((f) => f && favorit(f.name, f.url)).filter(Boolean).slice(0, 16);
     }
   }
+  // Einmalig (Design 15.12.): bisheriges Standarddesign Dämmerung und Koralle werden zum neuen Dunkel mit Glut-Akzent
+  if (daten && daten.einst && einst.designStand < 1) {
+    [einst, ...einst.buehnen].forEach((b) => { if (b.design === 'daemmerung') b.design = 'dunkel'; });
+    Object.keys(farben).forEach((id) => { if (farben[id] === '#FF7557') farben[id] = '#E8603C'; });
+  }
+  einst.designStand = 1;
   if (daten && Array.isArray(daten.geschlossen)) geschlossen = daten.geschlossen.filter((g) => g && typeof g.url === 'string').slice(0, 12);
   return daten;
 }
@@ -1830,7 +1838,7 @@ function befehl(typ, d) {
         if (!aktuellesF.ki.offen) kiSchalten(true); else { ordneAn(); meldeZustand(); }
       }
       break;
-    case 'kiAuftrag': if (d && ['zusammenfassen', 'seite', 'erklaeren', 'fragen', 'uebersetzen'].includes(d.was)) kiAuftrag(d.was, d.text); break;
+    case 'kiAuftrag': if (d && ['zusammenfassen', 'seite', 'erklaeren', 'fragen', 'uebersetzen', 'frage'].includes(d.was)) kiAuftrag(d.was, d.text); break;
     case 'kiMenue': if (d) kiMenue(Number(d.x) || 0, Number(d.y) || 0); break;
     case 'kiNeuLaden': if (aktuellesF.ki) { ki.zeigeStart(aktuellesF, aktuellesF.ki.wahl); meldeZustand(); } break;
     case 'kiBau': if (aktuellesF.ki) { aktuellesF.ki.bau = !!(d && d.an); ordneAn(); } break;
@@ -2147,8 +2155,8 @@ function erstelleFenster(opt) {
   return f;
 }
 
-// Ampelknöpfe mittig in der obersten Zeile (Tableiste 46 px, bei seitlichen Tabs Adresszeile 52 px)
-function ampelPunkt() { return { x: 16, y: einst.layout && einst.layout.tabs === 'seitlich' ? 19 : 16 }; }
+// Ampelknöpfe mittig in der obersten Zeile (Tableiste 46 px, bei seitlichen Tabs Adresszeile 54 px)
+function ampelPunkt() { return { x: 16, y: einst.layout && einst.layout.tabs === 'seitlich' ? 20 : 16 }; }
 function stelleAmpel(win) {
   if (!MAC || !win || win.isDestroyed()) return;
   const p = ampelPunkt();

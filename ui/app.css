@@ -14,6 +14,22 @@
   font-weight: 100 900;
   src: url(fonts/outfit-latin-wght-normal.woff2) format('woff2-variations');
 }
+/* Inter für die Oberfläche (OFL, siehe fonts/INTER-OFL-LIZENZ.txt) */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(fonts/inter-latin-ext-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(fonts/inter-latin-wght-normal.woff2) format('woff2-variations');
+}
 
 :root {
   /* Gemeinsame Bewegung und Schatten: alles gleitet mit derselben weichen Kurve */
@@ -21,11 +37,11 @@
   --feder: cubic-bezier(.34, 1.4, .64, 1);
   --sch-hover: 0 14px 34px var(--schatten);
   --sch-schwebe: 0 18px 50px var(--schatten), 0 2px 6px rgba(0, 0, 0, .14);
-  --a: #FF7557;
-  --a2: #FF7557;
+  --a: #E8603C;
+  --a2: #E8603C;
   --verlauf: linear-gradient(135deg, var(--a), var(--a2));
   /* Feste Stufen: Schriften, Ecken, Signalfarben. Neue Teile nehmen nur diese. */
-  --schrift: 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --schrift: 'Inter', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --schrift-kopf: 'Outfit', 'Segoe UI', system-ui, sans-serif;
   --r1: 4px; --r2: 6px; --r3: 8px; --r4: 10px; --r5: 12px; --r6: 14px; --r7: 16px; --r8: 18px;
   --auf-a: #151214;
@@ -33,23 +49,32 @@
   --auf-rot: #FFFFFF;
 }
 body.d-hell {
-  --grund: #FFFFFF;
-  --flaeche: #F4F0ED;
-  --flaeche2: #E9E3DF;
-  --flaeche3: #DDD5D0;
-  --linie: #D6CEC9;
-  --linie2: #E7E1DD;
-  --text: #1F1A1C;
-  --leise: #5E5459;
-  --aus: color-mix(in srgb, #5E5459 45%, #F4F0ED);
-  --platz1: #DDD5D0;
-  --platz2: #E9E3DF;
-  --dunkel: color-mix(in srgb, #FFFFFF 88%, transparent);
-  --schatten: rgba(60, 40, 30, .14);
-  --hover: color-mix(in srgb, #FFFFFF 50%, #F4F0ED);
-  --at: color-mix(in srgb, var(--a) 68%, #000000);
-  --a2t: color-mix(in srgb, var(--a2) 68%, #000000);
+  /* Hell nach Nils' Vorlage (15.12.): warmes Weiß, Fenster zart rosé, Bühne fast weiß */
+  --grund: #FBF4F3;
+  --flaeche: #FFFFFF;
+  --flaeche2: #F7EFEE;
+  --flaeche3: #EEE4E3;
+  --linie: #EADDDC;
+  --linie2: #F1E7E6;
+  --text: #2A1E22;
+  --leise: #6E5F65;
+  --aus: color-mix(in srgb, #6E5F65 42%, #FFFFFF);
+  --platz1: #EEE4E3;
+  --platz2: #F7EFEE;
+  --dunkel: color-mix(in srgb, #FBF4F3 88%, transparent);
+  --schatten: rgba(150, 70, 60, .14);
+  --hover: color-mix(in srgb, #FFFFFF 60%, #F7EFEE);
+  --at: color-mix(in srgb, var(--a) 72%, #000000);
+  --a2t: color-mix(in srgb, var(--a2) 72%, #000000);
   --kern: color-mix(in srgb, var(--a) 70%, #FFFFFF);
+  --buehne: #FFF7F6;
+  --feld: #FFFFFF;
+  --glut1: rgba(255, 170, 150, .32);
+  --glut2: rgba(255, 175, 145, .40);
+  --korn: .03;
+  --sch-buehne: 0 20px 50px rgba(150, 70, 60, .12);
+  --sch-suche: 0 16px 40px rgba(150, 70, 60, .10);
+  --kachel: rgba(255, 255, 255, .8);
 }
 body.d-sand {
   --grund: #FBF6EE;
@@ -109,23 +134,32 @@ body.d-daemmerung {
   --kern: color-mix(in srgb, var(--a) 55%, #FFFFFF);
 }
 :root, body.d-dunkel {
-  --grund: var(--auf-a);
-  --flaeche: #1E1A1D;
-  --flaeche2: #2A2529;
-  --flaeche3: #342E32;
-  --linie: #3A3338;
-  --linie2: #2F292D;
-  --text: #F6F2F4;
-  --leise: #C2B8BD;
-  --aus: color-mix(in srgb, #C2B8BD 45%, #1E1A1D);
-  --platz1: #342E32;
-  --platz2: #2A2529;
-  --dunkel: color-mix(in srgb, var(--auf-a) 88%, transparent);
+  /* Dunkel nach Nils' Vorlage (15.12.), Standard: Fenster fast schwarz-violett, Leiste etwas heller, Bühne dazwischen */
+  --grund: #17141A;
+  --flaeche: #211D24;
+  --flaeche2: #2B262F;
+  --flaeche3: #36303A;
+  --linie: #2F2A33;
+  --linie2: #262229;
+  --text: #F6F1F3;
+  --leise: #B5AAB8;
+  --aus: color-mix(in srgb, #B5AAB8 42%, #211D24);
+  --platz1: #36303A;
+  --platz2: #2B262F;
+  --dunkel: color-mix(in srgb, #17141A 88%, transparent);
   --schatten: rgba(0, 0, 0, .45);
-  --hover: color-mix(in srgb, var(--auf-a) 50%, #1E1A1D);
+  --hover: color-mix(in srgb, #FFFFFF 4%, #17141A);
   --at: var(--a);
   --a2t: var(--a2);
   --kern: color-mix(in srgb, var(--a) 55%, #FFFFFF);
+  --buehne: #1B171E;
+  --feld: rgba(255, 255, 255, .045);
+  --glut1: rgba(232, 96, 60, .16);
+  --glut2: rgba(255, 150, 90, .13);
+  --korn: .05;
+  --sch-buehne: 0 20px 50px rgba(0, 0, 0, .45);
+  --sch-suche: 0 16px 40px rgba(0, 0, 0, .35);
+  --kachel: rgba(255, 255, 255, .05);
 }
 body.d-schwarz {
   --grund: #000000;
@@ -382,7 +416,7 @@ svg { flex: none; }
 
 /* ---------- Linienflamme: Kontur in Akzentfarbe, flackernder Kern ---------- */
 .flamme { overflow: visible; }
-.flamme { --fl-oben: #FFB347; --fl-unten: #E8603C; --fl-kern: #FFD9A6; --fl-glanz: #FFF3E0; }
+.flamme { --fl-oben: #FFB347; --fl-unten: #E8603C; --fl-kern: #FFD6B0; --fl-glanz: #FFF3E0; }
 body.d-hell .flamme, body.d-sand .flamme, body.d-nebel .flamme, body.d-rose .flamme, body.d-eigen.eg-hell .flamme { --fl-oben: #F28A3A; --fl-unten: #D9502C; }
 .flamme .fl-a { fill: none; opacity: 0; }
 .flamme .fl-glanz { fill: var(--fl-glanz); }
@@ -1476,3 +1510,118 @@ body.umbau #start .favk { animation: baufall .5s calc(1.35s + var(--i, 0) * 60ms
 /* Bau-Animation der Einrichtung: die Glut-Ablage wird angefacht, die Bühnen-Pille poppt mit der Adresszeile auf */
 body.aufbau .glutk { animation: baupopp .6s 7.05s cubic-bezier(.34, 1.56, .64, 1) both; }
 body.aufbau .glutk .glutbild::before { animation-delay: 7.6s; }
+
+/* =================== Neues Design nach Nils' Vorlage (15.12.) ===================
+   Gleiche Rundungen überall: Knöpfe/Felder 12px, Kacheln 16px, Bühne 18px.
+   Maße passen zu main.js (OBEN 100 = Tableiste 46 + Adresszeile 54, LINKS 64, RAND 12).
+   Farben nur über Variablen; --buehne, --feld, --glut1/2, --korn, --kachel setzen Dunkel und Hell,
+   alle anderen Designs fallen auf ihre bisherigen Flächen zurück. */
+.ic { stroke-width: 1.7; }
+.pille, .knopf, .knopf2 { font-family: var(--schrift); }
+.ib { border-radius: var(--r5); }
+.ib:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+
+/* Tableiste: aktiver Tab hängt oben an der Adresszeile, unten gerade, gleiche Farbe */
+#leiste { gap: 6px; }
+#leiste .tab { height: 36px; border-radius: var(--r5) var(--r5) 0 0; font-weight: 500; }
+#leiste .tab.an::before, #leiste .tab.an::after { display: none; }
+#leiste .plus { width: 30px; height: 30px; margin-bottom: 3px; border-radius: var(--r5); }
+/* Glut-Ablage neben dem Plus nur, wenn wirklich Tabs darin glimmen */
+body:not(.t-seitlich) .glutk.leer { width: 0; min-width: 0; padding: 0; margin: 0; opacity: 0; overflow: hidden; pointer-events: none; }
+.fk { width: 46px; height: 46px; margin-bottom: 0; border-radius: 0; align-self: flex-start; }
+.fk .ic { width: 14px; height: 14px; }
+.fk:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+
+/* Adresszeile */
+#zeile { height: 54px; gap: 8px; padding: 0 12px; }
+#zeile .ib { width: 36px; height: 36px; }
+#zeile .ib .ic { width: 18px; height: 18px; }
+#zeile .ib[disabled] { color: var(--leise); opacity: .45; }
+.adr { height: 38px; margin: 0 0 0 4px; padding: 0 6px 0 14px; border-radius: var(--r5); background: var(--feld, var(--grund)); border-color: color-mix(in srgb, var(--linie) 80%, transparent); font-size: 13.5px; }
+.adr:focus-within { border-color: var(--at); box-shadow: 0 0 0 3px color-mix(in srgb, var(--a) 18%, transparent); }
+.adr input::placeholder { color: color-mix(in srgb, var(--leise) 85%, transparent); }
+.chip { height: 26px; padding: 0 10px; border-radius: 13px; background: color-mix(in srgb, var(--a) 14%, transparent); color: color-mix(in srgb, var(--a) 70%, #FFFFFF); transition: background .2s var(--weich), color .2s var(--weich); }
+body.d-hell .chip, body.d-sand .chip, body.d-nebel .chip, body.d-rose .chip, body.d-eigen.eg-hell .chip { background: color-mix(in srgb, var(--a) 10%, transparent); color: var(--at); }
+.chip:hover { background: color-mix(in srgb, var(--a) 20%, transparent); }
+.chip.aus { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--leise); }
+.chip .ic { width: 13px; height: 13px; }
+.pille { height: 36px; padding: 0 12px; border-radius: var(--r5); font-weight: 600; font-size: 13px; background: color-mix(in srgb, var(--text) 5%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent); }
+.pille:hover { background: color-mix(in srgb, var(--text) 9%, transparent); }
+.pille.an { box-shadow: none; }
+/* KI-Knopf: leicht in der Akzentfarbe hinterlegt */
+.pille.kiknopf { background: color-mix(in srgb, var(--a) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--a) 30%, transparent); }
+.pille.kiknopf:hover { background: color-mix(in srgb, var(--a) 20%, transparent); }
+.pille.kiknopf.an { background: var(--verlauf); color: var(--auf-a); box-shadow: none; }
+/* Bühnen-Umschalter: Glutpunkt mit Schein */
+.buehnepille .punkt { width: 8px; height: 8px; box-shadow: 0 0 8px color-mix(in srgb, var(--a) 60%, transparent); }
+/* Alle Tabs: nur Raster mit kleinem Zähler */
+.ib.alle { position: relative; color: var(--text); }
+.ib.alle .ic { width: 17px; height: 17px; }
+.ib.alle .tabzahl { position: absolute; right: 2px; top: 2px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--a); color: #FFFFFF; font-size: 10.5px; font-weight: 700; line-height: 16px; text-align: center; box-sizing: border-box; }
+.ib.alle.an { background: color-mix(in srgb, var(--a) 16%, transparent); color: var(--at); }
+
+/* Linke Leiste: 64px, Flamme oben, Apps in 40px-Kacheln, Seiten-Knöpfe unten ohne Fläche */
+#apps { width: 64px; padding: 8px 0 12px; gap: 8px; }
+#apps .heim { height: 40px; margin-bottom: 4px; display: flex; align-items: center; justify-content: center; }
+#apps .heim .flamme { width: 26px; height: 26px; }
+.app { border-radius: var(--r5); border-width: 1px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+.app:hover { background: color-mix(in srgb, var(--text) 9%, transparent); }
+.app.an { border-color: color-mix(in srgb, var(--a) 70%, transparent); }
+.app img { width: 22px; height: 22px; }
+.unten { gap: 2px; }
+.app.sk { background: transparent; border-color: transparent; }
+.app.sk .ic { width: 18px; height: 18px; }
+.app.sk:hover { background: color-mix(in srgb, var(--text) 6%, transparent); }
+.app.sk.an { background: color-mix(in srgb, var(--a) 12%, transparent); border-color: transparent; }
+/* Schwarz-weiße Logos im Dunkeln hell zeigen (GitHub ist als dunkle Scheibe mit weißer Katze schon hell genug) */
+body:not(.d-hell):not(.d-sand):not(.d-nebel):not(.d-rose):not(.eg-hell) img[src*="logos/notion"] { filter: invert(1) hue-rotate(180deg); }
+body.l-rechts #apps { padding: 8px 0 12px; }
+body.l-breit .app, body.t-seitlich .app { border-width: 0; }
+
+/* Bühne: eigene Karte mit Rand, 18px Rundung, weichem Schatten, zwei Glut-Scheinen und Korn */
+#inhalt { margin: 0 12px 12px 0; border-radius: var(--r8); background: var(--buehne, var(--grund)); border-color: color-mix(in srgb, var(--linie) 85%, transparent); box-shadow: var(--sch-buehne, none); }
+body.l-rechts #inhalt { margin: 0 0 12px 12px; }
+body.einrichtung #inhalt { margin: 0 12px 12px 12px !important; }
+body.ki-an #ki { margin: 0 12px 12px 0; border-radius: var(--r8); }
+body.l-rechts.ki-an #ki { margin: 0 0 12px 12px; }
+#inhalt::before { inset: 0; animation: none; transform: none;
+  background:
+    radial-gradient(760px 520px at 0% 35%, var(--glut1, color-mix(in srgb, var(--a) 16%, transparent)), transparent 70%),
+    radial-gradient(820px 560px at 100% 100%, var(--glut2, color-mix(in srgb, var(--a2) 13%, transparent)), transparent 70%); }
+body.bg-an #inhalt::before { opacity: 1; }
+#start::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: -1; opacity: var(--korn, 0); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .85 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+#start { isolation: isolate; }
+
+/* Neuer Tab */
+#start { justify-content: center; padding: 40px 40px 70px; gap: 0; position: absolute; }
+#start .marke { gap: 12px; margin-bottom: 26px; font-size: 44px; letter-spacing: -.035em; line-height: 1; }
+#start .marke .flamme { width: 48px; height: 48px; filter: drop-shadow(0 6px 18px color-mix(in srgb, var(--a) 35%, transparent)); }
+#start h1 { margin: 0 0 30px; font-size: 58px; line-height: 1.1; font-weight: 700; letter-spacing: -.03em; }
+.such { width: min(640px, 100%); height: 58px; padding: 0 8px 0 22px; border-radius: var(--r8); background: var(--feld, var(--flaeche)); border-color: color-mix(in srgb, var(--linie) 85%, transparent); box-shadow: var(--sch-suche, none); }
+body.d-dunkel .such { background: rgba(255, 255, 255, .06); }
+body.d-hell .such { background: rgba(255, 255, 255, .85); }
+.such:focus-within { border-color: var(--at); box-shadow: var(--sch-suche, none), 0 0 0 4px color-mix(in srgb, var(--a) 16%, transparent); }
+.such > .ic { width: 19px; height: 19px; color: var(--leise); }
+.startki { width: 42px; height: 42px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: var(--r5); background: color-mix(in srgb, var(--a) 14%, transparent); transition: background .2s var(--weich), transform .15s var(--weich); }
+.startki:hover { background: color-mix(in srgb, var(--a) 22%, transparent); }
+.startki:active { transform: scale(.94); }
+.startki .kilogo { width: 18px; height: 18px; }
+.favs { width: auto; max-width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 36px; }
+.favk { width: 120px; height: 104px; gap: 12px; border-radius: var(--r7); font-size: 13px; font-weight: 500; }
+.favk.karte { background: var(--kachel, var(--flaeche)); border-color: color-mix(in srgb, var(--linie) 85%, transparent); }
+.favk.karte:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--text) 16%, transparent); background: color-mix(in srgb, var(--text) 8%, transparent); box-shadow: none; }
+.favk .kachel { width: 30px; height: 30px; border-radius: var(--r3); font-size: 16px; }
+.favk .kachel img { width: 30px; height: 30px; }
+.favk.neu { border: 1.5px dashed color-mix(in srgb, var(--text) 18%, transparent); background: transparent; }
+.favk.neu .plusk { background: none; }
+.favk.neu .plusk .ic { width: 20px; height: 20px; }
+.nochmal { position: absolute; right: 18px; bottom: 18px; height: 36px; padding: 0 14px; display: flex; align-items: center; gap: 8px; border-radius: var(--r8); border: 1px solid color-mix(in srgb, var(--linie) 85%, transparent); background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--leise); font-size: 12.5px; font-weight: 600; opacity: .8; transition: opacity .2s var(--weich), color .2s var(--weich), background .2s var(--weich); }
+.nochmal .ic { width: 14px; height: 14px; transform: scaleX(-1); }
+.nochmal:hover { opacity: 1; color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+body.einrichtung .nochmal { visibility: hidden; }
+/* In der Bau-Animation: der KI-Knopf ploppt nach der Lupe ins Suchfeld, „Nochmal aufbauen“ taucht ganz am Ende auf */
+body.aufbau #start .startki { animation: baupopp .55s 8.75s cubic-bezier(.34, 1.56, .64, 1) both; }
+body.aufbau .nochmal { pointer-events: none; animation: baupopp .6s 9.7s cubic-bezier(.34, 1.56, .64, 1) both; }
+
+/* Flammenkern flackert leicht und ruhig */
+.flamme .fl-k { animation-duration: 2.8s; }

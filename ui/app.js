@@ -70,9 +70,9 @@ const SYMBOLE = {
   asche: 'M4 18h16M7 15c1-1.3 2.6-1.3 3.6 0M13.4 15c1-1.3 2.6-1.3 3.6 0',
   ab: 'M6 9l6 6 6-6'
 };
-const PALETTE = ['#FF7557', '#8FB8FF', '#8EDDB0', '#F5C451', '#C9A7FF'];
+const PALETTE = ['#E8603C', '#8FB8FF', '#8EDDB0', '#F5C451', '#C9A7FF'];
 const AKZENTE = [
-  ['#FF7557', 'Koralle'], ['#FF5E7A', 'Himbeere'], ['#FFA24C', 'Orange'], ['#F5C451', 'Gold'], ['#4CC38A', 'Grün'],
+  ['#E8603C', 'Glut'], ['#FF7557', 'Koralle'], ['#FF5E7A', 'Himbeere'], ['#FFA24C', 'Orange'], ['#F5C451', 'Gold'], ['#4CC38A', 'Grün'],
   ['#8EDDB0', 'Mint'], ['#5BC8E8', 'Türkis'], ['#8FB8FF', 'Himmel'], ['#7C7CFF', 'Indigo'], ['#C9A7FF', 'Lavendel'],
 ];
 const VERLAEUFE = [
@@ -85,7 +85,7 @@ function helligkeit(hex) {
   const k = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
   return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2] > 0.18 ? 1 : 0;
 }
-function teileFarbe(f) { const t = String(f || '#FF7557').split(','); return [t[0], t[1] || t[0]]; }
+function teileFarbe(f) { const t = String(f || '#E8603C').split(','); return [t[0], t[1] || t[0]]; }
 function farbFlaeche(f) { const t = teileFarbe(f); return t[0] === t[1] ? t[0] : 'linear-gradient(135deg, ' + t[0] + ', ' + t[1] + ')'; }
 function farbWahl(aktuell, beschriftet) {
   const knopf = (f, name) => el('button', { klasse: 'sw' + (f.includes(',') ? ' zwei' : '') + (f.toLowerCase() === String(aktuell).toLowerCase() ? ' an' : ''), 'aria-label': name, title: name, stil: { background: farbFlaeche(f) }, klick: () => sende('farbe', { id: z.bereich, farbe: f }) });
@@ -396,7 +396,7 @@ function baue() {
       else { teile.adresse.blur(); zeichneZeile(); }
     }
   });
-  teile.alle = el('button', { klasse: 'pille', title: 'Alle Tabs (Strg+Umschalt+A)', klick: () => sende('uebersicht') });
+  teile.alle = el('button', { klasse: 'ib alle', 'aria-label': 'Alle Tabs', title: 'Alle Tabs (Strg+Umschalt+A)', klick: () => sende('uebersicht') });
   teile.max2 = el('button', { klasse: 'fk', 'aria-label': 'Maximieren', klick: () => sende('fenster', { was: 'max' }) }, symbol('max'));
   teile.fensterZeile = el('div', { klasse: 'fzeile' },
     el('div', { klasse: 'zieh2' }),
@@ -437,7 +437,12 @@ function baue() {
 
   // Startseite
   const startSuche = el('input', { type: 'text', 'aria-label': 'Suchen oder Adresse eingeben', placeholder: 'Suchen oder Adresse eingeben', spellcheck: 'false', autocomplete: 'off' });
-  const startForm = el('form', { klasse: 'such' }, symbol('suche'), startSuche);
+  // Kleiner KI-Knopf rechts im Suchfeld: mit Text fragt er die KI direkt, sonst öffnet er die KI-Seite
+  teile.startKi = el('button', { type: 'button', klasse: 'startki', 'aria-label': 'KI fragen', title: 'KI fragen', klick: () => {
+    const text = startSuche.value.trim();
+    if (text) { sende('kiAuftrag', { was: 'frage', text: text }); startSuche.value = ''; } else sende('ki', { an: true });
+  } });
+  const startForm = el('form', { klasse: 'such' }, symbol('suche'), startSuche, teile.startKi);
   startForm.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = startSuche.value.trim();
@@ -448,8 +453,9 @@ function baue() {
   teile.startSuche = startSuche;
   const favs = el('div', { klasse: 'favs' });
   teile.favs = favs;
-  const marke = el('div', { klasse: 'marke' }, logo(64, false, true), el('span', { klasse: 'wort' }, ...['g', 'l', 'i', 'm', 'm'].map((b, n) => el(b === 'i' ? 'i' : 'b', { text: b, stil: { 'animation-delay': (2.15 + n * 0.07).toFixed(2) + 's' } }))));
-  document.getElementById('start').append(marke, el('h1', { text: 'Wohin heute?' }), startForm, favs);
+  const marke = el('div', { klasse: 'marke' }, logo(48, false, true), el('span', { klasse: 'wort' }, ...['g', 'l', 'i', 'm', 'm'].map((b, n) => el(b === 'i' ? 'i' : 'b', { text: b, stil: { 'animation-delay': (2.15 + n * 0.07).toFixed(2) + 's' } }))));
+  teile.nochmal = el('button', { type: 'button', klasse: 'nochmal', title: 'Die Bau-Animation nochmal ansehen', klick: () => spieleAufbau() }, symbol('neu'), 'Nochmal aufbauen');
+  document.getElementById('start').append(marke, el('h1', { text: 'Wohin heute?' }), startForm, favs, teile.nochmal);
 
   // Tab-Übersicht
   teile.seitenl = el('div', { klasse: 'seitenl scroll' });
@@ -978,11 +984,13 @@ function zeichneZeile() {
   teile.stern.setAttribute('aria-pressed', istLz ? 'true' : 'false');
   teile.stern.title = tastenText(istLz ? 'Lesezeichen entfernen (Strg+D)' : 'Lesezeichen setzen (Strg+D)');
 
-  teile.alle.className = 'pille' + (z.uebersicht ? ' an' : '');
+  teile.alle.className = 'ib alle' + (z.uebersicht ? ' an' : '');
   const u = z.update || {};
   teile.update.hidden = u.zustand !== 'bereit';
   if (u.zustand === 'bereit') teile.update.replaceChildren(symbol('neu'), 'Neu starten', el('small', { text: 'v' + u.neu }));
-  teile.alle.replaceChildren(symbol('raster'), 'Alle Tabs', el('small', { text: String(imBereich().length) }));
+  const tabZahl = imBereich().length;
+  teile.alle.setAttribute('aria-label', 'Alle Tabs, ' + tabZahl + ' offen');
+  teile.alle.replaceChildren(symbol('raster'), el('span', { klasse: 'tabzahl', text: tabZahl > 99 ? '99+' : String(tabZahl) }));
   zeichneErwKnoepfe();
 }
 
@@ -1412,13 +1420,17 @@ function zeichneKi() {
   const wahl = kiGewaehlt();
   // Knopf in der Adresszeile: Logo und Name der gewählten KI
   teile.kiKnopf.hidden = !!z.privat;
+  teile.startKi.hidden = !!z.privat;
   const kSig = [wahl.id, an, logoStand].join('|');
   if (kSig !== teile.kiKnopfSig) {
     teile.kiKnopfSig = kSig;
     teile.kiKnopf.className = 'pille kiknopf' + (an ? ' an' : '');
     teile.kiKnopf.setAttribute('aria-pressed', an ? 'true' : 'false');
     teile.kiKnopf.title = tastenText((an ? 'KI-Seite schließen' : wahl.name + ' öffnen') + ' (Strg+Umschalt+K)');
-    teile.kiKnopf.replaceChildren(el('span', { klasse: 'kifunke' }, symbol('ki')), kiLogo(wahl, 16), el('span', { klasse: 'kiwort', text: wahl.name }));
+    teile.kiKnopf.replaceChildren(kiLogo(wahl, 16), el('span', { klasse: 'kiwort', text: wahl.name }));
+    teile.startKi.replaceChildren(kiLogo(wahl, 18));
+    teile.startKi.title = wahl.name + ' fragen';
+    teile.startKi.setAttribute('aria-label', wahl.name + ' fragen');
   }
   if (!an) { teile.kiSig = ''; return; }
   const tab = aktiverTab();
@@ -2283,6 +2295,7 @@ function spieleAufbau() {
   funkenBei('#zeile > .adr', 5600 + 110 * 3, 0, 380, 9);
   funkenBei('.tabs .tab', 6100, 160, 420, 6);
   funkenBei('#start .favk', 8500, 120, 420, 6);
+  funkenBei('#start .startki', 8750, 0, 380, 6);
   // Bühnen-Pille: ihr Punkt sprüht beim Aufpoppen in der Akzentfarbe
   const pillenStelle = [...document.querySelectorAll('#zeile > *')].indexOf(teile.buehne);
   if (pillenStelle >= 0 && !teile.buehne.hidden) spaeter(5600 + pillenStelle * 110 + 350, () => {
