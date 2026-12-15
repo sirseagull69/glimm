@@ -35,16 +35,29 @@ module.exports = function (g) {
       fs.writeFileSync(ziel + '/film.ende', '');
       await w(800);
       await ui("document.activeElement && document.activeElement.blur(); 1");
-      for (const d of ['dunkel', 'daemmerung', 'schwarz', 'graphit', 'mokka', 'ozean', 'wald', 'pflaume', 'mitternacht', 'hell', 'sand', 'nebel', 'rose']) {
-        g.befehl('design', { wert: d });
-        g.fenster().webContents.sendInputEvent({ type: 'mouseMove', x: 1430, y: 890 }); await w(1500);
-        await foto('d-' + d);
+      // Ein paar Tabs öffnen, Startseite bleibt vorne – dann jedes Design in jedem Aufbau (Baukasten auf der Webseite)
+      const start = g.zustand().aktiv;
+      for (const n of ['rezepte', 'wetter', 'musik', 'nachrichten', 'artikel']) { g.befehl('neuerTab', { url: web(n) }); await w(500); }
+      await w(1500);
+      const artikelTab = g.zustand().aktiv;
+      g.befehl('waehle', { id: start }); await w(500);
+      const AUFBAU = [['o', 'l', 'k'], ['o', 'l', 'b'], ['o', 'r', 'k'], ['o', 'r', 'b'], ['s', 'l', 'k'], ['s', 'r', 'k']];
+      const nurDesign = process.env.GLIMM_DESIGNS ? process.env.GLIMM_DESIGNS.split(',') : null;
+      for (const d of nurDesign || ['dunkel', 'daemmerung', 'schwarz', 'graphit', 'mokka', 'ozean', 'wald', 'pflaume', 'mitternacht', 'hell', 'sand', 'nebel', 'rose']) {
+        g.befehl('design', { wert: d }); await w(900);
+        for (const [t, s, b] of AUFBAU) {
+          g.befehl('layout', { schluessel: 'tabs', wert: t === 'o' ? 'oben' : 'seitlich' });
+          g.befehl('layout', { schluessel: 'seite', wert: s === 'l' ? 'links' : 'rechts' });
+          g.befehl('layout', { schluessel: 'breite', wert: b === 'k' ? 'kompakt' : 'breit' });
+          mausWeg(); await w(700);
+          await foto('k-' + d + '-' + t + s + b);
+        }
       }
+      g.befehl('layout', { schluessel: 'seite', wert: 'links' });
 
       // Features: seitliche Tabs (Baukasten), Claude-Konnektor
       g.befehl('design', { wert: 'dunkel' });
-      const start = g.zustand().aktiv;
-      for (const n of ['rezepte', 'wetter', 'musik', 'nachrichten', 'artikel']) { g.befehl('neuerTab', { url: web(n) }); await w(500); }
+      g.befehl('waehle', { id: artikelTab });
       await w(1500);
       g.befehl('layout', { schluessel: 'tabs', wert: 'seitlich' });
       g.befehl('layout', { schluessel: 'breite', wert: 'breit' });

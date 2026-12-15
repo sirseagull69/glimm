@@ -34,7 +34,7 @@
   </a>
   <nav class="kopf-links">
     <a href="#kann">Ideen</a>
-    <a href="#designs">Designs</a>
+    <a href="#designs">Baukasten</a>
     <a href="#fragen">Fragen</a>
     <a class="breit-nur" href="https://github.com/sirseagull69/glimm" rel="noopener">GitHub</a>
   </nav>
@@ -66,7 +66,6 @@
     <video id="bauFilm" muted playsinline preload="auto" poster="bilder/dunkel.jpg" aria-label="Glimm baut sich beim ersten Start auf">
       <source src="bilder/bau.mp4" type="video/mp4">
     </video>
-    <img id="designBild" alt="" hidden>
     <button class="nochmal" id="nochmal" type="button" hidden>
       <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.7M4 4v4h4"/></svg>Nochmal aufbauen
     </button>
@@ -216,10 +215,47 @@
 </section>
 
 <section class="abschnitt" id="designs">
-  <p class="vorzeile">Mach Glimm zu deinem</p>
-  <h2>13 Designs und ein eigenes.</h2>
-  <p class="unterzeile">Tipp eins an und sieh Glimm oben im neuen Look. Echte Bildschirmfotos, nichts nachgebaut.</p>
-  <div class="designs" id="designs-liste" role="radiogroup" aria-label="Design auswählen"></div>
+  <p class="vorzeile">Der Baukasten</p>
+  <h2>Bau dir dein Glimm.</h2>
+  <p class="unterzeile">Such dir Design, Tabs und Leiste aus und sieh sofort, wie Glimm dann aussieht. Jedes Bild ist ein echtes Bildschirmfoto, nichts nachgebaut.</p>
+  <div class="bauen">
+    <div class="bau-wahl">
+      <div class="wahl-gruppe">
+        <h3>Design <span class="wahl-name" id="designName">Dunkel</span></h3>
+        <div class="designs" id="designs-liste" role="radiogroup" aria-label="Design auswählen"></div>
+        <p>Dazu ein eigenes Design mit deiner Farbe.</p>
+      </div>
+      <div class="wahl-gruppe">
+        <h3>Tabs</h3>
+        <div class="schalter" data-teil="tabs" role="radiogroup" aria-label="Tabs">
+          <button type="button" role="radio" data-wert="o" aria-checked="true">Oben</button><button type="button" role="radio" data-wert="s" aria-checked="false">Seitlich</button>
+        </div>
+        <p>Oben wie gewohnt oder seitlich als Liste.</p>
+      </div>
+      <div class="wahl-gruppe">
+        <h3>Leiste</h3>
+        <div class="schalter" data-teil="seite" role="radiogroup" aria-label="Leiste">
+          <button type="button" role="radio" data-wert="l" aria-checked="true">Links</button><button type="button" role="radio" data-wert="r" aria-checked="false">Rechts</button>
+        </div>
+        <p>Auf welcher Seite deine Apps sitzen.</p>
+      </div>
+      <div class="wahl-gruppe" id="gruppeBreite">
+        <h3>Leistenbreite</h3>
+        <div class="schalter" data-teil="breite" role="radiogroup" aria-label="Leistenbreite">
+          <button type="button" role="radio" data-wert="k" aria-checked="true">Nur Symbole</button><button type="button" role="radio" data-wert="b" aria-checked="false">Mit Namen</button>
+        </div>
+        <p id="breiteHinweis">Nur Symbole oder mit Namen daneben.</p>
+      </div>
+    </div>
+    <div class="bau-ansicht">
+      <div class="fenster bau-fenster" id="bauFenster">
+        <img id="bauBildA" class="da" src="bilder/k/dunkel-olk.jpg" alt="Glimm im Design Dunkel, Tabs oben, Leiste links" width="1440" height="900" loading="lazy">
+        <img id="bauBildB" alt="" width="1440" height="900">
+      </div>
+      <p class="fenster-unter" id="bauUnter">Echtes Bildschirmfoto: Dunkel, Tabs oben, Leiste links mit Symbolen.</p>
+    </div>
+  </div>
+  <p class="bau-noch">In Glimm findest du das alles unter Anpassen. Dort sortierst du auch deine Apps und blendest Knöpfe ein oder aus.</p>
 </section>
 
 <section class="abschnitt" id="fragen">

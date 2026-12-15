@@ -35,19 +35,12 @@ function aufsteigen() {
 }
 setInterval(aufsteigen, 520);
 
-/* ---------- Echtes Glimm: Bau-Film + Designs ---------- */
+/* ---------- Echtes Glimm: Bau-Film ---------- */
 const film = document.getElementById('bauFilm');
-const bild = document.getElementById('designBild');
 const nochmal = document.getElementById('nochmal');
-const liste = document.getElementById('designs-liste');
-const unter = document.getElementById('fensterUnter');
-const UNTER_FILM = unter.textContent;
 
 function spieleFilm() {
-  bild.classList.remove('da');
-  liste.querySelectorAll('.design').forEach((b, i) => b.setAttribute('aria-checked', i === 0));
   nochmal.hidden = true;
-  unter.textContent = UNTER_FILM;
   film.currentTime = 0;
   film.play().catch(() => { nochmal.hidden = false; });
 }
@@ -60,43 +53,96 @@ else new IntersectionObserver((e, b) => {
   if (e[0].isIntersecting) { b.disconnect(); spieleFilm(); }
 }, { threshold: .25 }).observe(fenster);
 
-function zeigeDesign(d, knopf) {
-  liste.querySelectorAll('.design').forEach(b => b.setAttribute('aria-checked', b === knopf));
-  film.pause();
-  nochmal.hidden = false;
+/* ---------- Baukasten: Design + Aufbau, jedes Bild ein echtes Foto aus Glimm ---------- */
+// Dateien: bilder/k/<design>-<tabs o|s><seite l|r><breite k|b>.jpg (test/webseite.js nimmt sie auf)
+const liste = document.getElementById('designs-liste');
+const bauUnter = document.getElementById('bauUnter');
+const designName = document.getElementById('designName');
+const bilder = [document.getElementById('bauBildA'), document.getElementById('bauBildB')];
+const wahl = { design: 0, tabs: 'o', seite: 'l', breite: 'k' };
+let vorne = 0, auftrag = 0;
+
+const datei = (d, w) => 'bilder/k/' + DESIGNS[d][1] + '-' + w.tabs + w.seite + (w.tabs === 's' ? 'k' : w.breite) + '.jpg';
+const geladen = new Set();
+function vorladen(d, w) { const u = datei(d, w); if (!geladen.has(u)) { geladen.add(u); new Image().src = u; } }
+// alle Aufbauten eines Designs vorladen, damit das Umschalten sofort klappt
+function vorladenDesign(d) {
+  for (const tabs of ['o', 's']) for (const seite of ['l', 'r']) for (const breite of (tabs === 's' ? ['k'] : ['k', 'b'])) vorladen(d, { tabs, seite, breite });
+}
+
+function beschreibung() {
+  const s = wahl.tabs === 's';
+  return DESIGNS[wahl.design][0] + ', Tabs ' + (s ? 'seitlich' : 'oben') + ', Leiste ' + (wahl.seite === 'l' ? 'links' : 'rechts') +
+    (s ? '' : wahl.breite === 'b' ? ' mit Namen' : ' mit Symbolen');
+}
+
+function zeige() {
+  const u = datei(wahl.design, wahl);
+  const nr = ++auftrag;
   const neu = new Image();
   neu.onload = () => {
-    bild.classList.remove('da');
-    void bild.offsetWidth;
-    bild.src = neu.src;
-    bild.alt = 'Glimm im Design ' + d[0];
-    unter.textContent = 'Echtes Bildschirmfoto: Glimm im Design „' + d[0] + '“.';
-    bild.hidden = false;
-    requestAnimationFrame(() => bild.classList.add('da'));
+    if (nr !== auftrag) return;
+    const hinten = bilder[1 - vorne];
+    hinten.src = u;
+    hinten.alt = 'Glimm: ' + beschreibung();
+    hinten.classList.add('da');
+    bilder[vorne].classList.remove('da');
+    vorne = 1 - vorne;
   };
-  neu.src = 'bilder/' + d[1] + '.jpg';
+  neu.src = u;
+  bauUnter.textContent = 'Echtes Bildschirmfoto: ' + beschreibung() + '.';
+  designName.textContent = DESIGNS[wahl.design][0];
+  // Bei seitlichen Tabs gibt es keine eigene Leistenbreite
+  const aus = wahl.tabs === 's';
+  document.getElementById('gruppeBreite').classList.toggle('aus', aus);
+  document.getElementById('breiteHinweis').textContent = aus ? 'Seitliche Tabs bringen ihre Namen schon mit.' : 'Nur Symbole oder mit Namen daneben.';
 }
+
 DESIGNS.forEach((d, i) => {
   const b = document.createElement('button');
   b.className = 'design';
   b.type = 'button';
+  b.title = d[0];
   b.setAttribute('role', 'radio');
+  b.setAttribute('aria-label', d[0]);
   b.setAttribute('aria-checked', i === 0);
-  b.innerHTML = `<i style="--g:${d[2]};--f:${d[3]}"></i>${d[0]}`;
-  b.onclick = () => {
-    const r = fenster.getBoundingClientRect();
-    if (r.top < -r.height * .4 || r.top > innerHeight * .6) fenster.scrollIntoView({ behavior: ruhig ? 'auto' : 'smooth', block: 'center' });
-    zeigeDesign(d, b);
-  };
+  b.style.cssText = `--g:${d[2]};--f:${d[3]}`;
+  b.onclick = () => waehleDesign(i);
+  b.onpointerenter = () => vorladen(i, wahl);
   liste.appendChild(b);
 });
-// Bilder im Leerlauf vorladen, damit der Wechsel sofort klappt
-addEventListener('load', () => setTimeout(() => DESIGNS.forEach(d => { new Image().src = 'bilder/' + d[1] + '.jpg'; }), 1500));
+function waehleDesign(i) {
+  wahl.design = i;
+  liste.querySelectorAll('.design').forEach((b, j) => b.setAttribute('aria-checked', j === i));
+  zeige();
+  vorladenDesign(i);
+}
 
-// ?design=wald zeigt gleich ein anderes Design
+document.querySelectorAll('.schalter').forEach(gr => {
+  const teil = gr.dataset.teil;
+  gr.querySelectorAll('button').forEach((k, i) => {
+    k.onclick = () => {
+      wahl[teil] = k.dataset.wert;
+      gr.querySelectorAll('button').forEach(x => x.setAttribute('aria-checked', x === k));
+      gr.classList.toggle('rechts', i === 1);
+      zeige();
+    };
+    k.onpointerenter = () => vorladen(wahl.design, { ...wahl, [teil]: k.dataset.wert });
+  });
+});
+
+// Sobald der Baukasten näher kommt: Aufbauten des Designs + erstes Bild jedes Designs vorladen
+new IntersectionObserver((e, b) => {
+  if (!e[0].isIntersecting) return;
+  b.disconnect();
+  vorladenDesign(wahl.design);
+  DESIGNS.forEach((d, i) => vorladen(i, wahl));
+}, { rootMargin: '600px' }).observe(document.getElementById('bauFenster'));
+
+// ?design=wald wählt gleich ein anderes Design
 const gewuenscht = (new URLSearchParams(location.search).get('design') || '').toLowerCase();
 const gIndex = DESIGNS.findIndex(d => d[1] === gewuenscht || d[0].toLowerCase() === gewuenscht);
-if (gIndex > 0) zeigeDesign(DESIGNS[gIndex], liste.children[gIndex]);
+if (gIndex > 0) waehleDesign(gIndex);
 
 /* ---------- Passender Download ---------- */
 function system() {
@@ -150,7 +196,7 @@ if (!ruhig) {
     // danach wieder die normalen Hover-Übergänge
     setTimeout(() => { el.classList.remove('zeigen', 'da'); el.style.transitionDelay = ''; }, 1100);
   }), { threshold: .15 });
-  document.querySelectorAll('.abschnitt > h2, .abschnitt > .unterzeile, .karte, .designs, .spot-text, .spot-bild, .mehr-punkt').forEach((el, i) => {
+  document.querySelectorAll('.abschnitt > h2, .abschnitt > .unterzeile, .karte, .bauen, .spot-text, .spot-bild, .mehr-punkt').forEach((el, i) => {
     el.classList.add('zeigen');
     el.style.transitionDelay = (el.classList.contains('karte') ? (i % 3) * 80 : 0) + 'ms';
     beob.observe(el);

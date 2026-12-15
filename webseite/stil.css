@@ -298,17 +298,37 @@ body.gerollt .kopf::before { border-bottom-color: var(--linie2); }
 .mehr-punkt h3 { font-size: 16px; font-weight: 600; }
 .mehr-punkt p { margin: 3px 0 0; font-size: 14px; color: var(--leise); }
 
-/* ---------- Designs ---------- */
-.designs { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 30px; }
+/* ---------- Baukasten: Design + Aufbau wählen, echtes Foto daneben ---------- */
+.bauen { display: grid; grid-template-columns: 300px 1fr; gap: 36px; align-items: start; margin-top: 44px; text-align: left; }
+.bau-wahl { display: flex; flex-direction: column; gap: 22px; padding: 24px; background: var(--flaeche); border: 1px solid var(--linie2); border-radius: var(--r8); }
+.wahl-gruppe h3 { display: flex; align-items: baseline; gap: 8px; font: 600 14px/1.2 var(--schrift); color: var(--text); margin-bottom: 10px; }
+.wahl-name { font-weight: 500; color: var(--leise); }
+.wahl-gruppe p { margin: 8px 0 0; font-size: 13px; color: var(--aus); }
+.designs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
 .design {
-  display: flex; align-items: center; gap: 9px; height: 42px; padding: 0 16px 0 7px; border-radius: 999px; cursor: pointer;
-  background: var(--flaeche); border: 1px solid var(--linie2); color: var(--text); font: 500 14px/1 var(--schrift);
-  transition: transform .3s var(--weich), border-color .25s var(--weich), background-color .25s var(--weich);
+  position: relative; aspect-ratio: 1; width: 100%; padding: 0; border-radius: 50%; cursor: pointer;
+  background: linear-gradient(135deg, var(--g) 50%, var(--f) 50%); border: 1px solid rgba(255, 255, 255, .16);
+  transition: transform .3s var(--weich), box-shadow .25s var(--weich);
 }
-.design:hover { transform: translateY(-2px); border-color: var(--linie); }
-.design i { width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(135deg, var(--g) 50%, var(--f) 50%); border: 1px solid rgba(255, 255, 255, .14); position: relative; }
-.design i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--a); }
-.design[aria-checked="true"] { border-color: var(--a); background: var(--flaeche2); }
+.design::after { content: ''; position: absolute; left: 50%; top: 50%; width: 26%; height: 26%; transform: translate(-50%, -50%); border-radius: 50%; background: var(--a); }
+.design:hover { transform: translateY(-2px); }
+.design[aria-checked="true"] { box-shadow: 0 0 0 2px var(--flaeche), 0 0 0 4px var(--a); }
+.schalter { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; background: var(--grund); border: 1px solid var(--linie2); border-radius: 999px; }
+.schalter::before {
+  content: ''; position: absolute; left: 4px; top: 4px; bottom: 4px; width: calc(50% - 4px); border-radius: 999px; background: var(--flaeche3);
+  transition: transform .4s var(--weich);
+}
+.schalter.rechts::before { transform: translateX(100%); }
+.schalter button {
+  position: relative; z-index: 1; height: 34px; border: 0; background: none; border-radius: 999px; cursor: pointer;
+  color: var(--leise); font: 500 14px/1 var(--schrift); transition: color .25s var(--weich);
+}
+.schalter button[aria-checked="true"] { color: var(--text); }
+.schalter button:hover { color: var(--text); }
+.wahl-gruppe.aus .schalter { opacity: .4; pointer-events: none; }
+.bau-ansicht .fenster-unter { margin-top: 14px; }
+.bau-fenster img { transition: opacity .45s var(--weich); transform: none; }
+.bau-noch { margin: 28px auto 0; max-width: 620px; font-size: 14px; color: var(--aus); }
 
 /* ---------- Fragen ---------- */
 .fragen { max-width: 760px; margin: 36px auto 0; display: flex; flex-direction: column; gap: 10px; text-align: left; }
@@ -369,6 +389,11 @@ a.dl-neben:hover { color: var(--text); text-decoration: underline; text-underlin
   .mehr-gitter { grid-template-columns: 1fr 1fr; }
   .fakten li:nth-child(3) { border-left: 0; }
   .kopf-links .breit-nur { display: none; }
+  .bauen { grid-template-columns: 1fr; gap: 22px; }
+  .bau-ansicht { order: -1; position: sticky; top: 64px; z-index: 2; }
+  .bau-wahl { display: grid; grid-template-columns: 1fr 1fr; }
+  .bau-wahl .wahl-gruppe:first-child { grid-column: 1 / -1; }
+  .designs { grid-template-columns: repeat(13, 1fr); }
 }
 @media (max-width: 640px) {
   .kopf-links { display: none; }
@@ -378,6 +403,9 @@ a.dl-neben:hover { color: var(--text); text-decoration: underline; text-underlin
   .held-text { font-size: 17px; }
   .fuss { flex-direction: column; align-items: flex-start; }
   .fuss p { margin: 0; }
+  .bau-wahl { grid-template-columns: 1fr; padding: 18px; }
+  .designs { grid-template-columns: repeat(7, 1fr); }
+  .bau-ansicht .fenster-unter { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
