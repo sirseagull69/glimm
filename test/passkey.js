@@ -73,6 +73,17 @@ module.exports = function (g) {
     const log = fs.existsSync(logDatei) ? fs.readFileSync(logDatei, 'utf8') : '';
     pruefe('passkey.log hat Erfolg und Fehler', / localhost create ok/.test(log) && / localhost get ok/.test(log) && /NotAllowedError/.test(log), log);
 
+    // Autofill-Abfragen (conditional) kommen nicht beim Schlüssel an (kein ungefragtes Windows-Fenster)
+    await dbg.sendCommand('WebAuthn.setUserVerified', { authenticatorId, isUserVerified: true });
+    await js(`navigator.credentials.create({ publicKey: { rp: { name: 'Test', id: 'localhost' }, user: { id: new Uint8Array([7]), name: 'auto', displayName: 'Auto' }, challenge: new Uint8Array(32), pubKeyCredParams: [{ type: 'public-key', alg: -7 }], authenticatorSelection: { residentKey: 'required' } } })`);
+    const still = await js(`new Promise((fertig) => { const a = new AbortController(); let stand = 'wartet'; navigator.credentials.get({ mediation: 'conditional', signal: a.signal, publicKey: { challenge: new Uint8Array(32), rpId: 'localhost' } }).then(() => { stand = 'aufgelöst'; }, (e) => { stand = 'abgelehnt:' + e.name; }); setTimeout(() => { const vorher = stand; a.abort(); setTimeout(() => fertig(vorher + '|' + stand), 50); }, 1200); })`);
+    pruefe('Autofill wartet still und bricht sauber ab', still === 'wartet|abgelehnt:AbortError', still);
+    const sofort = await js(`navigator.credentials.get({ mediation: 'immediate', publicKey: { challenge: new Uint8Array(32), rpId: 'localhost' } }).then(() => 'ok', (e) => e.name)`);
+    pruefe('immediate ohne Fenster abgelehnt', sofort === 'NotAllowedError', sofort);
+    const normal = await js(`navigator.credentials.get({ publicKey: { challenge: new Uint8Array(32), rpId: 'localhost', allowCredentials: [] } }).then((c) => 'ok:' + c.type, (e) => 'fehler:' + e.name)`);
+    pruefe('normale Abfrage geht weiter durch', /^ok|^fehler:NotAllowed/.test(normal), normal);
+    if (g.zustand().tabs.find((x) => x.frage)) g.befehl('frage', { ja: false });
+    await w(300);
     // Autofill-Abfragen (conditional) lösen keine Hilfe aus
     g.befehl('frage', { ja: false }); await w(300);
     await js(`(() => { const a = new AbortController(); navigator.credentials.get({ mediation: 'conditional', signal: a.signal, publicKey: { challenge: new Uint8Array(32), rpId: 'localhost' } }).catch(() => {}); setTimeout(() => a.abort(), 100); })()`);

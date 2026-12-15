@@ -90,10 +90,27 @@ if (window.top === window && !istGoogle) {
           const alt = Object.getOwnPropertyDescriptor(proto, art);
           if (!alt || typeof alt.value !== 'function') return;
           const orig = alt.value;
+          const abbruch = (signal) => (signal && signal.reason !== undefined ? signal.reason : new DOMException('The operation was aborted.', 'AbortError'));
           const neu = { [art](opts) {
+            // Stille Abfragen (Passkey-Autofill „conditional“, „immediate“): Chrome zeigt dafür
+            // nur einen Vorschlag im Eingabefeld. Electron hat diese Vorschläge nicht und öffnet
+            // stattdessen sofort das Windows-Sicherheitsfenster – ungefragt, beim Laden der Seite.
+            // Deshalb kommen sie gar nicht erst bei Windows an.
+            const m = opts && opts.publicKey ? opts.mediation : '';
+            if (m === 'conditional' && art === 'get') {
+              // wie ein Autofill, bei dem nie jemand einen Vorschlag wählt: wartet, bis die Seite abbricht
+              return new Promise((_ja, nein) => {
+                const s = opts.signal;
+                if (!s) return;
+                if (s.aborted) return nein(abbruch(s));
+                s.addEventListener('abort', () => nein(abbruch(s)), { once: true });
+              });
+            }
+            if (m === 'conditional' || m === 'immediate') {
+              return Promise.reject(new DOMException('The operation either timed out or was not allowed.', 'NotAllowedError'));
+            }
             const p = orig.apply(this, arguments);
-            // Nur echte Passkey-Abfragen; Autofill (conditional) bricht ständig still ab
-            if (!opts || !opts.publicKey || opts.mediation === 'conditional') return p;
+            if (!opts || !opts.publicKey) return p;
             const start = Date.now();
             p.then(() => melde({ art: art, ok: true }), (f) => melde({ art: art, ok: false, name: f && f.name, msg: String((f && f.message) || '').slice(0, 300), ms: Date.now() - start }));
             return p;
