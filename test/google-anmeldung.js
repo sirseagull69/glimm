@@ -1,6 +1,6 @@
 // Test für die Google-Anmeldung (google-anmeldung.js) mit einem nachgebauten Google:
-// Das falsche Google lehnt jede Firefox-Kennung ab. Glimm muss dann von selbst auf die
-// Chrome-Art wechseln, die Anmeldung neu starten, durchkommen und sich die Art merken.
+// Das falsche Google lehnt eine Art ab. Glimm muss dann von selbst auf die andere Art
+// wechseln, die Anmeldung neu starten, durchkommen und sich die Art merken.
 // Aufruf: GLIMM_TEST=1 GLIMM_TEST_DATEI=./test/google-anmeldung.js electron .
 const fs = require('fs');
 const path = require('path');
@@ -13,9 +13,29 @@ module.exports = function (g) {
   const ud = app.getPath('userData');
   ['google-anmeldung.json', 'google-anmeldung.log'].forEach((n) => { try { fs.unlinkSync(path.join(ud, n)); } catch (e) { /* gab es nicht */ } });
 
-  const gesehen = [];   // was die Google-Seite im JavaScript sieht
-  const koepfe = [];    // welche Kennung im Kopf ankam
+  let ablehnen = ['chrome'];   // welche Arten das falsche Google gerade ablehnt
+  const gesehen = [];          // was die Google-Seite im JavaScript sieht
+  const koepfe = [];           // welche Kennung im Kopf ankam
   const html = (s) => new Response('<!doctype html><meta charset=utf-8>' + s, { headers: { 'content-type': 'text/html; charset=utf-8' } });
+  const googleSeite = () => html(`<title>Google</title><script>
+    const ABLEHNEN = ${JSON.stringify(ablehnen)};
+    const d = { ua: navigator.userAgent, uad: typeof navigator.userAgentData,
+      marken: navigator.userAgentData ? navigator.userAgentData.brands.map((m) => m.brand) : [],
+      chrome: window.chrome ? Object.keys(window.chrome).sort() : null,
+      ts: window.chrome && window.chrome.csi ? String(window.chrome.csi) : '',
+      tsts: Function.prototype.toString.toString(),
+      lt: window.chrome && window.chrome.loadTimes ? typeof window.chrome.loadTimes().requestTime : '',
+      cred: navigator.credentials && navigator.credentials.get ? String(navigator.credentials.get) : '' };
+    fetch('/melde?d=' + encodeURIComponent(JSON.stringify(d))).then(() => {
+      const art = /Firefox/.test(d.ua) ? 'firefox' : 'chrome';
+      location.href = ABLEHNEN.includes(art) ? '/v3/signin/rejected?app_domain=x' : 'https://app.test/fertig?code=1';
+    });</script>`);
+
+  const anmelden = async (id, ms) => {
+    g.befehl('gehe', { text: 'https://app.test/start' }); await w(1200);
+    g.befehl('gehe', { text: 'https://accounts.google.com/o/oauth2/v2/auth?client_id=' + id });
+    await w(ms);
+  };
 
   (async () => {
     await w(2000);
@@ -24,49 +44,53 @@ module.exports = function (g) {
     wc.session.protocol.handle('https', (req) => {
       const u = new URL(req.url);
       if (u.hostname === 'accounts.google.com') {
-        koepfe.push({ pfad: u.pathname, ua: req.headers.get('user-agent') || '', hints: req.headers.has('sec-ch-ua') });
+        koepfe.push({ pfad: u.pathname, ua: req.headers.get('user-agent') || '' });
         if (u.pathname === '/melde') { gesehen.push(JSON.parse(u.searchParams.get('d'))); return new Response('ok'); }
-        if (u.pathname === '/o/oauth2/v2/auth') {
-          return html(`<title>Google</title><script>
-            const d = { ua: navigator.userAgent, uad: typeof navigator.userAgentData, vendor: navigator.vendor, chrome: typeof window.chrome };
-            fetch('/melde?d=' + encodeURIComponent(JSON.stringify(d))).then(() => {
-              location.href = /Firefox/.test(d.ua) ? '/v3/signin/rejected?app_domain=x' : 'https://app.test/fertig?code=1';
-            });</script>`);
-        }
+        if (u.pathname === '/o/oauth2/v2/auth') return googleSeite();
         if (/rejected/.test(u.pathname)) return html('<title>Anmeldung nicht möglich</title>Dieser Browser oder diese App ist unter Umständen nicht sicher.');
       }
       if (u.hostname === 'app.test') return html('<title>Angemeldet</title>Willkommen ' + u.pathname);
       return html('<title>Sonst</title>' + u.hostname);
     });
 
-    // 1) Erste Anmeldung: Firefox wird abgelehnt -> Glimm wechselt selbst auf Chrome
-    g.befehl('gehe', { text: 'https://app.test/start' }); await w(1200);
-    g.befehl('gehe', { text: 'https://accounts.google.com/o/oauth2/v2/auth?client_id=test' });
-    await w(5000);
-    pruefe('erster Versuch als Firefox (JS)', gesehen[0] && /Firefox\/1[4-9]\d\.0/.test(gesehen[0].ua), gesehen[0]);
-    pruefe('Firefox-Version aktuell, nicht 146 fest', gesehen[0] && !/Firefox\/146\.0/.test(gesehen[0].ua) || Date.now() < Date.UTC(2026, 0, 15), gesehen[0] && gesehen[0].ua);
-    pruefe('Chrome-Merkmale versteckt', gesehen[0] && gesehen[0].uad === 'undefined' && gesehen[0].vendor === '' && gesehen[0].chrome === 'undefined', gesehen[0]);
-    // Den Kopf (User-Agent, Client-Hints) kann dieser Test nicht prüfen: protocol.handle
-    // läuft an session.webRequest vorbei. Dafür prüfen wir die Funktion direkt.
-    const ga = require('../google-anmeldung');
-    const k1 = ga.kopfZeilen({ 'User-Agent': 'x', 'sec-ch-ua': 'y', 'Sec-CH-UA-Platform': 'z', Accept: '*/*' }, 'NORMAL');
-    pruefe('Kopf in Chrome-Art: normale Kennung', k1['User-Agent'] === 'NORMAL' && k1['sec-ch-ua'] === 'y', k1);
-    pruefe('zweiter Versuch als Chrome', gesehen[1] && /Chrome\//.test(gesehen[1].ua) && !/Electron|Firefox/.test(gesehen[1].ua), gesehen[1]);
+    // 1) Erste Anmeldung als echtes Chrome; das falsche Google lehnt ab -> Glimm wechselt auf Firefox
+    await anmelden('test', 5000);
+    const c = gesehen[0] || {};
+    pruefe('erster Versuch als Chrome', /Chrome\/\d+\.0\.0\.0 Safari/.test(c.ua) && !/Electron|Firefox|glimm/i.test(c.ua), c.ua);
+    pruefe('userAgentData nennt Google Chrome', (c.marken || []).includes('Google Chrome'), c.marken);
+    pruefe('window.chrome wie echtes Chrome', JSON.stringify(c.chrome) === JSON.stringify(['app', 'csi', 'loadTimes']), c.chrome);
+    pruefe('toString wirkt eingebaut', c.ts === 'function csi() { [native code] }' && c.tsts === 'function toString() { [native code] }' && c.lt === 'number', [c.ts, c.tsts, c.lt]);
+    pruefe('kein Passkey-Mithörer auf Google', /\[native code\]/.test(c.cred), c.cred);
+    const kopfC = koepfe.find((k) => k.pfad === '/o/oauth2/v2/auth');
+    pruefe('Kopf erster Versuch Chrome', kopfC && /Chrome\/\d+\.0\.0\.0 Safari/.test(kopfC.ua), kopfC);
+    const f = gesehen[1] || {};
+    pruefe('zweiter Versuch als Firefox', /Firefox\/1[4-9]\d\.0/.test(f.ua), f.ua);
+    pruefe('Firefox ohne Chrome-Merkmale', f.uad === 'undefined' && f.chrome === null, f);
     pruefe('Anmeldung kommt durch', /^https:\/\/app\.test\/fertig/.test(wc.getURL()), wc.getURL());
-    pruefe('normale Seiten bleiben Chrome', /Chrome\//.test(await wc.executeJavaScript('navigator.userAgent')) && (await wc.executeJavaScript('typeof navigator.userAgentData')) === 'object');
+    const markenNormal = await wc.executeJavaScript('navigator.userAgentData.brands.map((m) => m.brand).join()');
+    pruefe('normale Seiten ohne Emulation', !/Google Chrome/.test(markenNormal) && !wc.debugger.isAttached(), markenNormal);
     let gemerkt = {};
     try { gemerkt = JSON.parse(fs.readFileSync(path.join(ud, 'google-anmeldung.json'), 'utf8')); } catch (e) { /* fehlt */ }
-    pruefe('Art gemerkt', gemerkt.art === 'chrome', gemerkt);
+    pruefe('Art gemerkt', gemerkt.art === 'firefox', gemerkt);
     const log = fs.readFileSync(path.join(ud, 'google-anmeldung.log'), 'utf8');
-    pruefe('Log ohne Parameter', /abgelehnt mit firefox/.test(log) && /geklappt mit chrome/.test(log) && !/client_id|code=1/.test(log), log);
+    pruefe('Log ohne Parameter', /abgelehnt mit chrome/.test(log) && /geklappt mit firefox/.test(log) && !/client_id|code=1/.test(log), log);
+    const ga = require('../google-anmeldung');
+    const kf = ga.kopfZeilen({ 'User-Agent': 'x', 'sec-ch-ua': 'y' }, 'N');
+    pruefe('Kopfzeilen Firefox ohne Hints', /Firefox/.test(kf['User-Agent']) && !kf['sec-ch-ua'], kf);
 
-    // 2) Nächste Anmeldung: gleich als Chrome, ohne Umweg
+    // 2) Nächste Anmeldung: gleich mit der gemerkten Art (Firefox), ohne Umweg
     gesehen.length = 0;
-    g.befehl('gehe', { text: 'https://app.test/start' }); await w(1200);
-    g.befehl('gehe', { text: 'https://accounts.google.com/o/oauth2/v2/auth?client_id=test2' });
-    await w(3000);
-    pruefe('zweite Anmeldung direkt als Chrome', gesehen.length === 1 && /Chrome\//.test(gesehen[0].ua), gesehen);
+    await anmelden('test2', 3000);
+    pruefe('zweite Anmeldung direkt als Firefox', gesehen.length === 1 && /Firefox/.test(gesehen[0].ua), gesehen.map((x) => x.ua));
     pruefe('zweite Anmeldung kommt durch', /^https:\/\/app\.test\/fertig/.test(wc.getURL()), wc.getURL());
+
+    // 3) Lehnt Google jetzt Firefox ab, geht es mit Chrome weiter
+    ablehnen = ['firefox']; gesehen.length = 0;
+    await anmelden('test3', 5000);
+    pruefe('Wechsel zurück auf Chrome', gesehen.length === 2 && (gesehen[1].marken || []).includes('Google Chrome'), gesehen.map((x) => x.ua));
+    pruefe('dritte Anmeldung kommt durch', /^https:\/\/app\.test\/fertig/.test(wc.getURL()), wc.getURL());
+    const kc = ga.kopfZeilen({ 'User-Agent': 'x', 'sec-ch-ua': 'y', 'sec-ch-ua-platform': '"Linux"' }, 'N');
+    pruefe('Kopfzeilen Chrome mit Google-Chrome-Marke', /"Google Chrome"/.test(kc['sec-ch-ua']) && /Chrome\/\d+\.0\.0\.0/.test(kc['User-Agent']), kc);
 
     console.log(fehler ? 'GOOGLE: ' + fehler + ' FEHLER' : 'GOOGLE: ALLES OK');
     app.quit();
