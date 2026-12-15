@@ -132,22 +132,67 @@ if (istGoogle) {
     require('electron').contextBridge.executeInMainWorld({
       args: [art],
       func: (art) => {
+        if (art !== 'firefox' && art !== 'chrome') return;
+        // Funktionen, die sich bei toString() wie eingebaute melden – wie im echten Browser
+        const echt = new WeakSet();
+        const tsAlt = Function.prototype.toString;
+        // (Firefox schreibt es über drei Zeilen, Chrome in einer)
+        const nativ = art === 'firefox' ? (n) => 'function ' + n + '() {\n    [native code]\n}' : (n) => 'function ' + n + '() { [native code] }';
+        const ts = { toString() { return echt.has(this) ? nativ(this.name) : tsAlt.call(this); } }.toString;
+        echt.add(ts);
+        Object.defineProperty(Function.prototype, 'toString', { value: ts, writable: true, configurable: true, enumerable: false });
+        const fn = (name, f) => { Object.defineProperty(f, 'name', { value: name }); echt.add(f); return f; };
+
+        // Passkey-Autofill („conditional“): Google fragt das beim Laden ab. Chrome zeigt dafür nur
+        // einen Vorschlag im Feld, Electron öffnet sofort „Sicherheitsschlüssel einstecken“.
+        // Also: wie ein Autofill, bei dem niemand etwas wählt – wartet, bis Google abbricht.
+        const cp = window.CredentialsContainer && CredentialsContainer.prototype;
+        const getAlt = cp && Object.getOwnPropertyDescriptor(cp, 'get');
+        if (getAlt && typeof getAlt.value === 'function') {
+          const orig = getAlt.value;
+          const abbruch = (sg) => (sg && sg.reason !== undefined ? sg.reason : new DOMException('The operation was aborted.', 'AbortError'));
+          const neu = fn('get', { get(opts) {
+            const m = opts && opts.publicKey ? opts.mediation : '';
+            if (m === 'conditional') {
+              return new Promise((_ja, nein) => {
+                const sg = opts.signal;
+                if (!sg) return;
+                if (sg.aborted) return nein(abbruch(sg));
+                sg.addEventListener('abort', () => nein(abbruch(sg)), { once: true });
+              });
+            }
+            if (m === 'immediate') return Promise.reject(new DOMException('The operation either timed out or was not allowed.', 'NotAllowedError'));
+            return orig.apply(this, arguments);
+          } }.get);
+          Object.defineProperty(cp, 'get', { value: neu, writable: getAlt.writable, enumerable: getAlt.enumerable, configurable: getAlt.configurable });
+        }
+
         if (art === 'firefox') {
           // Firefox hat weder userAgentData noch window.chrome
           try { delete Navigator.prototype.userAgentData; } catch (e) { /* egal */ }
           try { delete window.chrome; } catch (e) { /* egal */ }
           return;
         }
-        if (art !== 'chrome') return;
+
+        // Electron erlaubt Mitteilungen von sich aus („granted“). Ein frischer Chrome fragt erst
+        // („default“/„prompt“) – ein ungefragtes „granted“ auf Googles Anmeldeseite fällt auf.
+        try {
+          if (window.Notification) Object.defineProperty(Notification, 'permission', { get: fn('get permission', function () { return 'default'; }), configurable: true, enumerable: true });
+          const pp = window.Permissions && Permissions.prototype;
+          const qAlt = pp && pp.query;
+          if (qAlt) {
+            const q = fn('query', { query(d) {
+              if (d && (d.name === 'notifications' || d.name === 'push')) {
+                return qAlt.apply(this, arguments).then((st) => { try { Object.defineProperty(st, 'state', { value: 'prompt', configurable: true }); } catch (e) { /* egal */ } return st; });
+              }
+              return qAlt.apply(this, arguments);
+            } }.query);
+            Object.defineProperty(pp, 'query', { value: q, writable: true, enumerable: true, configurable: true });
+          }
+        } catch (e) { /* egal */ }
+
         const c = window.chrome || {};
         if (!window.chrome) Object.defineProperty(window, 'chrome', { value: c, writable: true, configurable: true, enumerable: true });
-        // Funktionen, die sich bei toString() wie eingebaute melden – wie in echtem Chrome
-        const echt = new WeakSet();
-        const tsAlt = Function.prototype.toString;
-        const ts = { toString() { return echt.has(this) ? 'function ' + this.name + '() { [native code] }' : tsAlt.call(this); } }.toString;
-        echt.add(ts);
-        Object.defineProperty(Function.prototype, 'toString', { value: ts, writable: true, configurable: true, enumerable: false });
-        const fn = (name, f) => { Object.defineProperty(f, 'name', { value: name }); echt.add(f); return f; };
         const t0 = performance.timeOrigin / 1000;
         const nav = () => (performance.getEntriesByType('navigation')[0] || {});
         if (!c.loadTimes) {

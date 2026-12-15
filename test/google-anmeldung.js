@@ -25,11 +25,16 @@ module.exports = function (g) {
       ts: window.chrome && window.chrome.csi ? String(window.chrome.csi) : '',
       tsts: Function.prototype.toString.toString(),
       lt: window.chrome && window.chrome.loadTimes ? typeof window.chrome.loadTimes().requestTime : '',
-      cred: navigator.credentials && navigator.credentials.get ? String(navigator.credentials.get) : '' };
+      cred: navigator.credentials && navigator.credentials.get ? String(navigator.credentials.get) : '',
+      notif: window.Notification ? Notification.permission : '' };
+    const ac = new AbortController();
+    const still = navigator.credentials.get({ mediation: 'conditional', signal: ac.signal, publicKey: { challenge: new Uint8Array(32), rpId: 'accounts.google.com' } })
+      .then(() => 'aufgeloest', (e) => e.name);
+    Promise.race([still, new Promise((r) => setTimeout(() => r('wartet'), 300))]).then((v1) => { ac.abort(); return still.then((v2) => { d.cond = v1 + '/' + v2; }); }).then(() =>
     fetch('/melde?d=' + encodeURIComponent(JSON.stringify(d))).then(() => {
       const art = /Firefox/.test(d.ua) ? 'firefox' : 'chrome';
       location.href = ABLEHNEN.includes(art) ? '/v3/signin/rejected?app_domain=x' : 'https://app.test/fertig?code=1';
-    });</script>`);
+    }));</script>`);
 
   const anmelden = async (id, ms) => {
     g.befehl('gehe', { text: 'https://app.test/start' }); await w(1200);
@@ -60,12 +65,15 @@ module.exports = function (g) {
     pruefe('userAgentData nennt Google Chrome', (c.marken || []).includes('Google Chrome'), c.marken);
     pruefe('window.chrome wie echtes Chrome', JSON.stringify(c.chrome) === JSON.stringify(['app', 'csi', 'loadTimes']), c.chrome);
     pruefe('toString wirkt eingebaut', c.ts === 'function csi() { [native code] }' && c.tsts === 'function toString() { [native code] }' && c.lt === 'number', [c.ts, c.tsts, c.lt]);
+    pruefe('Passkey-Autofill still (kein Windows-Fenster)', c.cond === 'wartet/AbortError', c.cond);
+    pruefe('Mitteilungen wie frischer Chrome', c.notif === 'default', c.notif);
     pruefe('kein Passkey-Mithörer auf Google', /\[native code\]/.test(c.cred), c.cred);
     const kopfC = koepfe.find((k) => k.pfad === '/o/oauth2/v2/auth');
     pruefe('Kopf erster Versuch Chrome', kopfC && /Chrome\/\d+\.0\.0\.0 Safari/.test(kopfC.ua), kopfC);
     const f = gesehen[1] || {};
     pruefe('zweiter Versuch als Firefox', /Firefox\/1[4-9]\d\.0/.test(f.ua), f.ua);
     pruefe('Firefox ohne Chrome-Merkmale', f.uad === 'undefined' && f.chrome === null, f);
+    pruefe('Firefox: Passkey-Autofill still', f.cond === 'wartet/AbortError', f.cond);
     pruefe('Anmeldung kommt durch', /^https:\/\/app\.test\/fertig/.test(wc.getURL()), wc.getURL());
     const markenNormal = await wc.executeJavaScript('navigator.userAgentData.brands.map((m) => m.brand).join()');
     pruefe('normale Seiten ohne Emulation', !/Google Chrome/.test(markenNormal) && !wc.debugger.isAttached(), markenNormal);

@@ -86,7 +86,7 @@ function merke() {
 }
 function log(text) {
   try {
-    const zeile = new Date().toISOString() + ' ' + text + '\n';
+    const zeile = new Date().toISOString() + ' [' + app.getVersion() + '] ' + text + '\n';
     fs.appendFileSync(path.join(app.getPath('userData'), 'google-anmeldung.log'), zeile);
   } catch (e) { /* egal */ }
 }
