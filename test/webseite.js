@@ -39,7 +39,7 @@ module.exports = function (g) {
       fs.writeFileSync(ziel + '/film.start', '');
       await w(300);
       await ui("bauGewuenscht = true; window.glimm.sende('eingerichtet'); 1");
-      await w(Number(process.env.GLIMM_FILM_MS) || 18000);
+      await w(Number(process.env.GLIMM_FILM_MS) || 14500);
       fs.writeFileSync(ziel + '/film.ende', '');
       await w(800);
       await ui("document.activeElement && document.activeElement.blur(); 1");
