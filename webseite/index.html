@@ -19,18 +19,18 @@
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <linearGradient id="glut-verlauf" x1="0" y1="1" x2="0.2" y2="0"><stop offset="0" stop-color="#E8603C"/><stop offset="1" stop-color="#FFB347"/></linearGradient>
-    <symbol id="glutstein" viewBox="10 3 44 59">
-      <path d="M32 5C38 15 51 27 51 40.5A19 19 0 0 1 13 40.5C13 27 26 15 32 5Z" fill="url(#glut-verlauf)"/>
-      <ellipse cx="32" cy="44" rx="7" ry="8" fill="#FFD9A6"/>
-      <ellipse cx="32" cy="46" rx="3.5" ry="4" fill="#FFF3E0"/>
+    <linearGradient id="kohle-verlauf" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#3A3138"/><stop offset=".64" stop-color="#E8603C"/><stop offset="1" stop-color="#FFB347"/></linearGradient>
+    <!-- Glimm-Zeichen „Kohle“: Kreis, der von unten glüht (wie FLAMME/KERN in ui/app.js) -->
+    <symbol id="kohle" viewBox="8 8 48 48">
+      <circle cx="32" cy="32" r="24" fill="url(#kohle-verlauf)"/>
+      <ellipse class="kohle-kern" cx="32" cy="49" rx="13" ry="7" fill="#FFD6B0" opacity=".45"/>
     </symbol>
   </defs>
 </svg>
 
 <header class="kopf">
   <a class="marke" href="#" aria-label="Glimm – nach oben">
-    <svg class="flamme"><use href="#glutstein"/></svg><span>glimm</span>
+    <svg class="flamme"><use href="#kohle"/></svg><span>gl<i>i</i>mm</span>
   </a>
   <nav class="kopf-links">
     <a href="#kann">Ideen</a>
@@ -47,7 +47,7 @@
   <div class="held-glut" aria-hidden="true"></div>
   <div class="held-logo" id="heldLogo" aria-hidden="true">
     <div class="held-schein"></div>
-    <svg class="flamme"><use href="#glutstein"/></svg>
+    <svg class="flamme"><use href="#kohle"/></svg>
   </div>
   <h1 class="held-titel">Der Browser,<br>der für dich <em>glimmt</em>.</h1>
   <p class="held-text">Glimm ist ein eigener Browser auf Chromium-Basis. Warm statt grell, ruhig statt vollgestopft, mit Claude und anderen KIs direkt neben jeder Webseite.</p>
@@ -224,7 +224,7 @@
 </section>
 
 <section class="abschnitt" id="download">
-  <div class="dl-glut" aria-hidden="true"><div class="held-schein"></div><svg class="flamme"><use href="#glutstein"/></svg></div>
+  <div class="dl-glut" aria-hidden="true"><div class="held-schein"></div><svg class="flamme"><use href="#kohle"/></svg></div>
   <h2>Hol dir Glimm.</h2>
   <p class="unterzeile" id="stand">Kostenlos, ohne Konto. Glimm aktualisiert sich danach von selbst.</p>
 
@@ -268,7 +268,7 @@
 </main>
 
 <footer class="fuss">
-  <a class="marke" href="#"><svg class="flamme"><use href="#glutstein"/></svg><span>glimm</span></a>
+  <a class="marke" href="#"><svg class="flamme"><use href="#kohle"/></svg><span>gl<i>i</i>mm</span></a>
   <p>Kostenlos und quelloffen (MIT-Lizenz), <a href="https://github.com/sirseagull69/glimm" rel="noopener">Code auf GitHub</a>.</p>
 </footer>
 

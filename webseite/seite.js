@@ -25,7 +25,7 @@ function aufsteigen() {
   const f = document.createElement('span');
   f.className = 'funke';
   heldLogo.appendChild(f);
-  const x = 40 + Math.random() * 16, y = 40, s = .5 + Math.random() * .8;
+  const x = 36 + Math.random() * 24, y = 62, s = .5 + Math.random() * .8;
   const dx = (Math.random() - .5) * 60;
   f.animate([
     { transform: `translate(${x}px, ${y}px) scale(${s})`, opacity: 0 },

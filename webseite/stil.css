@@ -68,7 +68,8 @@ body {
 a { color: inherit; }
 :focus-visible { outline: 2px solid var(--fokus); outline-offset: 3px; border-radius: var(--r3); }
 h1, h2, h3 { font-family: var(--schrift-kopf); margin: 0; letter-spacing: -.01em; }
-.flamme { width: 1em; height: 1.34em; display: block; overflow: visible; }
+.flamme { width: 1em; height: 1em; display: block; overflow: visible; }
+.marke i { font-style: normal; color: var(--a); }
 .sym { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 /* ---------- Knöpfe ---------- */
@@ -117,14 +118,16 @@ body.gerollt .kopf::before { border-bottom-color: var(--linie2); }
     radial-gradient(closest-side at 82% 55%, rgba(255, 179, 71, .07), transparent 70%);
   pointer-events: none;
 }
-.held-logo { position: relative; width: 96px; height: 128px; margin: 0 auto 26px; }
-.held-logo .flamme { font-size: 96px; position: relative; animation: atmen 5s ease-in-out infinite; transform-origin: 50% 85%; }
+.held-logo { position: relative; width: 96px; height: 96px; margin: 0 auto 30px; }
+.held-logo .flamme { font-size: 96px; position: relative; animation: atmen 5s ease-in-out infinite; transform-origin: 50% 50%; }
 .held-schein {
-  position: absolute; left: 50%; top: 62%; width: 260px; height: 260px; margin: -130px 0 0 -130px; border-radius: 50%;
+  position: absolute; left: 50%; top: 72%; width: 260px; height: 260px; margin: -130px 0 0 -130px; border-radius: 50%;
   background: radial-gradient(closest-side, rgba(255, 150, 90, .45), rgba(232, 96, 60, .14) 55%, transparent);
   animation: schein 5s ease-in-out infinite;
 }
-@keyframes atmen { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.035, 1.05) rotate(-1deg); } }
+@keyframes atmen { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
+.kohle-kern { transform-box: fill-box; transform-origin: 50% 100%; animation: glimmen 3.2s ease-in-out infinite; }
+@keyframes glimmen { 0%, 100% { opacity: .35; transform: scale(.92); } 50% { opacity: .6; transform: scale(1.06); } }
 @keyframes schein { 0%, 100% { transform: scale(.92); opacity: .8; } 50% { transform: scale(1.06); opacity: 1; } }
 .held-titel { font-size: clamp(42px, 7vw, 76px); line-height: 1.02; font-weight: 700; letter-spacing: -.03em; }
 .held-titel em { font-style: normal; background: linear-gradient(100deg, #FFB347, #F08050 50%, #E8603C); -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -270,8 +273,8 @@ body.gerollt .kopf::before { border-bottom-color: var(--linie2); }
 
 /* ---------- Download ---------- */
 #download { position: relative; }
-.dl-glut { position: relative; width: 64px; height: 86px; margin: 0 auto 18px; }
-.dl-glut .flamme { font-size: 64px; position: relative; animation: atmen 5s ease-in-out infinite; transform-origin: 50% 85%; }
+.dl-glut { position: relative; width: 64px; height: 64px; margin: 0 auto 22px; }
+.dl-glut .flamme { font-size: 64px; position: relative; animation: atmen 5s ease-in-out infinite; transform-origin: 50% 50%; }
 .dl-glut .held-schein { width: 200px; height: 200px; margin: -100px 0 0 -100px; }
 .dl-karten { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; max-width: 920px; margin: 40px auto 0; }
 .karte.dl { padding: 28px; display: flex; flex-direction: column; }
