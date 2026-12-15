@@ -2198,6 +2198,9 @@ let bauGewuenscht = false;
 let bauNachDesign = 0;   // Zeitpunkt, zu dem der Nutzer selbst ein Design gewählt hat
 let letztesDesign = '';
 let laufenderBau = null;
+// Ruhiger Aufbau (15.12.): alle Zeiten sind um diesen Faktor gestreckt, passend zu den Zeiten in app.css
+const BAU_T = 1.35;
+function funkenSpruehen(x, y, anzahl, weite) { funken(x, y, anzahl, weite); }
 function spieleAufbau() {
   if (document.body.classList.contains('ruhig')) return;
   if (laufenderBau) laufenderBau.beende();
@@ -2229,7 +2232,9 @@ function spieleAufbau() {
   document.body.append(vorhang, status);
   document.body.classList.add('aufbau');
   const uhren = [];
-  const spaeter = (ms, fn) => uhren.push(setTimeout(fn, ms));
+  const spaeter = (ms, fn) => uhren.push(setTimeout(fn, ms * BAU_T));
+  // Weniger und leisere Funken als früher: nur noch ein Hauch beim Aufsetzen
+  const funken = (x, y, anzahl, weite) => funkenSpruehen(x, y, Math.max(2, Math.round(anzahl * 0.4)), weite * 0.7);
   // Statuszeile zum Takt der Teile
   [[2500, 'Rahmen wird aufgestellt'], [3100, 'Leiste wird eingesetzt'], [3700, 'Apps ziehen ein'], [5100, 'Adresszeile wird verlegt'],
     [5800, 'KI zieht ein'], [6250, 'Tabs werden eingehängt'], [6600, 'Bühne wird aufgezogen'], [7100, 'Funken werden gesammelt'], [7600, mitKi ? 'KI-Seite fährt herein' : 'Begrüßung wird geschrieben'], [8100, 'Suche wird verlegt'],
@@ -2252,11 +2257,10 @@ function spieleAufbau() {
       const k = heimZiel.width / von.width;
       flieger.animate([
         { transform: 'none', opacity: 1 },
-        { transform: 'translate(' + dx * 0.45 + 'px, ' + (dy * 0.45 - 90) + 'px) scale(' + (0.55 + k * 0.45) + ') rotate(-12deg)', opacity: 1, offset: 0.45 },
         { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(' + k + ')', opacity: 1 }
-      ], { duration: 1350, easing: 'cubic-bezier(.45, 0, .2, 1)', fill: 'forwards' }).onfinish = () => {
+      ], { duration: 1350 * BAU_T, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'forwards' }).onfinish = () => {
         funken(heimZiel.left + heimZiel.width / 2, heimZiel.top + heimZiel.height / 2, 12, 46);
-        flieger.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }).onfinish = () => flieger.remove();
+        flieger.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 350, fill: 'forwards' }).onfinish = () => flieger.remove();
       };
     });
   }
@@ -2299,8 +2303,8 @@ function spieleAufbau() {
         { transform: 'translate(0, 0) scale(.4)', opacity: 0 },
         { transform: 'translate(' + dx * 0.4 + 'px, ' + (dy * 0.4 - 50 - i * 14) + 'px) scale(1.15)', opacity: 1, offset: 0.45 },
         { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.7)', opacity: 1 }
-      ], { duration: 640, easing: 'cubic-bezier(.45, 0, .25, 1)', fill: 'forwards' }).onfinish = () => { korn.remove(); funkenLodern(); };
-    }, i * 150));
+      ], { duration: 640 * BAU_T, easing: 'cubic-bezier(.45, 0, .25, 1)', fill: 'forwards' }).onfinish = () => { korn.remove(); funkenLodern(); };
+    }, i * 150 * BAU_T));
   });
   // Bühne: eine glühende Naht zieht sich quer durch, dann öffnet sich der Bereich nach oben und unten
   if (inhaltZiel.width) {
@@ -2318,11 +2322,11 @@ function spieleAufbau() {
         const e = 1 - Math.pow(1 - t, 3);
         funken(inhaltZiel.left + inhaltZiel.width / 2 * (1 - e), mitte, 4, 22);
         funken(inhaltZiel.left + inhaltZiel.width / 2 * (1 + e), mitte, 4, 22);
-      }, k * 110);
+      }, k * 110 * BAU_T);
       [oben, unten].forEach((linie, n) => {
-        linie.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 450, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'forwards' });
+        linie.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 450 * BAU_T, easing: 'cubic-bezier(.22, 1, .36, 1)', fill: 'forwards' });
         linie.animate([{ transform: 'scaleX(1) translateY(0)', opacity: 1 }, { transform: 'scaleX(1) translateY(' + (n ? h : -h) + 'px)', opacity: 1, offset: 0.85 }, { transform: 'scaleX(1) translateY(' + (n ? h : -h) + 'px)', opacity: 0 }],
-          { duration: 820, delay: 450, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'forwards' }).onfinish = () => naht.remove();
+          { duration: 820 * BAU_T, delay: 450 * BAU_T, easing: 'cubic-bezier(.65, 0, .35, 1)', fill: 'forwards' }).onfinish = () => naht.remove();
       });
     });
   }
@@ -2350,12 +2354,12 @@ function spieleAufbau() {
           const sk = p < 0.2 ? 0.4 + p * 3 : (p > 0.8 ? Math.max(0.2, 1 - (p - 0.8) * 4) : 1);
           bahn.push({ transform: 'translate(' + (Math.cos(w) * rad * 1.35).toFixed(1) + 'px, ' + (Math.sin(w) * rad * 0.75).toFixed(1) + 'px) scale(' + sk.toFixed(2) + ')', opacity: p > 0.95 ? 0 : 1 });
         }
-        stein.animate(bahn, { duration: 1500, delay: j * 55, easing: 'linear', fill: 'both' }).onfinish = () => stein.remove();
+        stein.animate(bahn, { duration: 1500 * BAU_T, delay: j * 55 * BAU_T, easing: 'linear', fill: 'both' }).onfinish = () => stein.remove();
       });
       setTimeout(() => {
         funken(cx, cy, 12, 38);
         kiKnopf.classList.remove('kiglut'); void kiKnopf.offsetWidth; kiKnopf.classList.add('kiglut');
-      }, 1500 + n * 55 - 120);
+      }, (1500 + n * 55 - 120) * BAU_T);
     });
   }
   // KI-Seite offen: sie fährt nach der Bühne herein, beim Aufsetzen sprühen Funken an der Kante
@@ -2364,7 +2368,7 @@ function spieleAufbau() {
       const r = document.getElementById('ki').getBoundingClientRect();
       if (!r.width) return;
       const kante = document.body.classList.contains('l-rechts') ? r.right : r.left;
-      for (let k = 0; k < 5; k++) setTimeout(() => funken(kante, r.top + r.height * (0.15 + k * 0.17), 5, 26), k * 60);
+      for (let k = 0; k < 5; k++) setTimeout(() => funken(kante, r.top + r.height * (0.15 + k * 0.17), 5, 26), k * 60 * BAU_T);
     });
     spaeter(9000, () => sende('kiBau', { an: false }));
   }
@@ -2383,11 +2387,6 @@ function spieleAufbau() {
     [...satz2].forEach((_, i) => spaeter(8500 + i * 26, () => { startEingabe.placeholder = satz2.slice(0, i + 1); }));
     spaeter(10700, () => { startEingabe.placeholder = satz2; });
   }
-  // Zum Schluss ein kleiner Funkenregen über der Startseite
-  spaeter(9600, () => {
-    const r = document.getElementById('inhalt').getBoundingClientRect();
-    for (let i = 0; i < 6; i++) setTimeout(() => funken(r.left + r.width * (0.2 + Math.random() * 0.6), r.top + r.height * (0.15 + Math.random() * 0.35), 10, 60), i * 90);
-  });
   // Adresszeile: der Platzhalter tippt sich selbst
   const eingabe = document.querySelector('.adr input');
   if (eingabe) {
