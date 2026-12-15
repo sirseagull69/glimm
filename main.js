@@ -48,13 +48,9 @@ function B(id) { return (id !== 'privat' && einst.buehnen.find((b) => b.id === i
 function sitzungsName(bid) { const b = B(bid); return b !== einst && b.eigeneLogins ? 'buehne-' + b.id : 'privat'; }
 const HINWEIS = 44; // Höhe der Hinweisleiste für Erlaubnis-Fragen
 
-// Google sperrt die Anmeldung in Browsern, die es als eingebettet (Electron) erkennt.
-// Auf den Anmeldeseiten gibt sich Glimm deshalb als Firefox aus, wie andere
-// Electron-Browser auch. Überall sonst bleibt die normale Chrome-Kennung.
-const FIREFOX_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:146.0) Gecko/20100101 Firefox/146.0';
-function istGoogleAnmeldung(url) {
-  return /^https:\/\/accounts\.google\.[a-z.]+\//i.test(String(url || ''));
-}
+// Google-Anmeldung: eigene Kennung auf accounts.google.*, siehe google-anmeldung.js
+const googleAnmeldung = require('./google-anmeldung');
+const istGoogleAnmeldung = googleAnmeldung.istGoogleAnmeldung;
 const START = 'glimm://start';
 // Eigene Seiten von Glimm, erreichbar unter glimm://name
 const SEITEN = { start: 'Neuer Tab', einstellungen: 'Einstellungen', verlauf: 'Verlauf', downloads: 'Downloads', lesezeichen: 'Lesezeichen', anpassen: 'Anpassen', willkommen: 'Einrichten', erweiterungen: 'Erweiterungen' };
@@ -295,10 +291,7 @@ function sitzungFuer(bereichId) {
   });
 
   ses.webRequest.onBeforeSendHeaders({ urls: ['https://accounts.google.com/*', 'https://accounts.google.de/*'] }, (details, weiter) => {
-    const kopf = details.requestHeaders;
-    kopf['User-Agent'] = FIREFOX_UA;
-    Object.keys(kopf).forEach((k) => { if (/^sec-ch-ua/i.test(k)) delete kopf[k]; });
-    weiter({ requestHeaders: kopf });
+    weiter({ requestHeaders: googleAnmeldung.kopfZeilen(details.requestHeaders, app.userAgentFallback) });
   });
 
   // Passkey ohne Namen (z. B. „Mit Passkey anmelden“): Electron fragt uns, welches Konto.
@@ -593,15 +586,9 @@ function verdrahte(tab) {
     tab.suche.aktiv = r.activeMatchOrdinal || 0;
     meldeZustand();
   });
-  an('did-start-navigation', (details) => {
-    if (!details || !details.isMainFrame || details.isSameDocument) return;
-    // Kennung auch für JavaScript auf der Seite umstellen (navigator.userAgent)
-    const google = istGoogleAnmeldung(details.url);
-    if (google !== !!tab.firefox) {
-      tab.firefox = google;
-      wc.setUserAgent(google ? FIREFOX_UA : app.userAgentFallback);
-    }
-  });
+  // Kennung auch für JavaScript auf der Seite umstellen (navigator.userAgent); bei
+  // Ablehnung durch Google probiert das Modul selbst die andere Art.
+  googleAnmeldung.beobachte(wc, () => app.userAgentFallback);
   an('did-start-navigation', (details) => {
     if (tab.suche && details && details.isMainFrame && !details.isSameDocument) { tab.suche.treffer = 0; tab.suche.aktiv = 0; }
   });
@@ -626,8 +613,7 @@ function verdrahte(tab) {
   });
   an('did-create-window', (popup) => {
     const pw = popup.webContents;
-    const kennung = (url) => pw.setUserAgent(istGoogleAnmeldung(url) ? FIREFOX_UA : app.userAgentFallback);
-    pw.on('did-start-navigation', (d) => { if (d && d.isMainFrame && !d.isSameDocument) kennung(d.url); });
+    googleAnmeldung.beobachte(pw, () => app.userAgentFallback);
     pw.setWindowOpenHandler(({ url }) => {
       if (imFensterVon(tab) && erlaubteAdresse(url)) neuerTab(url, { bereich: tab.bereich });
       return { action: 'deny' };
@@ -783,6 +769,13 @@ function fragePasswort(tab, p) {
   ordneAn();
   meldeZustand();
 }
+
+// seite-preload.js fragt auf Google-Anmeldeseiten, ob es Chrome-Merkmale verstecken soll
+ipcMain.on('google-art', (ereignis) => {
+  let url = '';
+  try { url = ereignis.senderFrame ? ereignis.senderFrame.url : ereignis.sender.getURL(); } catch (e) { url = ''; }
+  ereignis.returnValue = istGoogleAnmeldung(url) ? googleAnmeldung.aktuelleArt() : '';
+});
 
 ipcMain.on('pw-gesehen', (ereignis, d) => {
   const tab = tabVonInhalt(ereignis.sender.id);
@@ -1157,7 +1150,7 @@ const ki = erstelleKi({
   sitzung: () => sitzungFuer(sitzungsName(bereich)),
   hintergrund: () => designHintergrund(),
   nachOben: (f) => schwebeNachOben(f),
-  kennung: (wc, url) => { try { wc.setUserAgent(istGoogleAnmeldung(url) ? FIREFOX_UA : app.userAgentFallback); } catch (e) { /* egal */ } },
+  kennung: (wc, url) => { try { wc.setUserAgent(googleAnmeldung.kennungFuer(url, app.userAgentFallback)); } catch (e) { /* egal */ } },
   kuerzel: (f, eingabe) => { nimm(f); return kuerzel(eingabe); },
   neuerTab: (f, url) => { if (!fensterListe.has(f.id)) return; nimm(f); if (erlaubteAdresse(url)) neuerTab(url); },
   popup: (f) => popupOptionen(f),
