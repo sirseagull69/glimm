@@ -256,3 +256,9 @@ if (sys === 'mobil') {
   let n = 127;
   setTimeout(() => setInterval(() => { if (!document.hidden) z.textContent = ++n; }, 1400), 1400 * .333);
 })();
+
+/* ---------- Nur sichtbare Animationen laufen lassen ---------- */
+(() => {
+  const beob = new IntersectionObserver(es => es.forEach(e => e.target.classList.toggle('still', !e.isIntersecting)), { rootMargin: '100px' });
+  document.querySelectorAll('.bild, .ani, .mini').forEach(el => { el.classList.add('still'); beob.observe(el); });
+})();
