@@ -1752,3 +1752,11 @@ body.umbau #start .startfunken { animation: baufall .5s 1.5s var(--weich) both; 
 .wk-wetter { display: flex; align-items: center; gap: 12px; }
 .wk-wetter .ic { width: 30px; height: 30px; flex: none; stroke-width: 1.6; color: var(--at); }
 .wk-wetter > div { display: flex; flex-direction: column; gap: 2px; }
+/* Glimm-Knopf in der breiten Leiste und bei seitlichen Tabs (15.12.): links bündig mit den App-Zeilen,
+   Logo so groß und an derselben Stelle wie die App-Bilder, keine Kachel beim Drüberfahren (nur die Glut atmet) */
+body.l-breit #apps .heim, body.t-seitlich #apps .heim { justify-content: flex-start; height: 40px; padding: 0 4px; gap: 11px; margin-bottom: 2px; background: transparent; border-radius: var(--r4); }
+body.l-breit #apps .heim .flamme, body.t-seitlich #apps .heim .flamme { width: 26px; height: 26px; flex: none; }
+body.l-breit #apps .heim:hover, body.t-seitlich #apps .heim:hover { background: transparent; }
+body.l-breit #apps .heim:hover .heimwort, body.t-seitlich #apps .heim:hover .heimwort { color: var(--at); }
+body.l-breit #apps .heim:focus-visible, body.t-seitlich #apps .heim:focus-visible { background: transparent; }
+body.l-breit .heimwort, body.t-seitlich .heimwort { font-size: 19px; line-height: 1; transition: color .2s var(--weich); }
