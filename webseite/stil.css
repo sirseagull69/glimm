@@ -601,22 +601,22 @@ body {
 .buehne-zeigen { position: relative; padding-top: 250px; }
 .buehne-zeigen > .fenster, .buehne-zeigen > p, .buehne-zeigen > ul { position: relative; z-index: 1; }
 .horizont { position: absolute; z-index: 0; top: -300px; left: 50%; width: 100vw; height: 1000px; -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 22%, #000 70%, transparent); transform: translateX(-50%); pointer-events: none; overflow: hidden; --mx: 0; --my: 0; }
-.hz-licht { position: absolute; left: 50%; top: 450px; width: 140vw; height: 520px; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(255, 150, 90, .32), rgba(232, 96, 60, .12) 45%, transparent 75%); }
+.hz-licht { position: absolute; left: 50%; top: 450px; width: 140vw; height: 520px; transform: translate(-50%, -50%); background: radial-gradient(closest-side, rgba(255, 150, 90, .2), rgba(232, 96, 60, .08) 45%, transparent 75%); }
 .hz-wellen { position: absolute; left: 0; top: 450px; width: 100%; height: 520px; display: block; opacity: .82; -webkit-mask-image: linear-gradient(#000 40%, transparent); mask-image: linear-gradient(#000 40%, transparent); }
 .hz-wellen path { animation: welle 14s ease-in-out infinite alternate; transform-origin: 50% 0; }
 .hz-wellen path:nth-child(2) { animation-duration: 17s; animation-delay: -4s; }
 .hz-wellen path:nth-child(3) { animation-duration: 21s; animation-delay: -9s; }
 .hz-wellen path:nth-child(4) { animation-duration: 25s; animation-delay: -2s; }
 @keyframes welle { from { transform: translateX(-1.5%) scaleY(1); } to { transform: translateX(1.5%) scaleY(1.06); } }
-.hz-spiegel { position: absolute; left: 50%; top: 450px; width: 70px; height: 300px; margin-left: -35px; background: radial-gradient(closest-side, rgba(255, 230, 200, .55), rgba(255, 150, 90, .15) 60%, transparent); filter: blur(4px); }
+.hz-spiegel { position: absolute; left: 50%; top: 450px; width: 70px; height: 300px; margin-left: -35px; background: radial-gradient(closest-side, rgba(255, 220, 186, .28), rgba(255, 150, 90, .08) 60%, transparent); filter: blur(4px); }
 .hz-nova { position: absolute; left: 50%; top: 450px; width: 0; height: 0; animation: aufgehen 2.6s var(--weich) both; }
 .hz-nova > span { position: absolute; left: 0; top: 0; border-radius: 50%; }
-.hz-bloom { width: 420px; height: 420px; margin: -210px; background: radial-gradient(closest-side, #FFFFFF, #FFF1DC 10%, rgba(255, 194, 122, .55) 26%, rgba(255, 138, 76, .16) 55%, transparent); animation: puls 6s ease-in-out infinite; }
-.hz-kern { width: 26px; height: 26px; margin: -13px; background: #FFFFFF; box-shadow: 0 0 24px 8px rgba(255, 241, 220, .9), 0 0 60px 20px rgba(255, 170, 100, .5); }
-.hz-streif { width: 100vw; height: 4px; margin: -2px 0 0 -50vw; border-radius: 2px !important; background: linear-gradient(90deg, transparent, rgba(255, 176, 122, .5) 25%, #FFFFFF 50%, rgba(255, 176, 122, .5) 75%, transparent); animation: streif 2.4s var(--weich) .5s both; }
-.hz-streif.weit { height: 46px; margin-top: -23px; opacity: .28; filter: blur(8px); }
-.hz-strahl { width: 3px; height: 340px; margin: -170px 0 0 -1.5px; border-radius: 2px !important; background: linear-gradient(transparent, #FFFFFF 50%, transparent); opacity: .85; animation: strahl 2s var(--weich) .9s both; }
-.hz-strahl.d1, .hz-strahl.d2 { height: 160px; margin-top: -80px; opacity: .6; }
+.hz-bloom { width: 420px; height: 420px; margin: -210px; background: radial-gradient(closest-side, rgba(255, 226, 196, .55), rgba(255, 186, 120, .26) 18%, rgba(255, 138, 76, .09) 50%, transparent); animation: puls 6s ease-in-out infinite; }
+.hz-kern { width: 14px; height: 14px; margin: -7px; background: #FFE7CF; box-shadow: 0 0 14px 4px rgba(255, 214, 170, .45), 0 0 40px 12px rgba(255, 150, 90, .22); }
+.hz-streif { width: 100vw; height: 2px; margin: -1px 0 0 -50vw; border-radius: 2px !important; background: linear-gradient(90deg, transparent, rgba(255, 160, 104, .22) 25%, rgba(255, 220, 186, .6) 50%, rgba(255, 160, 104, .22) 75%, transparent); animation: streif 2.4s var(--weich) .5s both; }
+.hz-streif.weit { height: 40px; margin-top: -20px; opacity: .14; filter: blur(8px); }
+.hz-strahl { width: 2px; height: 240px; margin: -120px 0 0 -1px; border-radius: 2px !important; background: linear-gradient(transparent, rgba(255, 222, 190, .9) 50%, transparent); opacity: .35; animation: strahl 2s var(--weich) .9s both; }
+.hz-strahl.d1, .hz-strahl.d2 { height: 110px; margin-top: -55px; opacity: .22; }
 .hz-strahl.d1 { rotate: 45deg; } .hz-strahl.d2 { rotate: -45deg; }
 .hz-geist { position: absolute; left: 50%; top: 450px; border-radius: 50%; translate: calc(var(--mx) * var(--k) * 1px) calc(var(--my) * var(--k) * 1px); transition: translate .8s var(--weich); animation: geist 2s var(--weich) 1.4s both; }
 .hz-geist.g1 { --k: -.35; width: 120px; height: 120px; margin: -230px 0 0 -420px; border: 1.5px solid rgba(255, 185, 138, .35); }
@@ -627,7 +627,7 @@ body {
 @keyframes streif { from { transform: scaleX(0); opacity: 0; } to { transform: scaleX(1); opacity: 1; } }
 @keyframes strahl { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 @keyframes geist { from { opacity: 0; } to { opacity: 1; } }
-@keyframes puls { 0%, 100% { transform: scale(1); opacity: .95; } 50% { transform: scale(1.07); opacity: 1; } }
+@keyframes puls { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.04); opacity: 1; } }
 
 /* Fenster als Glasrahmen über dem Meer */
 .buehne-zeigen .fenster { border: 1px solid var(--glas-rand); box-shadow: 0 50px 140px rgba(0, 0, 0, .7), 0 0 0 8px rgba(255, 236, 220, .035), 0 -30px 120px rgba(255, 138, 76, .18); }
