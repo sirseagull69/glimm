@@ -14,7 +14,6 @@ const http = require('http');
 const crypto = require('crypto');
 
 const VERSIONEN = ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25', '2026-07-28'];
-const NEUESTE = VERSIONEN[VERSIONEN.length - 1];
 const SERVER = { name: 'glimm', title: 'Glimm', version: '1.0.0' };
 const MAX_ANFRAGE = 1024 * 1024;
 const WELT = 4711;   // eigene JavaScript-Welt: die Webseite kommt nicht an unsere Hilfsfunktionen

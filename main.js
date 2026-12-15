@@ -14,6 +14,7 @@ const erstelleLogos = require('./logos.js');
 const erstelleKi = require('./ki.js');
 const wetter = require('./wetter.js');
 const leseansicht = require('./leseansicht.js');
+const schutz = require('./schutz.js');
 const crypto = require('crypto');
 
 // Mac: Ampelknöpfe statt eigener Fensterknöpfe, Cmd statt Strg, richtiges App-Menü
@@ -49,7 +50,6 @@ function gibtBuehne(id) { return id === 'privat' || einst.buehnen.some((b) => b.
 function B(id) { return (id !== 'privat' && einst.buehnen.find((b) => b.id === id)) || einst; }
 // Sitzung (Logins) eines Tabs: alle Bühnen teilen sich die Logins, außer sie wollen eigene
 function sitzungsName(bid) { const b = B(bid); return b !== einst && b.eigeneLogins ? 'buehne-' + b.id : 'privat'; }
-const HINWEIS = 44; // Höhe der Hinweisleiste für Erlaubnis-Fragen
 
 // Google-Anmeldung: eigene Kennung auf accounts.google.*, siehe google-anmeldung.js
 const googleAnmeldung = require('./google-anmeldung');
@@ -477,13 +477,13 @@ function verlaufTitel(url, titel) {
 function speichereVerlauf() {
   clearTimeout(verlaufTimer);
   verlaufTimer = setTimeout(() => {
-    try { fs.writeFileSync(verlaufDatei(), JSON.stringify(verlaufListe)); } catch (e) { /* nächstes Mal */ }
+    try { schutz.schreibe(verlaufDatei(), JSON.stringify(verlaufListe)); } catch (e) { /* nächstes Mal */ }
   }, 1500);
 }
 
 function ladeVerlauf() {
   try {
-    const d = JSON.parse(fs.readFileSync(verlaufDatei(), 'utf8'));
+    const d = schutz.liesJson(verlaufDatei());
     if (Array.isArray(d)) verlaufListe = d.filter((v) => v && typeof v.url === 'string' && typeof v.zeit === 'number').slice(0, 2000);
   } catch (e) { verlaufListe = []; }
 }
@@ -655,6 +655,21 @@ function verdrahte(tab) {
     ordneAn();
     meldeZustand();
   });
+  // Seite abgestürzt (zu wenig Speicher, Fehler in Chromium …): nur dieser Tab ist betroffen.
+  // Statt einer weißen Fläche zeigt Glimm die Fehlerseite mit „Neu anzünden“.
+  an('render-process-gone', (_e, d) => {
+    const grund = (d && d.reason) || 'unbekannt';
+    // Nur der aktuelle Seitenprozess zählt (beim Schlafenlegen wird der alte absichtlich geschlossen)
+    if (grund === 'clean-exit' || !tabs.has(tab.id) || tab.view.webContents !== wc || tab.schlafend) return;
+    schutz.bericht('Tab abgestürzt', grund + ' (Code ' + (d && d.exitCode) + ') auf ' + hostVon(tab.url));
+    tab.fehler = { text: grund, code: 'absturz', url: tab.url };
+    tab.laedt = false;
+    tab.ton = false;
+    if (tab.suche) tab.suche = null;
+    ordneAn();
+    meldeZustand();
+  });
+  an('unresponsive', () => { if (tab.view.webContents === wc) schutz.bericht('Tab hängt', hostVon(tab.url)); });
   an('found-in-page', (_e, r) => {
     if (!tab.suche || !r) return;
     tab.suche.treffer = r.matches || 0;
@@ -832,11 +847,12 @@ let pwListe = null;
 function pwDatei() { return path.join(app.getPath('userData'), 'passwoerter.json'); }
 function pwLaden() {
   if (pwListe) return pwListe;
-  try { pwListe = JSON.parse(fs.readFileSync(pwDatei(), 'utf8')); } catch (e) { pwListe = []; }
-  if (!Array.isArray(pwListe)) pwListe = [];
+  pwListe = schutz.liesJson(pwDatei());
+  if (Array.isArray(pwListe)) schutz.sichere(pwDatei());
+  else pwListe = [];
   return pwListe;
 }
-function pwSichern() { try { fs.writeFileSync(pwDatei(), JSON.stringify(pwListe)); } catch (e) { /* egal */ } }
+function pwSichern() { try { schutz.schreibe(pwDatei(), JSON.stringify(pwListe)); schutz.sichere(pwDatei()); } catch (e) { /* egal */ } }
 // Mac: der Schlüssel liegt im Schlüsselbund. isEncryptionAvailable() würde ihn schon beim Start
 // anfassen (und macOS nach jedem Update fragen lassen), deshalb dort erst beim echten Ver-/Entschlüsseln.
 function pwMoeglich() { if (MAC) return true; try { return safeStorage.isEncryptionAvailable(); } catch (e) { return false; } }
@@ -1971,6 +1987,7 @@ function zustand() {
     downloadOrdner: app.getPath('downloads'),
     verlauf: reihenfolge.some((id) => tabs.get(id).intern === 'verlauf') ? verlaufListe.slice(0, 500) : null,
     info: { version: app.getVersion(), chrome: process.versions.chrome, electron: process.versions.electron },
+    schutz: schutz.stand(),
     tabs: reihenfolge.map((id) => {
       const t = tabs.get(id);
       const v = t.intern || t.schlafend ? { zurueck: false, vor: false } : verlauf(t.view.webContents);
@@ -2062,7 +2079,7 @@ function speichere() {
   };
   if (!daten.fenster.length) return;
   try {
-    fs.writeFileSync(sitzungsDatei(), JSON.stringify(daten));
+    schutz.schreibe(sitzungsDatei(), JSON.stringify(daten));
   } catch (e) { /* beim nächsten Mal wieder versuchen */ }
 }
 
@@ -2101,7 +2118,10 @@ function kiEinstLesen(k, mitOffen) {
 function ladeSitzung() {
   ladeVerlauf();
   let daten = null;
-  try { daten = JSON.parse(fs.readFileSync(sitzungsDatei(), 'utf8')); } catch (e) { daten = null; }
+  // Kaputte Datei (z. B. Absturz mitten im Schreiben): Sicherung vom letzten Start nehmen
+  daten = schutz.liesJson(sitzungsDatei());
+  if (daten && typeof daten === 'object') schutz.sichere(sitzungsDatei());
+  else daten = null;
   if (daten && daten.einst) {
     if (Array.isArray(daten.einst.buehnen)) einst.buehnen = pruefeBuehnen(daten.einst.buehnen);
     if (typeof daten.einst.buehneName === 'string') einst.buehneName = daten.einst.buehneName.trim().slice(0, 30);
@@ -2174,7 +2194,8 @@ function rahmenSichtbar(b) {
 
 function stelleWiederHer(daten) {
   let gespeichert = [];
-  if (daten && einst.wiederherstellen) {
+  // Nach einem Absturz kommen die Tabs immer zurück, auch wenn „Letzte Tabs wieder öffnen“ aus ist
+  if (daten && (einst.wiederherstellen || schutz.letzterLaufAbgestuerzt())) {
     if (Array.isArray(daten.fenster)) gespeichert = daten.fenster;
     else if (Array.isArray(daten.tabs)) gespeichert = [{ tabs: daten.tabs, aktiv: daten.aktiv }];
   }
@@ -2431,12 +2452,6 @@ function befehl(typ, d) {
       if (i < 0 || j < 0 || j >= einst.buehnen.length) break;
       [einst.buehnen[i], einst.buehnen[j]] = [einst.buehnen[j], einst.buehnen[i]];
       meldeZustand(); merke();
-      break;
-    }
-    case 'buehneNachbar': {
-      if (aktuellesF.privat) break;
-      const l = buehnen().map((b) => b.id);
-      wechsleBereich(l[(l.indexOf(bereich) + (d && d.richtung < 0 ? -1 : 1) + l.length) % l.length]);
       break;
     }
     case 'funkenHolen': if (aktuellesF) aktuellesF.win.webContents.send('funken', aktuellesF.privat ? { liste: [], themen: [], ziel: '' } : funkenPaket(bereich)); break;
@@ -2855,16 +2870,6 @@ function befehl(typ, d) {
       merke();
       break;
     }
-    case 'favSchieben': {
-      if (!d || !Number.isInteger(d.index) || !B(bereich).favoriten[d.index]) break;
-      const ziel = d.index + (d.richtung < 0 ? -1 : 1);
-      if (ziel < 0 || ziel >= B(bereich).favoriten.length) break;
-      const [f] = B(bereich).favoriten.splice(d.index, 1);
-      B(bereich).favoriten.splice(ziel, 0, f);
-      meldeZustand();
-      merke();
-      break;
-    }
     case 'wiederherstellen': einst.wiederherstellen = !einst.wiederherstellen; meldeZustand(); merke(); break;
     case 'autoUpdate': einst.autoUpdate = !einst.autoUpdate; update.stelle(einst.autoUpdate); meldeZustand(); merke(); break;
     case 'updateSuchen': update.pruefe(true); break;
@@ -2872,8 +2877,17 @@ function befehl(typ, d) {
       update.neuStarten(() => {
         clearTimeout(speicherTimer);
         speichere();
-        try { fs.writeFileSync(verlaufDatei(), JSON.stringify(verlaufListe)); } catch (e) { /* egal */ }
+        try { schutz.schreibe(verlaufDatei(), JSON.stringify(verlaufListe)); } catch (e) { /* egal */ }
+        schutz.sauberBeendet();
       });
+      break;
+    // Fehler in der Oberfläche (ui/app.js) landen im Fehlerbericht
+    case 'fehlerbericht':
+      if (d && typeof d.text === 'string') schutz.bericht('Oberfläche', d.text.slice(0, 2000));
+      break;
+    case 'fehlerOrdner':
+      try { fs.mkdirSync(schutz.ordner(), { recursive: true }); } catch (e) { /* egal */ }
+      shell.openPath(schutz.ordner());
       break;
     case 'lzAendern': {
       // Name, Adresse oder Ordner eines Lesezeichens ändern
@@ -3039,6 +3053,18 @@ function erstelleFenster(opt) {
     nimm(f);
     if (kuerzel(eingabe)) ereignis.preventDefault();
   });
+  // Die Oberfläche selbst abgestürzt: neu laden, sie holt sich den Zustand mit 'bereit' zurück.
+  // Tabs und Webseiten laufen in eigenen Prozessen weiter.
+  let uiNeu = 0;
+  win.webContents.on('render-process-gone', (_e, d) => {
+    if (win.isDestroyed() || (d && d.reason === 'clean-exit')) return;
+    schutz.bericht('Oberfläche abgestürzt', (d && d.reason) + ' (Code ' + (d && d.exitCode) + ')');
+    // Nicht endlos neu laden, falls sie sofort wieder abstürzt
+    if (Date.now() - uiNeu < 5000) return;
+    uiNeu = Date.now();
+    setTimeout(() => { if (!win.isDestroyed()) win.webContents.reload(); }, 300);
+  });
+  win.webContents.on('preload-error', (_e, datei, fehler) => schutz.bericht('Oberfläche', path.basename(datei) + ': ' + (fehler && fehler.message)));
 
   win.once('ready-to-show', () => { if (o.max) win.maximize(); win.show(); });
   ['resize', 'maximize', 'unmaximize', 'enter-full-screen', 'leave-full-screen'].forEach((name) => {
@@ -3053,7 +3079,7 @@ function erstelleFenster(opt) {
     speichere();
     beendet = true;
     clearTimeout(verlaufTimer);
-    try { fs.writeFileSync(verlaufDatei(), JSON.stringify(verlaufListe)); } catch (e) { /* egal */ }
+    try { schutz.schreibe(verlaufDatei(), JSON.stringify(verlaufListe)); } catch (e) { /* egal */ }
   });
   win.on('closed', () => {
     ki.schliesse(f);
@@ -3105,7 +3131,12 @@ function schwebeVon(f) {
   view.webContents.on('before-input-event', (ereignis, eingabe) => { nimm(f); if (kuerzel(eingabe)) ereignis.preventDefault(); });
   f.schwebe = { view: view, sig: '', sichtbar: false };
   f.win.contentView.addChildView(view);
-  view.webContents.once('did-finish-load', () => { f.schwebe.sig = ''; meldeZustand(); });
+  view.webContents.on('did-finish-load', () => { if (!fensterListe.has(f.id)) return; nimm(f); f.schwebe.sig = ''; meldeZustand(); });
+  view.webContents.on('render-process-gone', (_e, d) => {
+    if (d && d.reason === 'clean-exit') return;
+    schutz.bericht('Schwebe-Ebene abgestürzt', d && d.reason);
+    setTimeout(() => { if (!view.webContents.isDestroyed()) view.webContents.reload(); }, 300);
+  });
   return f.schwebe;
 }
 function schwebeNachOben(f) {
@@ -3721,6 +3752,7 @@ const einzige = app.requestSingleInstanceLock();
 if (!einzige) {
   app.quit();
 } else {
+  schutz.starte(app);
   app.on('second-instance', () => {
     const win = BrowserWindow.getFocusedWindow() || (ersteF() && ersteF().win);
     if (!win) return;
@@ -3729,5 +3761,10 @@ if (!einzige) {
   });
   app.whenReady().then(starteGlimm);
   app.on('window-all-closed', () => app.quit());
-  app.on('will-quit', () => { konnektor.stoppe(); fern.stoppe(); sync.abgleich(); sync.stoppe(); });
+  app.on('will-quit', () => {
+    for (const fn of [() => konnektor.stoppe(), () => fern.stoppe(), () => sync.abgleich(), () => sync.stoppe()]) {
+      try { fn(); } catch (e) { schutz.bericht('Beenden', e); }
+    }
+    schutz.sauberBeendet();
+  });
 }

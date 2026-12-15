@@ -19,7 +19,40 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Selbsttest vor jedem Update: Glimm unter Linux starten, jede Seite öffnen, Tab und Oberfläche
+  # absichtlich abstürzen lassen usw. (test/selbsttest.js). Schlägt er fehl, wird nichts gebaut
+  # und nichts ausgeliefert – die installierten Glimms bleiben auf der letzten guten Version.
+  pruefen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Abhaengigkeiten installieren
+        run: npm ci
+      - name: Code pruefen
+        run: npm run check
+      - name: Bildschirm fuer den Test
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
+      - name: Selbsttest
+        env:
+          GLIMM_TEST: '1'
+          GLIMM_TEST_DATEI: ./test/selbsttest.js
+        run: |
+          set -o pipefail
+          timeout 300 xvfb-run -a -s "-screen 0 1600x1000x24" npx electron . --no-sandbox 2>&1 | tee selbsttest.log | grep -E '^SELBSTTEST|\[Glimm' || true
+          grep -q 'ERGEBNIS: alles gut' selbsttest.log
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: selbsttest-log
+          path: selbsttest.log
+
   windows:
+    needs: pruefen
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -36,6 +69,14 @@ jobs:
         run: npm pkg set version="0.2.${{ github.run_number }}"
       - name: Setup und portable EXE bauen
         run: npx electron-builder --win nsis portable --publish never
+      - name: Gebaute App startet
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath dist\win-unpacked\Glimm.exe -PassThru
+          Start-Sleep -Seconds 20
+          if ($p.HasExited) { Write-Host "Glimm ist abgestuerzt (Code $($p.ExitCode))"; exit 1 }
+          Write-Host "Glimm laeuft"
+          Stop-Process -Id $p.Id -Force
       - uses: actions/upload-artifact@v4
         with:
           name: windows
@@ -45,6 +86,7 @@ jobs:
           if-no-files-found: error
 
   mac:
+    needs: pruefen
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4

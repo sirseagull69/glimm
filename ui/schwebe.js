@@ -3,6 +3,14 @@
 // Fensterkoordinaten; die Ebene selbst ist nur so groß wie nötig. Deshalb meldet sie,
 // wo ihre Teile liegen, und verschiebt sich dann um den Versatz, den Glimm zurückschickt.
 'use strict';
+
+// Fehler in der Oberfläche nicht verschlucken: in den lokalen Fehlerbericht (Einstellungen › Über Glimm)
+(() => {
+  let anzahl = 0;
+  const melde = (text) => { if (++anzahl <= 20 && window.glimm) window.glimm.sende('fehlerbericht', { text: 'schwebe.js: ' + String(text).slice(0, 2000) }); };
+  window.addEventListener('error', (e) => melde(e.error && e.error.stack ? e.error.stack : (e.message + ' (' + e.filename + ':' + e.lineno + ')')));
+  window.addEventListener('unhandledrejection', (e) => melde(e.reason && e.reason.stack ? e.reason.stack : e.reason));
+})();
 const SYMBOLE = {
   sonne: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4',
   buch: 'M4 5.5c2.7-1 5.3-.8 8 1 2.7-1.8 5.3-2 8-1v13c-2.7-1-5.3-.8-8 1-2.7-1.8-5.3-2-8-1zM12 6.5v13',
