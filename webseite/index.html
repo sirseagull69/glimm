@@ -34,6 +34,7 @@
   <nav class="kopf-links">
     <a href="#kann">Ideen</a>
     <a href="#designs">Designs</a>
+    <a href="#fragen">Fragen</a>
     <a class="breit-nur" href="https://github.com/sirseagull69/glimm" rel="noopener">GitHub</a>
   </nav>
   <a class="knopf knopf-klein" href="#download">Herunterladen</a>
@@ -70,6 +71,12 @@
     </button>
   </div>
   <p class="fenster-unter" id="fensterUnter">Echte Aufnahme: So baut sich Glimm beim ersten Start auf.</p>
+  <ul class="fakten">
+    <li><b>Chromium</b><span>unter der Haube, Seiten laufen wie in Chrome</span></li>
+    <li><b>8 KIs</b><span>direkt neben der Seite, Claude als Standard</span></li>
+    <li><b>0 Konten</b><span>keine Anmeldung, kein Tracking</span></li>
+    <li><b>MIT</b><span>quelloffen, jede Zeile auf GitHub</span></li>
+  </ul>
 </section>
 
 <section class="abschnitt" id="kann">
@@ -160,8 +167,39 @@
   <div class="designs" id="designs-liste" role="radiogroup" aria-label="Design auswählen"></div>
 </section>
 
+<section class="abschnitt" id="fragen">
+  <p class="vorzeile">Fragen</p>
+  <h2>Was du wissen solltest.</h2>
+  <div class="fragen">
+    <details>
+      <summary>Kostet Glimm etwas?</summary>
+      <p>Nein. Glimm ist kostenlos, ohne Abo, ohne Konto und ohne Werbung. Der Code ist offen unter MIT-Lizenz.</p>
+    </details>
+    <details>
+      <summary>Warum warnt Windows oder macOS beim ersten Start?</summary>
+      <p>Glimm ist nicht mit einem gekauften Entwickler-Zertifikat signiert. Deshalb zeigt Windows eine SmartScreen-Meldung und macOS blockt den ersten Start. Wie du Glimm trotzdem öffnest, steht unten bei den Downloads. Das ist nur einmal nötig.</p>
+    </details>
+    <details>
+      <summary>Sammelt Glimm Daten über mich?</summary>
+      <p>Glimm hat keine Nutzungsstatistik und kein Tracking. Verlauf, Lesezeichen und Passwörter bleiben auf deinem Gerät, Passwörter verschlüsselt. Der Sync läuft über deinen eigenen Cloud-Ordner wie OneDrive oder iCloud, nicht über einen Glimm-Server. Nach Updates fragt Glimm bei GitHub.</p>
+    </details>
+    <details>
+      <summary>Brauche ich für die KI ein eigenes Konto?</summary>
+      <p>Die KI-Seite öffnet die normale Webseite von Claude, ChatGPT, Gemini und Co. Du meldest dich dort einmal mit deinem eigenen Konto an, wie im Browser auch. Glimm verlangt dafür kein Geld und sieht deine Chats nicht.</p>
+    </details>
+    <details>
+      <summary>Laufen meine Chrome-Erweiterungen?</summary>
+      <p>Viele ja, zum Beispiel Dark Reader und Bitwarden. Werbeblocker wie uBlock Origin Lite funktionieren noch nicht, dafür hat Glimm einen eigenen Blocker eingebaut.</p>
+    </details>
+    <details>
+      <summary>Wie bleibt Glimm aktuell?</summary>
+      <p>Glimm lädt neue Versionen still im Hintergrund, prüft die SHA-256-Prüfsumme und tauscht sich beim nächsten Start aus. Du musst nie etwas neu herunterladen.</p>
+    </details>
+  </div>
+</section>
+
 <section class="abschnitt" id="download">
-  <p class="vorzeile">Download</p>
+  <div class="dl-glut" aria-hidden="true"><div class="held-schein"></div><svg class="flamme"><use href="#glutstein"/></svg></div>
   <h2>Hol dir Glimm.</h2>
   <p class="unterzeile" id="stand">Kostenlos, ohne Konto. Glimm aktualisiert sich danach von selbst.</p>
 

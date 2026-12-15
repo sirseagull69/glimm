@@ -143,6 +143,13 @@ body.gerollt .kopf::before { border-bottom-color: var(--linie2); }
 .nochmal svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .fenster-unter { margin: 16px 0 0; text-align: center; font-size: 13px; color: var(--aus); }
 
+/* Fakten unter dem Fenster */
+.fakten { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); max-width: var(--breite); margin: 44px auto 0; padding: 0; }
+.fakten li { display: flex; flex-direction: column; gap: 4px; padding: 6px 22px; text-align: center; }
+.fakten li + li { border-left: 1px solid var(--linie2); }
+.fakten b { font: 700 28px/1.1 var(--schrift-kopf); letter-spacing: -.02em; }
+.fakten span { font-size: 14px; color: var(--leise); }
+
 /* ---------- Abschnitte ---------- */
 .abschnitt { max-width: calc(var(--breite) + 48px); margin: 0 auto; padding: 96px 24px 24px; text-align: center; }
 .vorzeile { margin: 0 0 10px; color: var(--a); font: 600 13px/1 var(--schrift); letter-spacing: .14em; text-transform: uppercase; }
@@ -228,7 +235,27 @@ body.gerollt .kopf::before { border-bottom-color: var(--linie2); }
 .design i::after { content: ''; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: var(--a); }
 .design[aria-checked="true"] { border-color: var(--a); background: var(--flaeche2); }
 
+/* ---------- Fragen ---------- */
+.fragen { max-width: 760px; margin: 36px auto 0; display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.fragen details { background: var(--flaeche); border: 1px solid var(--linie2); border-radius: var(--r7); transition: border-color .3s var(--weich), background-color .3s var(--weich); }
+.fragen details:hover { border-color: var(--linie); }
+.fragen details[open] { background: var(--flaeche2); border-color: var(--linie); }
+.fragen summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 14px; padding: 18px 22px; font: 600 17px/1.3 var(--schrift-kopf); border-radius: var(--r7); }
+.fragen summary::-webkit-details-marker { display: none; }
+.fragen summary::after {
+  content: ''; margin-left: auto; flex: none; width: 9px; height: 9px; border-right: 2px solid var(--leise); border-bottom: 2px solid var(--leise);
+  transform: translateY(-2px) rotate(45deg); transition: transform .35s var(--weich), border-color .25s var(--weich);
+}
+.fragen details[open] summary::after { transform: translateY(2px) rotate(-135deg); border-color: var(--a); }
+.fragen details p { margin: 0; padding: 0 22px 20px; color: var(--leise); font-size: 15px; }
+.fragen details[open] p { animation: steigen .45s var(--weich) both; }
+@keyframes steigen { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
 /* ---------- Download ---------- */
+#download { position: relative; }
+.dl-glut { position: relative; width: 64px; height: 86px; margin: 0 auto 18px; }
+.dl-glut .flamme { font-size: 64px; position: relative; animation: atmen 5s ease-in-out infinite; transform-origin: 50% 85%; }
+.dl-glut .held-schein { width: 200px; height: 200px; margin: -100px 0 0 -100px; }
 .dl-karten { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; max-width: 920px; margin: 40px auto 0; }
 .karte.dl { padding: 28px; display: flex; flex-direction: column; }
 .karte.dl.empfohlen { border-color: color-mix(in srgb, var(--a) 55%, var(--linie)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--a) 25%, transparent), 0 24px 60px rgba(232, 96, 60, .1); }
@@ -261,6 +288,8 @@ a.dl-neben:hover { color: var(--text); text-decoration: underline; text-underlin
 @media (max-width: 900px) {
   .gross-karten, .klein-karten { grid-template-columns: 1fr 1fr; }
   .gross-karten .karte:last-child { grid-column: 1 / -1; }
+  .fakten { grid-template-columns: 1fr 1fr; row-gap: 22px; }
+  .fakten li:nth-child(3) { border-left: 0; }
   .kopf-links .breit-nur { display: none; }
 }
 @media (max-width: 640px) {
