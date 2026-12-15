@@ -4,9 +4,13 @@
 // sicher“) in Browsern, die es als eingebettet (Electron) oder veraltet erkennt. Glimm gibt
 // sich deshalb NUR auf den Google-Anmeldeseiten anders aus. Zwei Arten:
 //
+//   chrome  – ein echtes Google Chrome, und zwar durchgehend: Kennung, Client-Hints im Kopf
+//             UND navigator.userAgentData im Inneren nennen „Google Chrome“ statt nur
+//             „Chromium“. Das setzt Glimm über das DevTools-Protokoll (Emulation), also im
+//             Browser selbst und ohne JavaScript der Seite anzufassen. Dazu bekommt
+//             window.chrome die Teile, die echtes Chrome hat (app, csi, loadTimes).
 //   firefox – aktueller Firefox: Kennung im Kopf und für JavaScript, Chrome-Merkmale
-//             (Client-Hints, navigator.userAgentData, navigator.vendor) verschwinden.
-//   chrome  – ganz normales, aktuelles Chrome ohne „Electron“.
+//             (Client-Hints, navigator.userAgentData, window.chrome) verschwinden.
 //
 // Landet eine Anmeldung trotzdem auf Googles Ablehnungsseite, probiert Glimm von allein die
 // andere Art und startet die Anmeldung neu. Die Art, mit der es zuletzt geklappt hat, merkt
@@ -16,7 +20,7 @@ const { app } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
-const ARTEN = ['firefox', 'chrome'];
+const ARTEN = ['chrome', 'firefox'];
 
 function istGoogleAnmeldung(url) {
   return /^https:\/\/accounts\.google\.[a-z.]+\//i.test(String(url || ''));
@@ -42,7 +46,30 @@ function firefoxKennung(jetzt) {
   return 'Mozilla/5.0 (' + grund + '; rv:' + v + '.0) Gecko/20100101 Firefox/' + v + '.0';
 }
 
-let art = 'firefox';
+let art = 'chrome';
+
+// Echte Chrome-Kennung in der verkürzten Form, die Chrome selbst schickt (156.0.0.0)
+const CHROME_HAUPT = String(process.versions.chrome || '0').split('.')[0];
+const CHROME_VOLL = String(process.versions.chrome || '0.0.0.0');
+function chromeKennung() {
+  const grund = process.platform === 'darwin'
+    ? 'Macintosh; Intel Mac OS X 10_15_7'
+    : process.platform === 'win32' ? 'Windows NT 10.0; Win64; x64' : 'X11; Linux x86_64';
+  return 'Mozilla/5.0 (' + grund + ') AppleWebKit/537.36 (KHTML, like Gecko) Chrome/' + CHROME_HAUPT + '.0.0.0 Safari/537.36';
+}
+const PLATTFORM = process.platform === 'darwin' ? 'macOS' : process.platform === 'win32' ? 'Windows' : 'Linux';
+function chromeMarken(voll) {
+  const v = voll ? CHROME_VOLL : CHROME_HAUPT;
+  return [{ brand: 'Google Chrome', version: v }, { brand: 'Chromium', version: v }, { brand: 'Not_A Brand', version: voll ? '24.0.0.0' : '24' }];
+}
+function chromeMetadaten() {
+  return {
+    brands: chromeMarken(false), fullVersionList: chromeMarken(true), fullVersion: CHROME_VOLL,
+    platform: PLATTFORM,
+    platformVersion: process.platform === 'win32' ? '19.0.0' : process.platform === 'darwin' ? '15.0.0' : '',
+    architecture: process.arch === 'arm64' ? 'arm' : 'x86', bitness: '64', model: '', mobile: false, wow64: false,
+  };
+}
 let geladen = false;
 const datei = () => path.join(app.getPath('userData'), 'google-anmeldung.json');
 
@@ -70,13 +97,20 @@ function aktuelleArt() { lade(); return art; }
 // Kennung (User-Agent) für eine Adresse. normal = die übliche Chrome-Kennung von Glimm.
 function kennungFuer(url, normal) {
   if (!istGoogleAnmeldung(url)) return normal;
-  return aktuelleArt() === 'firefox' ? firefoxKennung() : normal;
+  return aktuelleArt() === 'firefox' ? firefoxKennung() : chromeKennung();
 }
 
 // Für session.webRequest.onBeforeSendHeaders auf accounts.google.*
 function kopfZeilen(kopf, normal) {
   if (aktuelleArt() !== 'firefox') {
-    kopf['User-Agent'] = normal;
+    kopf['User-Agent'] = chromeKennung();
+    const marken = chromeMarken(false).map((m) => '"' + m.brand + '";v="' + m.version + '"').join(', ');
+    Object.keys(kopf).forEach((k) => {
+      if (/^sec-ch-ua$/i.test(k)) kopf[k] = marken;
+      else if (/^sec-ch-ua-platform$/i.test(k)) kopf[k] = '"' + PLATTFORM + '"';
+      else if (/^sec-ch-ua-full-version-list$/i.test(k)) kopf[k] = chromeMarken(true).map((m) => '"' + m.brand + '";v="' + m.version + '"').join(', ');
+    });
+    if (!Object.keys(kopf).some((k) => /^sec-ch-ua$/i.test(k))) kopf['sec-ch-ua'] = marken;
     return kopf;
   }
   kopf['User-Agent'] = firefoxKennung();
@@ -92,8 +126,27 @@ function beobachte(wc, normal) {
   let versucht = [];      // Arten, die in dieser Anmeldung schon abgelehnt wurden
   let gesetzt = null;
   let neuStart = false;   // Neustart läuft schon (did-navigate kommt manchmal doppelt)
+  let emuliert = false;
+  const dbg = wc.debugger;
+  const emulation = (an) => {
+    try {
+      if (an) {
+        if (!emuliert) {
+          if (dbg.isAttached()) return;   // jemand anderes nutzt DevTools: nicht stören
+          dbg.attach('1.3');
+          emuliert = true;
+        }
+        dbg.sendCommand('Emulation.setUserAgentOverride', { userAgent: chromeKennung(), userAgentMetadata: chromeMetadaten() }).catch(() => {});
+      } else if (emuliert) {
+        emuliert = false;
+        dbg.detach();   // hebt die Emulation wieder auf
+      }
+    } catch (e) { if (emuliert) { emuliert = false; try { dbg.detach(); } catch (x) { /* egal */ } } }
+  };
+  dbg.on('detach', () => { emuliert = false; });
   const setze = (url) => {
     const k = kennungFuer(url, normal());
+    emulation(istGoogleAnmeldung(url) && aktuelleArt() === 'chrome');
     if (k === gesetzt) return;
     gesetzt = k;
     try { wc.setUserAgent(k); } catch (e) { /* egal */ }
@@ -129,4 +182,4 @@ function beobachte(wc, normal) {
   return setze;
 }
 
-module.exports = { istGoogleAnmeldung, istAbgelehnt, firefoxKennung, firefoxVersion, kennungFuer, kopfZeilen, beobachte, aktuelleArt };
+module.exports = { chromeKennung, chromeMetadaten, istGoogleAnmeldung, istAbgelehnt, firefoxKennung, firefoxVersion, kennungFuer, kopfZeilen, beobachte, aktuelleArt };
