@@ -21,6 +21,14 @@ module.exports = function (g) {
         g.befehl('design', { wert: d }); await w(1500);
         await foto('start-' + d);
       }
+      // Lichtschein: Maus über Suchfeld/Favoriten bewegen (GLIMM_MAUS="x,y;x,y"), dann weitere Seiten (GLIMM_SEITEN)
+      const maus = (x, y) => g.fenster().webContents.sendInputEvent({ type: 'mouseMove', x, y });
+      for (const [i, p] of (process.env.GLIMM_MAUS || '').split(';').filter(Boolean).entries()) {
+        const [x, y] = p.split(',').map(Number); maus(x - 20, y); await w(100); maus(x, y); await w(1000); await foto('maus-' + i);
+      }
+      for (const n of (process.env.GLIMM_SEITEN || '').split(',').filter(Boolean)) {
+        g.befehl('seite', { name: n }); await w(1500); await foto('seite-' + n);
+      }
       if (process.env.GLIMM_PRUEF) console.log('PRUEF', await g.fenster().webContents.executeJavaScript(process.env.GLIMM_PRUEF));
       console.log('FERTIG');
     } catch (e) { console.log('TESTFEHLER', e && e.stack || e); }

@@ -770,12 +770,46 @@ function novaHorizont() {
   s.setAttribute('class', 'hz-wellen');
   s.innerHTML = '<defs>' + [['#F07040', '#A8341A'], ['#C24A26', '#6E1E10'], ['#86301A', '#3A0F08'], ['#4E160C', '#1C0605']]
     .map((c, i) => '<linearGradient id="hzw' + i + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c[0] + '"/><stop offset="1" stop-color="' + c[1] + '"/></linearGradient>').join('') + '</defs>'
-    + HORIZONT_WELLEN.map((w, i) => '<path class="hz-d hz-' + i + '" d="' + w + 'V260H0Z"/><path class="hz-l hz-' + i + '" d="' + w + 'V260H0Z" fill="url(#hzw' + i + ')"/>').join('');
+    + HORIZONT_WELLEN.map((w, i) => '<g class="hz-g hz-' + i + '"><path class="hz-d hz-' + i + '" d="' + w + 'V260H0Z"/><path class="hz-l hz-' + i + '" d="' + w + 'V260H0Z" fill="url(#hzw' + i + ')"/></g>').join('');
   const teil = (k) => el('i', { klasse: k });
   return el('div', { klasse: 'horizont', 'aria-hidden': 'true' },
     teil('hz-himmel'), teil('hz-schein'), teil('hz-sonne'), s,
-    el('div', { klasse: 'hz-flare' }, teil('hz-bloom'), teil('hz-bloom2'), teil('hz-weich'), teil('hz-streif'), teil('hz-spitze'), teil('hz-spiegel'), teil('hz-geist')));
+    el('div', { klasse: 'hz-flare' }, teil('hz-bloom'), teil('hz-bloom2'), teil('hz-weich'), teil('hz-streif'), teil('hz-spitze'),
+      teil('hz-diag d1'), teil('hz-diag d2'), teil('hz-spiegel'), teil('hz-geist g1'), teil('hz-geist g2'), teil('hz-geist g3'), teil('hz-geist g4')));
 }
+
+// Lichtschein, der der Maus folgt (wie auf der Webseite): auf Milchglas-Flächen ein weicher Glanz unter dem Zeiger,
+// auf der Startseite wandern die Linsenreflexe der Nova leicht mit. Nur ein Frame pro Bewegung, nichts bei „ruhig“.
+(() => {
+  const GLAS = '.karte, .such, .adr, .favk, .nochmal, .kmenue, .esuch, .knopf2';
+  let warte = false, letztes = null;
+  window.addEventListener('pointermove', (e) => {
+    if (warte || e.pointerType !== 'mouse' || document.body.classList.contains('ruhig')) return;
+    warte = true;
+    requestAnimationFrame(() => {
+      warte = false;
+      const ziel = e.target && e.target.closest ? e.target.closest(GLAS) : null;
+      if (letztes && letztes !== ziel) letztes.classList.remove('schein');
+      if (ziel) {
+        const r = ziel.getBoundingClientRect();
+        ziel.style.setProperty('--gx', Math.round(e.clientX - r.left) + 'px');
+        ziel.style.setProperty('--gy', Math.round(e.clientY - r.top) + 'px');
+        ziel.classList.add('schein');
+      }
+      letztes = ziel;
+      const hz = document.querySelector('#start .horizont');
+      if (hz && hz.offsetParent) {
+        const r = hz.getBoundingClientRect();
+        hz.style.setProperty('--mx', ((e.clientX - (r.left + r.width / 2)) / 6).toFixed(1));
+        hz.style.setProperty('--my', ((e.clientY - (r.bottom - 128)) / 6).toFixed(1));
+        const st = hz.parentElement;
+        st.style.setProperty('--lx', Math.round(e.clientX - st.getBoundingClientRect().left) + 'px');
+        st.style.setProperty('--ly', Math.round(e.clientY - st.getBoundingClientRect().top) + 'px');
+      }
+    });
+  }, { passive: true });
+  window.addEventListener('pointerout', (e) => { if (!e.relatedTarget && letztes) { letztes.classList.remove('schein'); letztes = null; } });
+})();
 
 function fokusAdresse() {
   setTimeout(() => {
@@ -2603,13 +2637,14 @@ let laufenderBau = null;
 //   Bühne   5,4 – 8,8 s Funken sammeln sich, Naht öffnet die Bühne, sie teilt sich kurz und wird wieder eins
 //   Start   8,3 – 12,3 sMarke, Überschrift, Gruß, Suche, Favoriten, Uhr, Wetter, Funken-Karten
 function funkenSpruehen(x, y, anzahl, weite) { funken(x, y, anzahl, weite); }
-// Nova (15.12. abends, Nils: „geht mir teilweise noch zu schnell“): alles 1,3-mal so lang. Die CSS-Zeiten
-// der Bau-Blöcke sind mit demselben Faktor gestreckt. Am Anfang explodiert eine Supernova, aus deren Blitz das Zeichen entsteht.
-const BAU_TEMPO = 1.3;
-const BAU = Object.fromEntries(Object.entries({
-  flug: 2700, status: 3000, apps: 3600, zeile: 4200, tabs: 4600, korn: 5400, naht: 5600, ki: 7000, kiLesen: 9000,
-  teilung: 7300, start: 8300, suche: 9600, kiAus: 8400, fertig: 11800, ende: 13100
-}).map(([k, v]) => [k, Math.round(v * BAU_TEMPO)]));
+// Nova baut auf (15.12. abends, Nils: „Die Nova soll unser Zeug aufbauen“): die Nova zündet in der Mitte,
+// zieht mit einem Lichtstrahl den Rahmen der Bühne, schießt Strahlen in Leiste, Adresszeile und Tabs (jedes Teil
+// erscheint, wenn sein Strahl ankommt), sinkt dann an den Horizont, leuchtet die Wellen an, und ihr Licht steigt
+// über die Startseite nach oben. Die CSS-Zeiten stehen im Block „Nova baut auf“ am Ende von app.css.
+const BAU = {
+  status: 3400, apps: 5000, zeile: 6400, tabs: 7600, ki: 8400, sinken: 8600, horizont: 10400, kiLesen: 10200,
+  start: 11200, suche: 11700, kiAus: 9000, fertig: 14400, ende: 15600
+};
 // Eine Kurve für alles, was sich bewegt (Flug, Naht, Teilung), eine für alles, was sich einblendet
 const BAU_FAHRT = 'cubic-bezier(.65, 0, .35, 1)';
 const BAU_WEICH = 'cubic-bezier(.22, 1, .36, 1)';
@@ -2636,8 +2671,8 @@ function spieleAufbau() {
   const ueberschrift = document.querySelector('#start h1');
   const ueberText = ueberschrift ? ueberschrift.textContent : '';
   if (ueberschrift) ueberschrift.replaceChildren(...[...ueberText].map((c, j) => el('span', { klasse: 'bauzeichen', text: c, stil: { '--j': j } })));
-  // Supernova: ein Funke zieht sich zusammen, explodiert (Blitz, Bloom, Strahlen, Druckwellen, Linsenreflexe,
-  // Splitter), der Lichtstreifen läuft über die ganze Breite, aus dem Blitz entsteht das Zeichen
+  // Supernova: ein Funke zieht sich zusammen und zündet (Bloom, Strahlen, Druckwellen, Splitter). Das Licht liegt
+  // in einer eigenen Ebene über allem, damit die Nova bleiben kann, wenn der dunkle Vorhang schon weg ist.
   const t = (k) => el('i', { klasse: k });
   const splitter = el('div', { klasse: 'bn-splitter' }, ...Array.from({ length: 14 }, (_, n) => {
     const w = (n / 14) * Math.PI * 2 + 0.12, r = 260 + (n % 3) * 90;
@@ -2648,13 +2683,14 @@ function spieleAufbau() {
     return i;
   }));
   const strahlen = el('div', { klasse: 'bn-strahlen' }, ...Array.from({ length: 8 }, (_, n) => { const i = el('i'); i.style.setProperty('--n', n); return i; }));
-  const vorhang = el('div', { id: 'bau' },
-    el('div', { klasse: 'bau-nova', 'aria-hidden': 'true' }, t('bn-licht'), t('bn-bloom'), t('bn-welle bn-w1'), t('bn-welle bn-w2'), t('bn-welle bn-w3'),
-      splitter, strahlen, t('bn-spitze'), t('bn-weich'), t('bn-streif'),
-      t('bn-geist bn-g1'), t('bn-geist bn-g2'), t('bn-geist bn-g3'), t('bn-geist bn-g4'), t('bn-geist bn-g5'), t('bn-kern')),
-    logo(120, false, true));
-  const status = el('div', { id: 'baustatus' }, el('i'), el('span', { text: 'Rahmen wird aufgestellt' }), el('small', { text: 'Klick überspringt' }));
-  document.body.append(vorhang, status);
+  const vorhang = el('div', { id: 'bau' });
+  const stern = el('div', { klasse: 'bl-stern' }, t('bl-bloom'), t('bl-streif'), t('bl-spitze'), t('bl-kern'));
+  const licht = el('div', { id: 'baulicht', 'aria-hidden': 'true' },
+    el('div', { klasse: 'bau-nova' }, t('bn-licht'), t('bn-bloom'), t('bn-welle bn-w1'), t('bn-welle bn-w2'), t('bn-welle bn-w3'),
+      splitter, strahlen, t('bn-spitze'), t('bn-weich'), t('bn-streif'), t('bn-geist bn-g1'), t('bn-geist bn-g4'), t('bn-kern')),
+    stern);
+  const status = el('div', { id: 'baustatus' }, el('i'), el('span', { text: 'Die Nova zündet' }), el('small', { text: 'Klick überspringt' }));
+  document.body.append(vorhang, licht, status);
   document.body.classList.add('aufbau');
   const uhren = [];
   const spaeter = (ms, fn) => uhren.push(setTimeout(fn, ms));
@@ -2663,32 +2699,65 @@ function spieleAufbau() {
   const mitte = (e) => { const r = e && e.getBoundingClientRect(); return r && r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; };
 
   // Statuszeile: ein Satz je Abschnitt, nie schneller als die Teile selbst
-  [[BAU.status, 'Rahmen wird aufgestellt'], [BAU.apps, 'Leiste und Apps ziehen ein'], [BAU.zeile, 'Adresszeile wird verlegt'], [BAU.tabs + 300, 'Tabs werden eingehängt'],
-    [BAU.korn, teile.funkenK.hidden ? '' : 'Funken werden gesammelt'], [BAU.naht + 200, 'Bühne wird aufgezogen'], [BAU.ki, mitKi ? 'KI-Seite fährt herein' : ''],
-    [BAU.teilung + 200, 'Ansicht wird geteilt'], [BAU.start, 'Startseite wird eingerichtet'], [BAU.fertig, 'Fertig ✦']]
-    .filter(([, t]) => t).forEach(([ms, t]) => spaeter(ms, () => status.children[1].replaceWith(el('span', { text: t }))));
+  [[BAU.status, 'Die Nova zieht den Rahmen'], [BAU.apps, 'Leiste und Apps entstehen'], [BAU.zeile, 'Adresszeile wird gelegt'], [BAU.tabs, 'Tabs werden eingehängt'],
+    [BAU.sinken, 'Die Nova geht am Horizont auf'], [BAU.start, 'Ihr Licht baut die Startseite'], [BAU.fertig, 'Fertig ✦']]
+    .forEach(([ms, t]) => spaeter(ms, () => status.children[1].replaceWith(el('span', { text: t }))));
 
-  // Kohle: fliegt ohne Umweg in die Leiste und wird dort zum Startknopf
-  const grosse = vorhang.querySelector('.flamme');
-  if (grosse && heimZiel && heimZiel.width) {
-    spaeter(BAU.flug, () => {
-      const von = grosse.getBoundingClientRect();
-      const flieger = grosse.cloneNode(true);
-      flieger.classList.remove('zeichnen');
-      flieger.classList.add('flieger');
-      Object.assign(flieger.style, { position: 'fixed', left: von.left + 'px', top: von.top + 'px', width: von.width + 'px', height: von.height + 'px', zIndex: '215', margin: '0', pointerEvents: 'none' });
-      document.body.append(flieger);
-      grosse.style.visibility = 'hidden';
-      const dx = heimZiel.left + heimZiel.width / 2 - (von.left + von.width / 2);
-      const dy = heimZiel.top + heimZiel.height / 2 - (von.top + von.height / 2);
-      const k = heimZiel.width / von.width;
-      flieger.animate([
-        { transform: 'none' },
-        { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(' + k + ')' }
-      ], { duration: 1400, easing: BAU_FAHRT, fill: 'forwards' }).onfinish = () => {
-        funken(heimZiel.left + heimZiel.width / 2, heimZiel.top + heimZiel.height / 2, 12, 46);
-        flieger.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, easing: 'ease-out', fill: 'forwards' }).onfinish = () => flieger.remove();
-      };
+  // Wo die Nova steht: erst in der Mitte des Fensters, später auf der Kimm des Horizonts (128 px über dem Boden der Bühne)
+  const nx = innerWidth / 2, ny = innerHeight / 2;
+  const hx = inhaltZiel.left + inhaltZiel.width / 2, hy = inhaltZiel.bottom - 128;
+  Object.assign(stern.style, { left: nx + 'px', top: ny + 'px' });
+  spaeter(BAU.sinken, () => {
+    stern.animate([{ transform: 'none' }, { transform: 'translate(' + (hx - nx) + 'px, ' + (hy - ny) + 'px) scale(.9)' }],
+      { duration: BAU.horizont - BAU.sinken, easing: BAU_FAHRT, fill: 'forwards' });
+  });
+
+  // Lichtstrahl von der Nova zu einem Punkt; am Ziel sprühen ein paar Funken
+  const strahl = (x, y, ziel, mitFunken) => {
+    const dx = ziel[0] - x, dy = ziel[1] - y, lang = Math.hypot(dx, dy);
+    if (lang < 20) return;
+    const s = el('i', { klasse: 'bl-strahl' });
+    Object.assign(s.style, { left: x + 'px', top: y + 'px', width: lang + 'px', transform: 'rotate(' + Math.atan2(dy, dx) + 'rad)' });
+    licht.append(s);
+    s.animate([{ clipPath: 'inset(0 100% 0 0)', opacity: 1 }, { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: 0.45 }, { clipPath: 'inset(0 0 0 100%)', opacity: 0.2 }],
+      { duration: 620, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'forwards' }).onfinish = () => s.remove();
+    if (mitFunken) setTimeout(() => funken(ziel[0], ziel[1], 6, 24), 280);
+  };
+  // Jedes Teil bekommt seinen Strahl genau dann, wenn seine eigene Einblendung (app.css) beginnt
+  const beginn = (e) => {
+    const zeiten = e.getAnimations().filter((a) => a.animationName && a.effect).map((a) => a.effect.getTiming().delay);
+    return zeiten.length ? Math.min(...zeiten) : null;
+  };
+  const sichtbar = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && !e.closest('[hidden]'); };
+  [['#apps .heim', true], ['#apps .neutab, #apps .app', false], ['#zeile > .adr', true], ['#zeile > :not(.adr)', false], ['.tabs .tab', true], ['#ki', true]]
+    .forEach(([auswahl, mitFunken]) => document.querySelectorAll(auswahl).forEach((e) => {
+      if (!sichtbar(e)) return;
+      const ab = beginn(e);
+      if (ab == null || ab > BAU.sinken) return;
+      const m = mitte(e);
+      const ziel = auswahl === '#zeile > .adr' ? [e.getBoundingClientRect().left + 20, m[1]] : m;
+      spaeter(Math.max(0, ab - 280), () => strahl(nx, ny, ziel, mitFunken));
+    }));
+  // Der Rahmen: ein Strahl nach oben, von dort zeichnen zwei Lichtlinien die Bühne nach links und rechts herum
+  if (inhaltZiel.width) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const { left: l, top: o, right: r, bottom: u } = inhaltZiel;
+    const k = 18, mx = l + inhaltZiel.width / 2;
+    const rahmen = document.createElementNS(ns, 'svg');
+    rahmen.setAttribute('class', 'bl-rahmen');
+    rahmen.setAttribute('width', innerWidth); rahmen.setAttribute('height', innerHeight);
+    rahmen.innerHTML = ['M' + mx + ' ' + o + 'H' + (r - k) + 'Q' + r + ' ' + o + ' ' + r + ' ' + (o + k) + 'V' + (u - k) + 'Q' + r + ' ' + u + ' ' + (r - k) + ' ' + u + 'H' + mx,
+      'M' + mx + ' ' + o + 'H' + (l + k) + 'Q' + l + ' ' + o + ' ' + l + ' ' + (o + k) + 'V' + (u - k) + 'Q' + l + ' ' + u + ' ' + (l + k) + ' ' + u + 'H' + mx]
+      .map((d) => '<path d="' + d + '" pathLength="1"/>').join('');
+    licht.append(rahmen);
+    spaeter(2300, () => strahl(nx, ny, [mx, o], true));
+    // Wenn die Nova auf der Kimm sitzt, steigt ihr Licht als weiches Band über die Bühne nach oben
+    spaeter(BAU.horizont + 300, () => {
+      const band = el('i', { klasse: 'bl-band' });
+      Object.assign(band.style, { left: l + 'px', width: inhaltZiel.width + 'px', top: hy - 90 + 'px' });
+      licht.append(band);
+      band.animate([{ transform: 'none', opacity: 0 }, { opacity: 1, offset: 0.12 }, { transform: 'translateY(' + (o - hy + 40) + 'px)', opacity: 0 }],
+        { duration: 3200, easing: 'cubic-bezier(.35, .1, .3, 1)', fill: 'forwards' });
     });
   }
 
@@ -2736,47 +2805,6 @@ function spieleAufbau() {
     });
   }
 
-  // Funken: drei Funken springen aus Kohle, Adresszeile und Tab in einem ruhigen Bogen in die Sammlung
-  if (!teile.funkenK.hidden) spaeter(BAU.korn, () => {
-    const ziel = mitte(teile.funkenK.querySelector('.funkenbild'));
-    if (!ziel) return;
-    const quellen = [document.querySelector('#apps .heim .flamme'), document.querySelector('#zeile > .adr'), document.querySelector('.tabs .tab')].map(mitte).filter(Boolean);
-    quellen.forEach(([sx, sy], i) => setTimeout(() => {
-      const korn = el('i', { klasse: 'funkenkorn' });
-      Object.assign(korn.style, { left: sx - 5 + 'px', top: sy - 5 + 'px' });
-      document.body.append(korn);
-      const dx = ziel[0] - sx, dy = ziel[1] - sy;
-      korn.animate([
-        { transform: 'translate(0, 0) scale(.4)', opacity: 0 },
-        { transform: 'translate(' + dx * 0.45 + 'px, ' + (dy * 0.45 - 40 - i * 10) + 'px) scale(1)', opacity: 1, offset: 0.45 },
-        { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.7)', opacity: 1 }
-      ], { duration: 950, easing: BAU_FAHRT, fill: 'forwards' }).onfinish = () => { korn.remove(); if (i === quellen.length - 1) funkenLodern(); };
-    }, i * 180));
-  });
-
-  // Bühne: eine glühende Naht zieht sich quer durch, dann öffnet sich der Bereich nach oben und unten
-  if (inhaltZiel.width) {
-    const naht = el('div', { klasse: 'baunaht' });
-    Object.assign(naht.style, { left: inhaltZiel.left + 'px', top: inhaltZiel.top + 'px', width: inhaltZiel.width + 'px', height: inhaltZiel.height + 'px' });
-    const oben = el('i'), unten = el('i');
-    naht.append(oben, unten);
-    spaeter(BAU.naht, () => {
-      document.body.append(naht);
-      const h = inhaltZiel.height / 2;
-      const my = inhaltZiel.top + h;
-      // je ein Funke läuft mit den Enden der Naht nach außen
-      [0, 1].forEach((k) => setTimeout(() => {
-        funken(inhaltZiel.left + inhaltZiel.width * (k ? 0.08 : 0.42), my, 4, 22);
-        funken(inhaltZiel.left + inhaltZiel.width * (k ? 0.92 : 0.58), my, 4, 22);
-      }, k * 320));
-      [oben, unten].forEach((linie, n) => {
-        linie.animate([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 600, easing: BAU_FAHRT, fill: 'forwards' });
-        linie.animate([{ transform: 'scaleX(1) translateY(0)', opacity: 1 }, { transform: 'scaleX(1) translateY(' + (n ? h : -h) + 'px)', opacity: 1, offset: 0.85 }, { transform: 'scaleX(1) translateY(' + (n ? h : -h) + 'px)', opacity: 0 }],
-          { duration: 1100, delay: 600, easing: BAU_FAHRT, fill: 'forwards' }).onfinish = () => naht.remove();
-      });
-    });
-  }
-
   // KI-Seite offen: sie fährt nach der Bühne herein, an ihrer Kante glimmt es kurz
   if (mitKi) {
     spaeter(BAU.ki + 1100, () => {
@@ -2810,24 +2838,6 @@ function spieleAufbau() {
     spaeter(BAU.kiAus + 600, () => sende('kiBau', { an: false }));
   }
 
-  // Geteilte Ansicht: auf der frisch geöffneten Bühne zieht sich eine Naht senkrecht durch, zwei Seiten
-  // zeichnen sich ab und verschmelzen wieder zu einer – der Teilen-Knopf glimmt dabei auf
-  if (inhaltZiel.width) spaeter(BAU.teilung, () => {
-    const t = el('div', { klasse: 'bauteilung' }, el('b'), el('i'), el('b'));
-    Object.assign(t.style, { left: inhaltZiel.left + 'px', top: inhaltZiel.top + 'px', width: inhaltZiel.width + 'px', height: inhaltZiel.height + 'px' });
-    document.body.append(t);
-    t.querySelector('i').animate([{ transform: 'scaleY(0)' }, { transform: 'scaleY(1)' }], { duration: 650, easing: BAU_FAHRT, fill: 'forwards' });
-    t.querySelectorAll('b').forEach((seite, n) => seite.animate([
-      { opacity: 0, transform: 'translateX(' + (n ? -10 : 10) + 'px)' },
-      { opacity: 1, transform: 'none' }
-    ], { duration: 600, delay: 300, easing: BAU_WEICH, fill: 'forwards' }));
-    t.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 500, delay: 1050, easing: 'ease-in-out', fill: 'forwards' }).onfinish = () => t.remove();
-    setTimeout(() => {
-      const m = mitte(teile.teilenK);
-      if (m && !teile.teilenK.hidden) funken(m[0], m[1], 6, 24);
-    }, 1100);
-  });
-
   // Startseite: Marke und Schriftzug zeichnen sich, wenn die Bühne frei ist
   spaeter(BAU.start, () => {
     // Kohle zeichnet sich etwas zügiger als im Vorhang, die Buchstaben folgen gleich danach
@@ -2849,7 +2859,7 @@ function spieleAufbau() {
     document.removeEventListener('mousedown', ueberspringe, true);
     document.removeEventListener('keydown', ueberspringe, true);
     document.body.classList.remove('aufbau');
-    vorhang.remove(); status.remove();
+    vorhang.remove(); licht.remove(); status.remove();
     document.querySelectorAll('.funke, .baunaht, .bauteilung, .flamme.flieger, .kiorbit, .funkenkorn').forEach((x) => x.remove());
     if (mitKi) sende('kiBau', { an: false });
     if (ueberschrift) ueberschrift.textContent = ueberText;
