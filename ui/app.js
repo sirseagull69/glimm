@@ -2700,7 +2700,7 @@ function spieleAufbau() {
   const mitte = (e) => { const r = e && e.getBoundingClientRect(); return r && r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; };
 
   // Statuszeile: ein Satz je Abschnitt, nie schneller als die Teile selbst
-  [[BAU.status, 'Die Nova zieht den Rahmen'], [BAU.apps, 'Leiste und Apps entstehen'], [BAU.zeile, 'Adresszeile wird gelegt'], [BAU.tabs, 'Tabs werden eingehängt'],
+  [[BAU.status, 'Die Nova zieht den Rahmen'], [5000, 'Ihr Licht baut Leiste, Adresszeile und Tabs'],
     [BAU.sinken, 'Die Nova geht am Horizont auf'], [BAU.start, 'Ihr Licht baut die Startseite'], [BAU.fertig, 'Fertig ✦']]
     .forEach(([ms, t]) => spaeter(ms, () => status.children[1].replaceWith(el('span', { text: t }))));
 
@@ -2714,46 +2714,56 @@ function spieleAufbau() {
       { duration: BAU.horizont - BAU.sinken, easing: BAU_FAHRT, fill: 'forwards' });
   });
 
-  // Lichtstrahl von der Nova zu einem Punkt; am Ziel sprühen ein paar Funken
-  const strahl = (x, y, ziel, mitFunken) => {
-    const dx = ziel[0] - x, dy = ziel[1] - y, lang = Math.hypot(dx, dy);
-    if (lang < 20) return;
-    const s = el('i', { klasse: 'bl-strahl' });
-    Object.assign(s.style, { left: x + 'px', top: y + 'px', width: lang + 'px', transform: 'rotate(' + Math.atan2(dy, dx) + 'rad)' });
-    licht.append(s);
-    s.animate([{ clipPath: 'inset(0 100% 0 0)', opacity: 0 }, { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: 0.5 }, { clipPath: 'inset(0 0 0 0)', opacity: 0.8, offset: 0.65 }, { clipPath: 'inset(0 0 0 100%)', opacity: 0 }],
-      { duration: 1900, easing: 'cubic-bezier(.45, 0, .3, 1)', fill: 'forwards' }).onfinish = () => s.remove();
-    if (mitFunken) setTimeout(() => funken(ziel[0], ziel[1], 3, 18), 950);
+  // Lichtwelle statt Strahlen (Nils: „Strahlen aus der Mitte passen nicht ganz“): von der Nova breitet sich ein weicher
+  // Lichtring langsam aus. Jedes Teil der Oberfläche entsteht genau dann, wenn der Ring es erreicht – nah an der Nova
+  // zuerst, die Ecken zuletzt. Dazu wird die Startzeit seiner Einblendung (app.css) nach dem Abstand neu gesetzt.
+  const WELLE_AB = 5000, WELLE_TEMPO = 0.24; // ms, px pro ms
+  const abstand = (e, nah) => {
+    const r = e.getBoundingClientRect();
+    if (!r.width) return null;
+    const x = nah ? Math.max(r.left, Math.min(nx, r.right)) : r.left + r.width / 2;
+    const y = nah ? Math.max(r.top, Math.min(ny, r.bottom)) : r.top + r.height / 2;
+    return Math.hypot(x - nx, y - ny);
   };
-  // Jedes Teil bekommt seinen Strahl genau dann, wenn seine eigene Einblendung (app.css) beginnt
-  const beginn = (e) => {
-    const zeiten = e.getAnimations().filter((a) => a.animationName && a.effect).map((a) => a.effect.getTiming().delay);
-    return zeiten.length ? Math.min(...zeiten) : null;
-  };
-  const sichtbar = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && !e.closest('[hidden]'); };
-  // Ruhig (Nils: „schießt viel zu krass“): nur ein sanfter Lichtfaden je großem Teil, der Rest folgt von selbst
-  [['#apps .heim', true], ['#zeile > .adr', true], ['.tabs .tab', true], ['#ki', true]]
-    .forEach(([auswahl, mitFunken]) => [...document.querySelectorAll(auswahl)].filter(sichtbar).slice(0, 1).forEach((e) => {
-      if (!sichtbar(e)) return;
-      const ab = beginn(e);
-      if (ab == null || ab > BAU.sinken) return;
-      const m = mitte(e);
-      const ziel = auswahl === '#zeile > .adr' ? [e.getBoundingClientRect().left + 20, m[1]] : m;
-      spaeter(Math.max(0, ab - 900), () => strahl(nx, ny, ziel, mitFunken));
+  const einsatz = new Map();
+  [['#leiste, #apps, #zeile, #ki', true],
+    ['.tabs .tab, #apps .heim, #apps .neutab, #apps .app, #apps .heimwort, .aueber, #zeile > *, .adr .adrki, .adr .stern, .erwleiste > *, .funkenk, .teilenk, .ki-wahl, .ki-knoepfe > *, .ki-anleitung', false]]
+    .forEach(([auswahl, nah]) => document.querySelectorAll(auswahl).forEach((e) => {
+      const d = abstand(e, nah);
+      const anis = e.getAnimations().filter((a) => a.animationName && a.effect && a.effect.getTiming().iterations !== Infinity);
+      if (d == null || !anis.length) return;
+      const alt = Math.min(...anis.map((a) => a.effect.getTiming().delay));
+      const neuAb = WELLE_AB + d / WELLE_TEMPO + (nah ? 0 : 120);
+      anis.forEach((a) => a.effect.updateTiming({ delay: neuAb + (a.effect.getTiming().delay - alt) }));
+      einsatz.set(e, neuAb);
     }));
-  // Der Rahmen: ein Strahl nach oben, von dort zeichnen zwei Lichtlinien die Bühne nach links und rechts herum
+  const weit = Math.max(...[[0, 0], [innerWidth, 0], [0, innerHeight], [innerWidth, innerHeight]].map(([x, y]) => Math.hypot(x - nx, y - ny)));
+  [0, 1].forEach((n) => {
+    const ring = el('i', { klasse: 'bl-ring' + (n ? ' zwei' : '') });
+    Object.assign(ring.style, { left: nx - weit + 'px', top: ny - weit + 'px', width: weit * 2 + 'px', height: weit * 2 + 'px' });
+    licht.append(ring);
+    ring.animate([{ transform: 'scale(0)', opacity: 0 }, { opacity: 1, offset: 0.06 }, { opacity: 0.8, offset: 0.7 }, { transform: 'scale(1)', opacity: 0 }],
+      { duration: weit / WELLE_TEMPO, delay: WELLE_AB + n * 260, easing: 'linear', fill: 'both' });
+  });
+  // Die Nova atmet einmal auf, wenn sie die Welle losschickt
+  spaeter(WELLE_AB - 200, () => stern.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }], { duration: 900, easing: 'ease-in-out' }));
+
+  // Der Rahmen: der Lichtstreifen der Nova trifft links und rechts auf den Rand, von dort wachsen die Linien nach oben
+  // und unten und schließen sich in der Mitte
   if (inhaltZiel.width) {
     const ns = 'http://www.w3.org/2000/svg';
     const { left: l, top: o, right: r, bottom: u } = inhaltZiel;
-    const k = 18, mx = l + inhaltZiel.width / 2;
+    const k = 18, mx = l + inhaltZiel.width / 2, my = Math.max(o + k, Math.min(ny, u - k));
     const rahmen = document.createElementNS(ns, 'svg');
     rahmen.setAttribute('class', 'bl-rahmen');
     rahmen.setAttribute('width', innerWidth); rahmen.setAttribute('height', innerHeight);
-    rahmen.innerHTML = ['M' + mx + ' ' + o + 'H' + (r - k) + 'Q' + r + ' ' + o + ' ' + r + ' ' + (o + k) + 'V' + (u - k) + 'Q' + r + ' ' + u + ' ' + (r - k) + ' ' + u + 'H' + mx,
-      'M' + mx + ' ' + o + 'H' + (l + k) + 'Q' + l + ' ' + o + ' ' + l + ' ' + (o + k) + 'V' + (u - k) + 'Q' + l + ' ' + u + ' ' + (l + k) + ' ' + u + 'H' + mx]
+    rahmen.innerHTML = [
+      'M' + r + ' ' + my + 'V' + (o + k) + 'Q' + r + ' ' + o + ' ' + (r - k) + ' ' + o + 'H' + mx,
+      'M' + r + ' ' + my + 'V' + (u - k) + 'Q' + r + ' ' + u + ' ' + (r - k) + ' ' + u + 'H' + mx,
+      'M' + l + ' ' + my + 'V' + (o + k) + 'Q' + l + ' ' + o + ' ' + (l + k) + ' ' + o + 'H' + mx,
+      'M' + l + ' ' + my + 'V' + (u - k) + 'Q' + l + ' ' + u + ' ' + (l + k) + ' ' + u + 'H' + mx]
       .map((d) => '<path d="' + d + '" pathLength="1"/>').join('');
     licht.append(rahmen);
-    spaeter(1900, () => strahl(nx, ny, [mx, o], false));
     // Wenn die Nova auf der Kimm sitzt, steigt ihr Licht als weiches Band über die Bühne nach oben
     spaeter(BAU.horizont + 300, () => {
       const band = el('i', { klasse: 'bl-band' });
@@ -2764,48 +2774,13 @@ function spieleAufbau() {
     });
   }
 
-  // Adresszeile: einmal ein Hauch Funken, wenn sie liegt; ihr Platzhalter tippt sich
-  spaeter(BAU.zeile + 700, () => { const m = mitte(document.querySelector('#zeile > .adr')); if (m) funken(m[0], m[1], 8, 30); });
+  // Adresszeile: ihr Platzhalter tippt sich, sobald die Welle sie erreicht hat
   const eingabe = document.querySelector('.adr input');
   if (eingabe) {
     const satz = eingabe.placeholder;
+    const ab = (einsatz.get(document.querySelector('#zeile > .adr')) || BAU.zeile) + 400;
     eingabe.placeholder = '';
-    [...satz].forEach((_, i) => spaeter(BAU.zeile + 500 + i * 30, () => { eingabe.placeholder = satz.slice(0, i + 1); }));
-  }
-
-  // KI: die Logos aller KIs kreisen einmal ruhig um den KI-Knopf und werden hineingezogen
-  const kiKnopf = teile.kiKnopf;
-  if (kiKnopf && !kiKnopf.hidden && z && z.ki) {
-    const i = Number(kiKnopf.style.getPropertyValue('--i')) || 0;
-    spaeter(BAU.zeile + i * 90 + 500, () => {
-      const r = kiKnopf.getBoundingClientRect();
-      if (!r.width) return;
-      const cx = r.left + 22, cy = r.top + r.height / 2;
-      const liste = z.ki.liste.filter((x) => z.ki.einst.zeigen.includes(x.id));
-      const n = liste.length;
-      const dauer = 1900;
-      liste.forEach((x, j) => {
-        const stein = el('i', { klasse: 'kiorbit' }, kiLogo(x, 16));
-        Object.assign(stein.style, { left: cx + 'px', top: cy + 'px' });
-        document.body.append(stein);
-        const start = (Math.PI * 2 * j) / n - Math.PI / 2;
-        const bahn = [];
-        for (let t = 0; t <= 24; t++) {
-          const p = t / 24;
-          const w = start + p * Math.PI * 1.2;
-          // weich aufgehen, kreisen, weich einsaugen
-          const rad = p < 0.3 ? 56 * (1 - Math.pow(1 - p / 0.3, 3)) : (p > 0.65 ? 56 * (1 - Math.pow((p - 0.65) / 0.35, 2)) : 56);
-          const sk = p < 0.3 ? 0.5 + p / 0.3 * 0.5 : (p > 0.8 ? Math.max(0.3, 1 - (p - 0.8) * 3.5) : 1);
-          const op = p < 0.15 ? p / 0.15 : (p > 0.88 ? Math.max(0, (1 - p) / 0.12) : 1);
-          bahn.push({ transform: 'translate(' + (Math.cos(w) * rad * 1.35).toFixed(1) + 'px, ' + (Math.sin(w) * rad * 0.75).toFixed(1) + 'px) scale(' + sk.toFixed(2) + ')', opacity: op.toFixed(2) });
-        }
-        stein.animate(bahn, { duration: dauer, delay: j * 50, easing: 'linear', fill: 'both' }).onfinish = () => stein.remove();
-      });
-      setTimeout(() => {
-        funken(cx, cy, 10, 34);
-        kiKnopf.classList.remove('kiglut'); void kiKnopf.offsetWidth; kiKnopf.classList.add('kiglut');
-      }, dauer + n * 50 - 200);
-    });
+    [...satz].forEach((_, i) => spaeter(ab + i * 30, () => { eingabe.placeholder = satz.slice(0, i + 1); }));
   }
 
   // KI-Seite offen: sie fährt nach der Bühne herein, an ihrer Kante glimmt es kurz
