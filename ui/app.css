@@ -703,6 +703,29 @@ body.d-eigen.eg-hell {
   --at: color-mix(in srgb, var(--a) 68%, #000000); --a2t: color-mix(in srgb, var(--a2) 68%, #000000); --kern: color-mix(in srgb, var(--a) 70%, #FFFFFF);
 }
 
+/* Bühne, Suchfeld, Glut und Kacheln für alle übrigen Designs aus ihren eigenen Farben
+   (sonst erben sie über :root die Werte von Dunkel – helle Designs hätten eine dunkle Bühne). */
+body:not(.d-dunkel, .d-hell) {
+  --buehne: color-mix(in srgb, var(--grund) 45%, var(--flaeche));
+  --feld: color-mix(in srgb, var(--text) 5%, transparent);
+  --glut1: color-mix(in srgb, var(--a) 16%, transparent);
+  --glut2: color-mix(in srgb, var(--a2) 13%, transparent);
+  --korn: .05;
+  --sch-buehne: 0 20px 50px rgba(0, 0, 0, .45);
+  --sch-suche: 0 16px 40px rgba(0, 0, 0, .35);
+  --kachel: color-mix(in srgb, var(--text) 5%, transparent);
+}
+body.d-sand, body.d-nebel, body.d-rose, body.d-eigen.eg-hell {
+  --buehne: color-mix(in srgb, var(--grund) 65%, #FFFFFF);
+  --feld: rgba(255, 255, 255, .85);
+  --glut1: color-mix(in srgb, var(--a) 14%, transparent);
+  --glut2: color-mix(in srgb, var(--a2) 16%, transparent);
+  --korn: .03;
+  --sch-buehne: 0 20px 50px var(--schatten);
+  --sch-suche: 0 16px 40px color-mix(in srgb, var(--schatten) 75%, transparent);
+  --kachel: rgba(255, 255, 255, .75);
+}
+
 /* ---------- Überschriften und Marken in Outfit ---------- */
 h1, h2, h3, .marke, .pille, .knopf, .knopf2, .lbl, .dk span { font-family: var(--schrift-kopf); }
 
@@ -1512,7 +1535,7 @@ body.aufbau .funkenk { animation: baupopp 0.81s 9.32s var(--weich) both; }
    Gleiche Rundungen überall: Knöpfe/Felder 12px, Kacheln 16px, Bühne 18px.
    Maße passen zu main.js (OBEN 100 = Tableiste 46 + Adresszeile 54, LINKS 64, RAND 12).
    Farben nur über Variablen; --buehne, --feld, --glut1/2, --korn, --kachel setzen Dunkel und Hell,
-   alle anderen Designs fallen auf ihre bisherigen Flächen zurück. */
+   alle anderen Designs leiten sie aus ihren eigenen Farben ab (Block nach body.d-eigen.eg-hell). */
 .ic { stroke-width: 1.7; }
 .pille, .knopf, .knopf2 { font-family: var(--schrift); }
 .ib { border-radius: var(--r5); }
