@@ -773,7 +773,7 @@ function novaHorizont() {
     + HORIZONT_WELLEN.map((w, i) => '<g class="hz-g hz-' + i + '"><path class="hz-d hz-' + i + '" d="' + w + 'V260H0Z"/><path class="hz-l hz-' + i + '" d="' + w + 'V260H0Z" fill="url(#hzw' + i + ')"/></g>').join('');
   const teil = (k) => el('i', { klasse: k });
   return el('div', { klasse: 'horizont', 'aria-hidden': 'true' },
-    teil('hz-himmel'), teil('hz-schein'), teil('hz-sonne'), s,
+    teil('hz-himmel'), teil('hz-glanz'), ...[1, 2, 3, 4, 5, 6].map((n) => teil('hz-stern s' + n)), teil('hz-schein'), teil('hz-sonne'), s,
     el('div', { klasse: 'hz-flare' }, teil('hz-bloom'), teil('hz-bloom2'), teil('hz-weich'), teil('hz-streif'), teil('hz-spitze'),
       teil('hz-diag d1'), teil('hz-diag d2'), teil('hz-spiegel'), teil('hz-geist g1'), teil('hz-geist g2'), teil('hz-geist g3'), teil('hz-geist g4')));
 }
@@ -801,7 +801,8 @@ function novaHorizont() {
       if (hz && hz.offsetParent) {
         const r = hz.getBoundingClientRect();
         hz.style.setProperty('--mx', ((e.clientX - (r.left + r.width / 2)) / 6).toFixed(1));
-        hz.style.setProperty('--my', ((e.clientY - (r.bottom - 128)) / 6).toFixed(1));
+        const fl = hz.querySelector('.hz-flare').getBoundingClientRect();
+        hz.style.setProperty('--my', ((e.clientY - fl.top) / 6).toFixed(1));
         const st = hz.parentElement;
         st.style.setProperty('--lx', Math.round(e.clientX - st.getBoundingClientRect().left) + 'px');
         st.style.setProperty('--ly', Math.round(e.clientY - st.getBoundingClientRect().top) + 'px');
@@ -2642,8 +2643,8 @@ function funkenSpruehen(x, y, anzahl, weite) { funken(x, y, anzahl, weite); }
 // erscheint, wenn sein Strahl ankommt), sinkt dann an den Horizont, leuchtet die Wellen an, und ihr Licht steigt
 // über die Startseite nach oben. Die CSS-Zeiten stehen im Block „Nova baut auf“ am Ende von app.css.
 const BAU = {
-  status: 3400, apps: 5000, zeile: 6400, tabs: 7600, ki: 8400, sinken: 8600, horizont: 10400, kiLesen: 10200,
-  start: 11200, suche: 11700, kiAus: 9000, fertig: 14400, ende: 15600
+  status: 3640, apps: 5720, zeile: 7540, tabs: 9100, ki: 10140, sinken: 10400, horizont: 12740, kiLesen: 12480,
+  start: 13780, suche: 14430, kiAus: 10920, fertig: 17940, ende: 19500
 };
 // Eine Kurve für alles, was sich bewegt (Flug, Naht, Teilung), eine für alles, was sich einblendet
 const BAU_FAHRT = 'cubic-bezier(.65, 0, .35, 1)';
@@ -2705,7 +2706,8 @@ function spieleAufbau() {
 
   // Wo die Nova steht: erst in der Mitte des Fensters, später auf der Kimm des Horizonts (128 px über dem Boden der Bühne)
   const nx = innerWidth / 2, ny = innerHeight / 2;
-  const hx = inhaltZiel.left + inhaltZiel.width / 2, hy = inhaltZiel.bottom - 128;
+  const kimm = document.querySelector('#start .hz-flare');
+  const hx = inhaltZiel.left + inhaltZiel.width / 2, hy = kimm && kimm.getBoundingClientRect().height === 0 && kimm.getBoundingClientRect().top > 0 ? kimm.getBoundingClientRect().top : inhaltZiel.bottom - 128;
   Object.assign(stern.style, { left: nx + 'px', top: ny + 'px' });
   spaeter(BAU.sinken, () => {
     stern.animate([{ transform: 'none' }, { transform: 'translate(' + (hx - nx) + 'px, ' + (hy - ny) + 'px) scale(.9)' }],
@@ -2719,9 +2721,9 @@ function spieleAufbau() {
     const s = el('i', { klasse: 'bl-strahl' });
     Object.assign(s.style, { left: x + 'px', top: y + 'px', width: lang + 'px', transform: 'rotate(' + Math.atan2(dy, dx) + 'rad)' });
     licht.append(s);
-    s.animate([{ clipPath: 'inset(0 100% 0 0)', opacity: 1 }, { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: 0.45 }, { clipPath: 'inset(0 0 0 100%)', opacity: 0.2 }],
-      { duration: 620, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'forwards' }).onfinish = () => s.remove();
-    if (mitFunken) setTimeout(() => funken(ziel[0], ziel[1], 6, 24), 280);
+    s.animate([{ clipPath: 'inset(0 100% 0 0)', opacity: 0 }, { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: 0.5 }, { clipPath: 'inset(0 0 0 0)', opacity: 0.8, offset: 0.65 }, { clipPath: 'inset(0 0 0 100%)', opacity: 0 }],
+      { duration: 1900, easing: 'cubic-bezier(.45, 0, .3, 1)', fill: 'forwards' }).onfinish = () => s.remove();
+    if (mitFunken) setTimeout(() => funken(ziel[0], ziel[1], 3, 18), 950);
   };
   // Jedes Teil bekommt seinen Strahl genau dann, wenn seine eigene Einblendung (app.css) beginnt
   const beginn = (e) => {
@@ -2729,14 +2731,15 @@ function spieleAufbau() {
     return zeiten.length ? Math.min(...zeiten) : null;
   };
   const sichtbar = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && !e.closest('[hidden]'); };
-  [['#apps .heim', true], ['#apps .neutab, #apps .app', false], ['#zeile > .adr', true], ['#zeile > :not(.adr)', false], ['.tabs .tab', true], ['#ki', true]]
-    .forEach(([auswahl, mitFunken]) => document.querySelectorAll(auswahl).forEach((e) => {
+  // Ruhig (Nils: „schießt viel zu krass“): nur ein sanfter Lichtfaden je großem Teil, der Rest folgt von selbst
+  [['#apps .heim', true], ['#zeile > .adr', true], ['.tabs .tab', true], ['#ki', true]]
+    .forEach(([auswahl, mitFunken]) => [...document.querySelectorAll(auswahl)].filter(sichtbar).slice(0, 1).forEach((e) => {
       if (!sichtbar(e)) return;
       const ab = beginn(e);
       if (ab == null || ab > BAU.sinken) return;
       const m = mitte(e);
       const ziel = auswahl === '#zeile > .adr' ? [e.getBoundingClientRect().left + 20, m[1]] : m;
-      spaeter(Math.max(0, ab - 280), () => strahl(nx, ny, ziel, mitFunken));
+      spaeter(Math.max(0, ab - 900), () => strahl(nx, ny, ziel, mitFunken));
     }));
   // Der Rahmen: ein Strahl nach oben, von dort zeichnen zwei Lichtlinien die Bühne nach links und rechts herum
   if (inhaltZiel.width) {
@@ -2750,7 +2753,7 @@ function spieleAufbau() {
       'M' + mx + ' ' + o + 'H' + (l + k) + 'Q' + l + ' ' + o + ' ' + l + ' ' + (o + k) + 'V' + (u - k) + 'Q' + l + ' ' + u + ' ' + (l + k) + ' ' + u + 'H' + mx]
       .map((d) => '<path d="' + d + '" pathLength="1"/>').join('');
     licht.append(rahmen);
-    spaeter(2300, () => strahl(nx, ny, [mx, o], true));
+    spaeter(1900, () => strahl(nx, ny, [mx, o], false));
     // Wenn die Nova auf der Kimm sitzt, steigt ihr Licht als weiches Band über die Bühne nach oben
     spaeter(BAU.horizont + 300, () => {
       const band = el('i', { klasse: 'bl-band' });

@@ -2414,87 +2414,134 @@ body.ruhig .hz-g, body.pause .hz-g { animation-play-state: paused; }
    3,6 Bühne wird Glas · 4,4–8,4 Strahlen bauen Tableiste, Leiste/Apps, Adresszeile, Tabs, KI-Seite (JS liest die Zeiten hier)
    8,6–10,4 Nova sinkt an den Horizont · 10,4 geht dort auf, Wellen werden angeleuchtet · 10,7–14,4 ihr Licht steigt
    und baut die Startseite von unten nach oben (Favoriten, Suche, Gruß, Uhr) · 15,6 Ende. */
-#bau { animation: bauweg 1.2s 2.6s cubic-bezier(.4, 0, .2, 1) forwards; }
+#bau { animation: bauweg 1.38s 2.6s cubic-bezier(.4, 0, .2, 1) forwards; }
 #baulicht { position: fixed; inset: 0; z-index: 205; pointer-events: none; overflow: hidden; }
 #baulicht .bau-nova { position: absolute; inset: 0; }
-#baustatus { animation: statusauf 0.9s 3.4s var(--weich) both, statusweg 0.9s 14.6s ease-in forwards; }
+#baustatus { animation: statusauf 1.03s 3.64s var(--weich) both, statusweg 1.03s 18.2s ease-in forwards; }
 /* Zündung gedämpft: warm statt weiß */
 .bn-licht { background: radial-gradient(60% 60% at 50% 50%, rgba(255, 196, 140, .12), rgba(232, 96, 60, .05) 50%, transparent 80%); }
 .bn-bloom { width: 560px; height: 560px; margin: -280px 0 0 -280px; background: radial-gradient(closest-side, rgba(255, 226, 196, .7), rgba(255, 186, 120, .3) 18%, rgba(255, 138, 76, .1) 50%, transparent); }
 .bn-streif { height: 2px; margin-top: -1px; box-shadow: 0 0 10px rgba(255, 170, 110, .4); background: linear-gradient(90deg, transparent, rgba(255, 201, 154, .3) 25%, rgba(255, 226, 196, .85) 50%, rgba(255, 201, 154, .3) 75%, transparent);
-  animation: bnstreif 1s var(--weich) 1.55s both, bnweg 1.2s ease 2.8s forwards; }
-.bn-weich { opacity: .5; animation: bnstreif 1s var(--weich) 1.55s both, bnweg 1.2s ease 2.8s forwards; }
+  animation: bnstreif 1.15s var(--weich) 1.55s both, bnweg 1.38s ease 2.86s forwards; }
+.bn-weich { opacity: .5; animation: bnstreif 1.15s var(--weich) 1.55s both, bnweg 1.38s ease 2.86s forwards; }
 .bn-strahlen i { background: linear-gradient(180deg, transparent, rgba(255, 222, 190, .8) 50%, transparent); }
 .bn-spitze { opacity: .6; }
 .bn-kern { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: #FFE7CF; box-shadow: 0 0 14px 4px rgba(255, 214, 170, .55), 0 0 50px 16px rgba(255, 150, 90, .3);
-  animation: bnpop 1.2s var(--weich) .2s both, bnkollaps .55s ease-in 1s both, bnweg .5s ease 1.9s forwards; }
+  animation: bnpop 1.38s var(--weich) 0.2s both, bnkollaps 0.63s ease-in 1.0s both, bnweg 0.57s ease 1.9s forwards; }
 /* Die Nova, die bleibt und baut */
-.bl-stern { position: absolute; width: 0; height: 0; animation: bnauf .6s ease 1.7s both, bnweg .7s ease 10.5s forwards; }
+.bl-stern { position: absolute; width: 0; height: 0; animation: bnauf 0.69s ease 1.7s both, bnweg 0.8s ease 12.87s forwards; }
 .bl-stern > * { position: absolute; display: block; }
-.bl-bloom { width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 226, 196, .5), rgba(255, 186, 120, .2) 22%, rgba(255, 138, 76, .07) 55%, transparent); animation: hzflimmern 3s ease-in-out infinite; }
+.bl-bloom { width: 300px; height: 300px; margin: -150px 0 0 -150px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 226, 196, .5), rgba(255, 186, 120, .2) 22%, rgba(255, 138, 76, .07) 55%, transparent); animation: hzflimmern 3.45s ease-in-out infinite; }
 .bl-streif { width: 420px; height: 2px; margin: -1px 0 0 -210px; background: linear-gradient(90deg, transparent, rgba(255, 201, 154, .35) 30%, rgba(255, 226, 196, .8) 50%, rgba(255, 201, 154, .35) 70%, transparent); }
 .bl-spitze { width: 2px; height: 120px; margin: -60px 0 0 -1px; background: linear-gradient(180deg, transparent, rgba(255, 222, 190, .7) 50%, transparent); }
 .bl-kern { width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #FFE7CF; box-shadow: 0 0 14px 4px rgba(255, 214, 170, .5), 0 0 44px 14px rgba(255, 150, 90, .28); }
 .bl-strahl { position: absolute; display: block; height: 2px; margin-top: -1px; transform-origin: 0 50%; border-radius: 1px;
   background: linear-gradient(90deg, rgba(255, 226, 196, .1), rgba(255, 214, 170, .85) 70%, #FFE7CF); box-shadow: 0 0 8px rgba(255, 170, 110, .55); }
-.bl-rahmen { position: absolute; left: 0; top: 0; overflow: visible; animation: bnweg 1s ease 4.4s forwards; }
+.bl-rahmen { position: absolute; left: 0; top: 0; overflow: visible; animation: bnweg 1.15s ease 4.94s forwards; }
 .bl-rahmen path { fill: none; stroke: rgba(255, 214, 170, .8); stroke-width: 1.5; stroke-dasharray: 1; stroke-dashoffset: 1; filter: drop-shadow(0 0 4px rgba(255, 150, 90, .7));
-  animation: bnrahmen 1.3s cubic-bezier(.45, 0, .25, 1) 2.55s forwards; }
+  animation: bnrahmen 1.49s cubic-bezier(.45, 0, .25, 1) 2.93s forwards; }
 @keyframes bnrahmen { to { stroke-dashoffset: 0; } }
 .bl-band { position: absolute; display: block; height: 180px; background: radial-gradient(50% 50% at 50% 50%, rgba(255, 186, 120, .16), rgba(255, 138, 76, .05) 55%, transparent); }
 @keyframes bauglas { from { opacity: 0; transform: scale(.985); } to { opacity: 1; transform: none; } }
 /* Teile: jedes erscheint, wenn sein Strahl ankommt */
-body.aufbau #inhalt { animation: bauglas 1.4s 3.6s var(--weich) both; }
-body.aufbau #inhalt::after { animation: bnauf 1.2s 4.2s ease both; }
-body.aufbau #leiste { animation: bauoben 1.2s 4.6s var(--weich) both; }
-body.aufbau #apps { animation: baulinks 1.2s 5.0s var(--weich) both; }
+body.aufbau #inhalt { animation: bauglas 1.61s 3.9s var(--weich) both; }
+body.aufbau #inhalt::after { animation: bnauf 1.38s 4.68s ease both; }
+body.aufbau #leiste { animation: bauoben 1.38s 5.2s var(--weich) both; }
+body.aufbau #apps { animation: baulinks 1.38s 5.72s var(--weich) both; }
 body.aufbau.l-rechts #apps { animation-name: baurechts; }
-body.aufbau #apps .heim { animation: bauheim .6s 5.2s ease-out both; }
-body.aufbau #apps .heim .heimwort, body.aufbau .aueber { animation: steig 1s 5.4s var(--weich) both; }
-body.aufbau.l-breit .unten { animation: baulinie 1s 5.6s var(--weich) both; }
-body.aufbau #apps .heim, body.aufbau #apps .neutab, body.aufbau #apps .app { animation: baufall .9s calc(5.5s + var(--i, 0) * 170ms) var(--weich) both; }
-body.aufbau #apps .heim { animation: bauheim .6s 5.2s ease-out both; }
-body.aufbau #zeile { animation: bauzeile 1.2s 6.6s var(--weich) both; }
-body.aufbau #zeile > * { animation: baupopp .8s calc(6.9s + var(--i, 0) * 110ms) var(--weich) both; }
-body.aufbau .adr .adrki { animation: baupopp .8s 7.3s var(--weich) both; }
-body.aufbau .adr .stern, body.aufbau .erwleiste > * { animation: baupopp .8s 7.5s var(--weich) both; }
-body.aufbau .funkenk, body.aufbau .teilenk { animation: baupopp .9s 7.6s var(--weich) both; }
-body.aufbau .tabs .tab { transform-origin: 50% 0; animation: bauhaengen 1.3s calc(7.6s + var(--i, 0) * 200ms) var(--weich) both; }
-body.aufbau.t-seitlich .tabs .tab { transform-origin: 0 50%; animation: bauseite 1.1s calc(7.6s + var(--i, 0) * 200ms) var(--weich) both; }
+body.aufbau #apps .heim { animation: bauheim 0.69s 5.98s ease-out both; }
+body.aufbau #apps .heim .heimwort, body.aufbau .aueber { animation: steig 1.15s 6.24s var(--weich) both; }
+body.aufbau.l-breit .unten { animation: baulinie 1.15s 6.5s var(--weich) both; }
+body.aufbau #apps .heim, body.aufbau #apps .neutab, body.aufbau #apps .app { animation: baufall 1.03s calc(6.37s + var(--i, 0) * 220ms) var(--weich) both; }
+body.aufbau #apps .heim { animation: bauheim 0.69s 5.98s ease-out both; }
+body.aufbau #zeile { animation: bauzeile 1.38s 7.8s var(--weich) both; }
+body.aufbau #zeile > * { animation: baupopp 0.92s calc(8.19s + var(--i, 0) * 145ms) var(--weich) both; }
+body.aufbau .adr .adrki { animation: baupopp 0.92s 8.71s var(--weich) both; }
+body.aufbau .adr .stern, body.aufbau .erwleiste > * { animation: baupopp 0.92s 8.97s var(--weich) both; }
+body.aufbau .funkenk, body.aufbau .teilenk { animation: baupopp 1.03s 9.1s var(--weich) both; }
+body.aufbau .tabs .tab { transform-origin: 50% 0; animation: bauhaengen 1.49s calc(9.1s + var(--i, 0) * 260ms) var(--weich) both; }
+body.aufbau.t-seitlich .tabs .tab { transform-origin: 0 50%; animation: bauseite 1.26s calc(9.1s + var(--i, 0) * 260ms) var(--weich) both; }
 body.aufbau.t-seitlich.l-rechts .tabs .tab { transform-origin: 100% 50%; animation-name: bauseiter; }
-body.aufbau.ki-an #ki { animation: bauki 1.4s 8.4s var(--weich) both; }
+body.aufbau.ki-an #ki { animation: bauki 1.61s 10.14s var(--weich) both; }
 body.aufbau.ki-an.l-rechts #ki { animation-name: baukil; }
-body.aufbau.ki-an .ki-wahl { animation: baufall 1s calc(9s + var(--i, 0) * 120ms) var(--weich) both; }
-body.aufbau.ki-an .ki-knoepfe > * { animation: baupopp .9s calc(9.4s + var(--i, 0) * 110ms) var(--weich) both; }
-body.aufbau.ki-an .ki-anleitung { animation: baufall 1s 9.8s var(--weich) both; }
+body.aufbau.ki-an .ki-wahl { animation: baufall 1.15s calc(10.92s + var(--i, 0) * 155ms) var(--weich) both; }
+body.aufbau.ki-an .ki-knoepfe > * { animation: baupopp 1.03s calc(11.44s + var(--i, 0) * 145ms) var(--weich) both; }
+body.aufbau.ki-an .ki-anleitung { animation: baufall 1.15s 11.96s var(--weich) both; }
 /* Horizont: dunkle Wellen, während die Nova sinkt; sie geht auf der Kimm auf und leuchtet die Wellen von hinten an */
-body.aufbau .hz-d { animation: bnauf 1.4s 8.8s ease both; }
-body.aufbau .hz-himmel { animation: bnauf 2.6s 9.4s ease both; }
-body.aufbau .hz-schein { animation: bnauf 2.4s 10.2s ease both; }
-body.aufbau .hz-sonne { animation: bnauf .7s 10.3s ease both; }
-body.aufbau .hz-bloom { animation: hzbloom 2.2s cubic-bezier(.2, .8, .3, 1) 10.3s both; }
-body.aufbau .hz-bloom2 { animation: bnauf 1.6s 10.6s ease both; }
-body.aufbau .hz-weich, body.aufbau .hz-streif { animation: bnstreif 1.6s var(--weich) 10.4s both; }
-body.aufbau .hz-spitze { animation: bnspitze 1s var(--weich) 10.5s both; }
-body.aufbau .hz-diag { animation: bnspitze 1s var(--weich) 10.6s both; }
-body.aufbau .hz-spiegel { animation: bnauf 1.6s 10.8s ease both; }
-body.aufbau .hz-geist { animation: bnauf 1.4s 11.2s ease both; }
-body.aufbau .hz-l { animation: bnauf 1.8s ease both; }
-body.aufbau .hz-l.hz-0 { animation-delay: 10.5s; } body.aufbau .hz-l.hz-1 { animation-delay: 10.8s; }
-body.aufbau .hz-l.hz-2 { animation-delay: 11.1s; } body.aufbau .hz-l.hz-3 { animation-delay: 11.4s; }
+body.aufbau .hz-d { animation: bnauf 1.61s 10.66s ease both; }
+body.aufbau .hz-himmel { animation: bnauf 2.99s 11.44s ease both; }
+body.aufbau .hz-schein { animation: bnauf 2.76s 12.48s ease both; }
+body.aufbau .hz-sonne { animation: bnauf 0.8s 12.61s ease both; }
+body.aufbau .hz-bloom { animation: hzbloom 2.53s cubic-bezier(.2, .8, .3, 1) 11.85s both; }
+body.aufbau .hz-bloom2 { animation: bnauf 1.84s 13.0s ease both; }
+body.aufbau .hz-weich, body.aufbau .hz-streif { animation: bnstreif 1.84s var(--weich) 12.74s both; }
+body.aufbau .hz-spitze { animation: bnspitze 1.15s var(--weich) 12.87s both; }
+body.aufbau .hz-diag { animation: bnspitze 1.15s var(--weich) 13.0s both; }
+body.aufbau .hz-spiegel { animation: bnauf 1.84s 13.26s ease both; }
+body.aufbau .hz-geist { animation: bnauf 1.61s 13.78s ease both; }
+body.aufbau .hz-l { animation: bnauf 2.07s ease both; }
+body.aufbau .hz-l.hz-0 { animation-delay: 12.87s; } body.aufbau .hz-l.hz-1 { animation-delay: 13.26s; }
+body.aufbau .hz-l.hz-2 { animation-delay: 13.65s; } body.aufbau .hz-l.hz-3 { animation-delay: 14.04s; }
 /* Startseite: das Licht steigt von unten nach oben */
-body.aufbau #start .favk { animation: baufall 1s calc(11.2s + var(--i, 0) * 120ms) var(--weich) both; }
-body.aufbau #start .sfkopf { animation: baupopp .9s 11.3s var(--weich) both; }
-body.aufbau #start .sfkarte { animation: baufall 1s calc(11.4s + var(--i, 0) * 120ms) var(--weich) both; }
-body.aufbau #start .such { animation: bausuche 1.2s 11.7s var(--weich) both; }
-body.aufbau #start .such .ic { animation: baupopp .8s 12.1s var(--weich) both; }
-body.aufbau #start .startki { animation: baupopp .8s 12.3s var(--weich) both; }
-body.aufbau #start h1 .bauzeichen { animation: baubuchstabe 1s calc(12.3s + var(--j, 0) * 40ms) var(--weich) both; }
-body.aufbau #start .tagesgruss { animation: steig 1s 12.6s var(--weich) both; }
-body.aufbau .tuhr { animation: steig 1.3s 12.9s var(--weich) both; }
-body.aufbau .twetter { animation: bauseiter 1.2s 13.3s var(--weich) both; }
-body.aufbau .twetter .wsym { animation: baupopp 1s 13.6s var(--weich) both; }
-body.aufbau .nochmal { pointer-events: none; animation: baupopp 1s 14.4s var(--weich) both; }
+body.aufbau #start .favk { animation: baufall 1.15s calc(13.78s + var(--i, 0) * 155ms) var(--weich) both; }
+body.aufbau #start .sfkopf { animation: baupopp 1.03s 13.91s var(--weich) both; }
+body.aufbau #start .sfkarte { animation: baufall 1.15s calc(14.04s + var(--i, 0) * 155ms) var(--weich) both; }
+body.aufbau #start .such { animation: bausuche 1.38s 14.43s var(--weich) both; }
+body.aufbau #start .such .ic { animation: baupopp 0.92s 14.95s var(--weich) both; }
+body.aufbau #start .startki { animation: baupopp 0.92s 15.21s var(--weich) both; }
+body.aufbau #start h1 .bauzeichen { animation: baubuchstabe 1.15s calc(15.21s + var(--j, 0) * 52ms) var(--weich) both; }
+body.aufbau #start .tagesgruss { animation: steig 1.15s 15.6s var(--weich) both; }
+body.aufbau .tuhr { animation: steig 1.49s 15.99s var(--weich) both; }
+body.aufbau .twetter { animation: bauseiter 1.38s 16.51s var(--weich) both; }
+body.aufbau .twetter .wsym { animation: baupopp 1.15s 16.9s var(--weich) both; }
+body.aufbau .nochmal { pointer-events: none; animation: baupopp 1.15s 17.94s var(--weich) both; }
 body.ruhig #baulicht { display: none; }
 @keyframes hzstreif { from { transform: scaleX(0); } to { transform: none; } }
-body.aufbau .hz-weich, body.aufbau .hz-streif { animation: hzstreif 1.6s var(--weich) 10.4s both; }
+body.aufbau .hz-weich, body.aufbau .hz-streif { animation: hzstreif 1.84s var(--weich) 12.74s both; }
+
+/* Einstellungen: schlichte Linie unter Gruppen-Überschriften (Nils: Punkt mit orangem Strich ohne Sinn) */
+.eseite .ekarte > .lbl::before { display: none; }
+.eseite .ekarte > .lbl::after { background: var(--linie); }
+.bl-strahl { height: 1.5px; background: linear-gradient(90deg, rgba(255, 214, 170, 0), rgba(255, 214, 170, .55) 60%, rgba(255, 231, 207, .9)); box-shadow: 0 0 10px rgba(255, 150, 90, .35); }
+
+/* =================== Startseite wie das Zeichen (15.12. abends) ===================
+   Nils: „Das Logo sieht viel besser aus wie unser Homescreen.“ Die Startseite ist jetzt das Innere des Zeichens:
+   Himmel mit denselben Verläufen (#160810 → #4E1616 → #B8442A), ein paar Sterne, Glanz oben, die Kimm bei
+   etwa einem Drittel der Höhe, darunter die vier leuchtenden Wellen, auf der Kimm die Nova mit Kreuz.
+   --kimm = Abstand der Kimm vom unteren Rand; Inhalt steht im Himmel darüber. */
+#start { --kimm: clamp(170px, 31%, 300px); padding-bottom: calc(var(--kimm) + 18px); padding-top: 24px; }
+#start .horizont { height: 100%; }
+#start .hz-himmel { top: 0; bottom: auto; height: calc(100% - var(--kimm) + 30px);
+  background: linear-gradient(180deg, #0F0608 0%, #1C090B 30%, #34100F 58%, #6A2218 82%, #A83C24 96%, #C0482A 100%); }
+#start .hz-glanz { left: 8%; right: 8%; top: -40%; height: 70%; border-radius: 50%; background: radial-gradient(50% 50% at 50% 100%, rgba(255, 220, 200, .06), transparent 70%); }
+#start .hz-stern { width: 3px; height: 3px; border-radius: 50%; background: #FFF1E2; box-shadow: 0 0 6px 1px rgba(255, 220, 190, .6); animation: hzfunkeln 5s ease-in-out infinite; }
+#start .hz-stern.s1 { left: 18%; top: 14%; } #start .hz-stern.s2 { left: 74%; top: 9%; width: 4px; height: 4px; animation-delay: -2s; }
+#start .hz-stern.s3 { left: 86%; top: 31%; width: 2px; height: 2px; animation-delay: -3.5s; } #start .hz-stern.s4 { left: 9%; top: 44%; width: 2px; height: 2px; animation-delay: -1s; }
+#start .hz-stern.s5 { left: 31%; top: 6%; width: 2px; height: 2px; animation-delay: -4s; } #start .hz-stern.s6 { left: 62%; top: 22%; width: 2px; height: 2px; animation-delay: -2.7s; }
+@keyframes hzfunkeln { 0%, 100% { opacity: .9; } 50% { opacity: .35; } }
+#start .hz-wellen { height: calc(var(--kimm) * 2.03); }
+#start .hz-flare { bottom: var(--kimm); }
+#start .hz-sonne { bottom: calc(var(--kimm) - 9px); width: 18px; height: 18px; margin-left: -9px; background: #FFF1E2;
+  box-shadow: 0 0 16px 5px rgba(255, 222, 186, .6), 0 0 50px 16px rgba(255, 150, 90, .3); }
+#start .hz-schein { bottom: calc(var(--kimm) - 280px); background: radial-gradient(closest-side, rgba(255, 194, 122, .3), rgba(255, 138, 76, .12) 45%, transparent); }
+#start .hz-spitze { height: calc(var(--kimm) * 1.9); margin-top: calc(var(--kimm) * -.95); width: 2px; margin-left: -1px; opacity: .55; }
+#start .hz-diag { height: 110px; margin-top: -55px; opacity: .3; }
+#start .hz-streif { opacity: .9; }
+#start .hz-weich { opacity: .2; }
+#start .hz-spiegel { height: calc(var(--kimm) * .9); }
+/* Inhalt im Himmel: Uhr etwas kleiner, Favoriten-Kugeln mit Licht von unten */
+#start .uzeit { font-size: clamp(72px, 13vh, 150px); }
+#start .tuhr { margin-bottom: 16px; }
+#start h1 { text-shadow: 0 2px 20px rgba(0, 0, 0, .35); }
+#start .favs { margin-top: 26px; }
+#start .favk .kachel::before { background-color: rgba(255, 236, 220, .06); box-shadow: var(--glas-licht), 0 12px 34px rgba(0, 0, 0, .3), inset 0 -10px 18px rgba(255, 150, 90, .08); }
+/* Helle Designs: Himmel nur als Hauch */
+body.d-hell #start .hz-himmel, body.d-sand #start .hz-himmel, body.d-nebel #start .hz-himmel, body.d-rose #start .hz-himmel, body.d-eigen.eg-hell #start .hz-himmel { opacity: .22; }
+body.d-hell #start .hz-stern, body.d-sand #start .hz-stern, body.d-nebel #start .hz-stern, body.d-rose #start .hz-stern { display: none; }
+body.aufbau #start .hz-stern { animation: bnauf 1.4s ease both; }
+body.aufbau #start .hz-stern.s1 { animation-delay: 12.2s; } body.aufbau #start .hz-stern.s2 { animation-delay: 12.6s; } body.aufbau #start .hz-stern.s3 { animation-delay: 13s; }
+body.aufbau #start .hz-stern.s4 { animation-delay: 13.4s; } body.aufbau #start .hz-stern.s5 { animation-delay: 13.8s; } body.aufbau #start .hz-stern.s6 { animation-delay: 14.2s; }
+body.aufbau #start .hz-glanz { animation: bnauf 2s 12.4s ease both; }
+#start .hz-glanz { left: 0; right: 0; top: 0; height: 30%; border-radius: 0; background: linear-gradient(180deg, rgba(255, 220, 200, .035), transparent); }
+#start .hz-geist.g1 { margin: -360px 0 0 -600px; } #start .hz-geist.g2 { margin: -250px 0 0 -500px; }
+#start .hz-geist.g3 { margin: -70px 0 0 500px; } #start .hz-geist.g4 { margin: -20px 0 0 620px; }

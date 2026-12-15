@@ -11,6 +11,7 @@ module.exports = function (g) {
       await w(2000);
       g.fenster().webContents.on('console-message', (e) => { if (e.level === 'error' || e.level === 3) console.log('KONSOLE', e.message); });
       if (process.env.GLIMM_DESIGN) { g.befehl('design', { wert: process.env.GLIMM_DESIGN }); await w(800); }
+      g.fenster().webContents.sendInputEvent({ type: 'mouseMove', x: 1430, y: 895 });
       let film = null;
       if (process.env.GLIMM_FILM) film = require('child_process').spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'x11grab', '-framerate', '30', '-video_size', process.env.GLIMM_GROESSE || '1440x900', '-i', process.env.DISPLAY + '.0', '-t', String(Number(process.env.GLIMM_FILM) / 1000), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', ziel + '/bau.mp4']);
       await g.fenster().webContents.executeJavaScript("bauGewuenscht = true; window.glimm.sende('eingerichtet'); 1");
