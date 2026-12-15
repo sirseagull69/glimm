@@ -2,8 +2,12 @@
 // Tab-Übersicht und Fehlerseite aus dem Zustand, den main.js schickt.
 'use strict';
 
-const FLAMME = 'M32 4C36 14 50 22 50 38C50 50 42 60 32 60C22 60 14 50 14 38C14 30 18 25 22 20C23 26 26 28 28 28C27 18 28 10 32 4Z';
-const KERN = 'M32 36C36 41 38.5 44 38.5 48.5C38.5 52.5 35.6 55 32 55C28.4 55 25.5 52.5 25.5 48.5C25.5 44 29 41.5 32 36Z';
+// Logo „Glutstein“: gefüllte Tropfen-Flamme mit hellem Glutkern (64er-Raster).
+// Ein Logo-Wechsel heißt: diese Pfade + build/icon*.svg tauschen, der Rest folgt.
+const FLAMME = 'M32 5C38 15 51 27 51 40.5A19 19 0 0 1 13 40.5C13 27 26 15 32 5Z';
+const KERN = 'M32 36A7 8 0 1 1 32 52A7 8 0 1 1 32 36Z';
+const KERN_KLEIN = 'M32 35A8 9 0 1 1 32 53A8 9 0 1 1 32 35Z';
+const GLANZ = 'M32 42A3.5 4 0 1 1 32 50A3.5 4 0 1 1 32 42Z';
 const SYMBOLE = {
   ki: 'M12 3c.7 4.8 2.6 7 7.5 7.6-4.9.6-6.8 2.8-7.5 7.6-.7-4.8-2.6-7-7.5-7.6C9.4 10 11.3 7.8 12 3zM19 15.5c.3 1.6.9 2.3 2.4 2.5-1.5.2-2.1.9-2.4 2.5-.3-1.6-.9-2.3-2.4-2.5 1.5-.2 2.1-.9 2.4-2.5z',
   zettel: 'M6 3h9l4 4v14H6zM9 11h7M9 14.5h7M9 18h4',
@@ -189,10 +193,14 @@ function logo(groesse, still, einzeichnen) {
   s.setAttribute('role', 'img');
   s.setAttribute('aria-label', 'Glimm');
   s.setAttribute('class', 'flamme' + (still ? ' still' : '') + (einzeichnen ? ' zeichnen' : ''));
+  // Körper (gefüllt) und Kontur: beim Einzeichnen läuft erst die Kontur, dann füllt sich der Stein
+  const koerper = document.createElementNS(ns, 'path');
+  koerper.setAttribute('d', FLAMME);
+  koerper.setAttribute('class', 'fl-f');
   const p = document.createElementNS(ns, 'path');
   p.setAttribute('d', FLAMME);
   p.setAttribute('pathLength', '100');
-  p.setAttribute('stroke-width', groesse <= 18 ? '5' : '3.5');
+  p.setAttribute('stroke-width', '2.5');
   p.setAttribute('stroke-linejoin', 'round');
   p.setAttribute('stroke-linecap', 'round');
   p.setAttribute('class', 'fl-a');
@@ -204,14 +212,21 @@ function logo(groesse, still, einzeichnen) {
   const st2 = document.createElementNS(ns, 'stop'); st2.setAttribute('offset', '1'); st2.setAttribute('class', 'st2');
   lg.append(st1, st2); defs.append(lg);
   p.setAttribute('stroke', 'url(#' + id + ')');
+  koerper.setAttribute('fill', 'url(#' + id + ')');
   s.append(defs);
   const g = document.createElementNS(ns, 'g');
   g.setAttribute('class', 'fl-g');
   const k = document.createElementNS(ns, 'path');
-  k.setAttribute('d', KERN);
+  k.setAttribute('d', groesse <= 20 ? KERN_KLEIN : KERN);
   k.setAttribute('class', 'fl-k');
   g.append(k);
-  s.append(p, g);
+  if (groesse > 40) {
+    const gl = document.createElementNS(ns, 'path');
+    gl.setAttribute('d', GLANZ);
+    gl.setAttribute('class', 'fl-glanz');
+    g.append(gl);
+  }
+  s.append(koerper, p, g);
   return s;
 }
 
@@ -251,7 +266,7 @@ function fav(tab) {
     const sym = { einstellungen: 'zahnrad', verlauf: 'uhr', downloads: 'runter', lesezeichen: 'stern', anpassen: 'regler', erweiterungen: 'puzzle' }[tab.intern];
     if (sym) return el('span', { klasse: 'fav gk' }, symbol(sym));
     const f = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    f.setAttribute('viewBox', '4 2 56 60'); f.setAttribute('class', 'ic fl');
+    f.setAttribute('viewBox', '8 2 48 60'); f.setAttribute('class', 'ic fl');
     const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     p.setAttribute('d', FLAMME);
     f.append(p);
@@ -1826,7 +1841,7 @@ function zeichneDownloads() {
       el('span', { klasse: 'dsymbol' }, symbol('datei')),
       el('div', { klasse: 'dtext' },
         el('b', { klasse: 'el', text: d.name, title: d.url }),
-        laeuft ? el('div', { klasse: 'balken' }, el('span', { stil: { width: (d.gesamt ? prozent : 35) + '%' } })) : null,
+        laeuft ? el('div', { klasse: 'balken' }, el('span', { stil: { '--anteil': (d.gesamt ? prozent : 35) / 100 } })) : null,
         el('span', { klasse: 'leise', text: status })),
       knoepfe));
   });

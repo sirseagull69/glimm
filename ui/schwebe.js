@@ -75,7 +75,7 @@ function el(tag, p, ...kinder) {
     if (k === 'klasse') e.className = v;
     else if (k === 'text') e.textContent = v;
     else if (k === 'klick') e.addEventListener('click', v);
-    else if (k === 'stil') Object.assign(e.style, v);
+    else if (k === 'stil') Object.keys(v).forEach((s) => e.style.setProperty(s.replace(/[A-Z]/g, (b) => '-' + b.toLowerCase()), v[s]));
     else e.setAttribute(k, v === true ? '' : v);
   });
   kinder.flat().forEach((k) => { if (k !== null && k !== undefined && k !== false) e.append(k); });
@@ -175,7 +175,7 @@ function downloads(liste, s) {
         el('span', { klasse: 'sdl-sym' + (fertig ? ' fertig' : '') }, symbol(fertig ? 'haken' : 'runter')),
         el('div', { klasse: 'sdl-text' },
           el('b', { text: d.name }),
-          el('div', { klasse: 'sdl-balken' + (d.gesamt ? '' : ' unbestimmt') }, el('i', { stil: { width: anteil + '%' } })),
+          el('div', { klasse: 'sdl-balken' + (d.gesamt ? '' : ' unbestimmt') }, el('i', { stil: { '--anteil': anteil / 100 } })),
           el('span', { klasse: 'leise', text: info }),
           fertig ? el('div', { klasse: 'sdl-knoepfe' },
             el('button', { klasse: 'knopf2 voll', text: 'Öffnen', klick: () => sende('dl', { id: d.id, was: 'oeffnen' }) }),
