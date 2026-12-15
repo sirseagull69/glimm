@@ -5,6 +5,8 @@ name: Build
 on:
   push:
     branches: [main, 'probe/**']
+    # Nur die Webseite geändert? Dann keinen neuen Glimm-Build.
+    paths-ignore: ['webseite/**']
   workflow_dispatch:
 
 permissions:

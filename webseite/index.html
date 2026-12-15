@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glimm – der Browser, der für dich glimmt</title>
+<meta name="description" content="Glimm ist ein eigener Browser auf Chromium-Basis: warm, ruhig, mit Claude und anderen KIs direkt neben jeder Webseite. Kostenlos für Windows und Mac.">
+<meta name="theme-color" content="#151214">
+<meta property="og:title" content="Glimm – der Browser, der für dich glimmt">
+<meta property="og:description" content="Warm, ruhig, mit KI direkt neben jeder Webseite. Kostenlos für Windows und Mac.">
+<meta property="og:image" content="glimm-256.png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="glimm-256.png">
+<link rel="preload" href="fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="glut-verlauf" x1="0" y1="1" x2="0.2" y2="0"><stop offset="0" stop-color="#E8603C"/><stop offset="1" stop-color="#FFB347"/></linearGradient>
+    <symbol id="glutstein" viewBox="10 3 44 59">
+      <path d="M32 5C38 15 51 27 51 40.5A19 19 0 0 1 13 40.5C13 27 26 15 32 5Z" fill="url(#glut-verlauf)"/>
+      <ellipse cx="32" cy="44" rx="7" ry="8" fill="#FFD9A6"/>
+      <ellipse cx="32" cy="46" rx="3.5" ry="4" fill="#FFF3E0"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="kopf">
+  <a class="marke" href="#" aria-label="Glimm – nach oben">
+    <svg class="flamme"><use href="#glutstein"/></svg><span>glimm</span>
+  </a>
+  <nav class="kopf-links">
+    <a href="#kann">Was Glimm kann</a>
+    <a href="#designs">Designs</a>
+    <a href="#download">Download</a>
+    <a href="https://github.com/sirseagull69/glimm" rel="noopener">GitHub</a>
+  </nav>
+  <a class="knopf knopf-klein" href="#download">Herunterladen</a>
+</header>
+
+<main>
+
+<section class="held">
+  <div class="held-glut" aria-hidden="true"></div>
+  <div class="held-logo" id="heldLogo" aria-hidden="true">
+    <div class="held-schein"></div>
+    <svg class="flamme"><use href="#glutstein"/></svg>
+  </div>
+  <h1 class="held-titel">Der Browser,<br>der für dich <em>glimmt</em>.</h1>
+  <p class="held-text">Glimm ist ein eigener Browser auf Chromium-Basis. Warm statt grell, ruhig statt vollgestopft, mit Claude und anderen KIs direkt neben jeder Webseite.</p>
+  <div class="held-knoepfe">
+    <a class="knopf" id="knopfHaupt" href="#download">
+      <svg class="sym" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+      <span id="knopfHauptText">Glimm herunterladen</span>
+    </a>
+    <a class="knopf2" id="knopfNeben" href="#download">Alle Downloads</a>
+  </div>
+  <p class="held-klein" id="heldKlein">Kostenlos für Windows und Mac · aktualisiert sich von selbst</p>
+</section>
+
+<section class="buehne-zeigen" aria-label="So sieht Glimm aus">
+  <div class="fenster" id="fenster">
+    <div class="m-tabs">
+      <div class="m-tab"><img src="logos/github.svg" alt=""><span>GitHub</span></div>
+      <div class="m-tab an"><svg class="flamme"><use href="#glutstein"/></svg><span>Neuer Tab</span><i>×</i></div>
+      <div class="m-tab m-plus">+</div>
+      <div class="m-ampel"><b></b><b></b><s>×</s></div>
+    </div>
+    <div class="m-zeile">
+      <div class="m-nav"><b></b><b></b><b></b></div>
+      <div class="m-adresse"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg><span>Suchen oder Adresse eingeben</span><em>Blocker an</em></div>
+      <div class="m-pille m-claude"><img src="logos/claude.svg" alt="">Claude</div>
+      <div class="m-pille m-bue"><i></i>Alltag</div>
+      <div class="m-pille m-alle">Alle Tabs <small>2</small></div>
+    </div>
+    <div class="m-koerper">
+      <div class="m-leiste">
+        <div class="m-app m-heim"><svg class="flamme"><use href="#glutstein"/></svg></div>
+        <div class="m-app"><img src="logos/github.svg" alt=""></div>
+        <div class="m-app"><img src="logos/youtube.svg" alt=""></div>
+        <div class="m-app"><img src="logos/notion.svg" alt=""></div>
+        <div class="m-app"><img src="logos/spotify.svg" alt=""></div>
+        <div class="m-luft"></div>
+        <div class="m-app m-klein"><svg viewBox="0 0 24 24"><path d="m12 4 2.4 5 5.4.6-4 3.7 1.1 5.4L12 16l-4.9 2.7 1.1-5.4-4-3.7 5.4-.6z"/></svg></div>
+        <div class="m-app m-klein"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
+        <div class="m-app m-klein"><svg viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg></div>
+      </div>
+      <div class="m-seite">
+        <div class="m-start">
+          <svg class="flamme m-startflamme"><use href="#glutstein"/></svg>
+          <div class="m-gruss" id="gruss" aria-label="Wohin heute?"></div>
+          <div class="m-suche"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/></svg><span>Suchen oder Adresse eingeben</span></div>
+          <div class="m-favs">
+            <div class="m-fav"><img src="logos/github.svg" alt=""><span>GitHub</span></div>
+            <div class="m-fav"><img src="logos/youtube.svg" alt=""><span>YouTube</span></div>
+            <div class="m-fav"><img src="logos/notion.svg" alt=""><span>Notion</span></div>
+            <div class="m-fav"><img src="logos/spotify.svg" alt=""><span>Spotify</span></div>
+            <div class="m-fav m-dazu"><b>+</b><span>Hinzufügen</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="abschnitt" id="kann">
+  <p class="vorzeile">Was Glimm anders macht</p>
+  <h2>Drei Ideen, die es so nur hier gibt.</h2>
+
+  <div class="gross-karten">
+    <article class="karte gross">
+      <div class="bild bild-ki" aria-hidden="true">
+        <div class="ki-reihe">
+          <span class="ki-chip an"><img src="logos/claude.svg" alt="">Claude</span>
+          <img src="logos/chatgpt.svg" alt=""><img src="logos/gemini.svg" alt=""><img src="logos/perplexity.svg" alt=""><img src="logos/lechat.svg" alt=""><img src="logos/deepseek.svg" alt="">
+        </div>
+        <div class="blase du">Fass mir die Seite kurz zusammen.</div>
+        <div class="blase ki"><i></i><i></i><i class="kurz"></i></div>
+      </div>
+      <h3>KI direkt neben der Seite</h3>
+      <p>Claude sitzt rechts neben jeder Webseite, ohne neuen Tab. Seite zusammenfassen, markierten Text erklären lassen, per Rechtsklick nachfragen. Lieber ChatGPT, Gemini oder Perplexity? Einfach umschalten.</p>
+    </article>
+
+    <article class="karte gross">
+      <div class="bild bild-glut" aria-hidden="true">
+        <div class="g-tabs">
+          <span class="g-tab t1"><b></b>Mail</span>
+          <span class="g-tab t2"><b></b>Rezepte</span>
+          <span class="g-tab t3"><b></b>Wetter</span>
+          <span class="g-tab t4"><b></b>Musik</span>
+        </div>
+        <div class="g-ablage"><svg class="flamme"><use href="#glutstein"/></svg>Glut <small>3</small></div>
+      </div>
+      <h3>Glut-Tabs</h3>
+      <p>Tabs, die du länger nicht anschaust, glühen langsam ab und fallen als Glut in die Ablage. Der Speicher wird frei, die Leiste bleibt aufgeräumt, und ein Klick holt jeden Tab zurück.</p>
+    </article>
+
+    <article class="karte gross">
+      <div class="bild bild-buehnen" aria-hidden="true">
+        <div class="b-menue">
+          <div class="b-zeile"><i style="--p:#FF7557"></i>Alltag</div>
+          <div class="b-zeile an"><i style="--p:#6EA8FF"></i>Arbeit<span>✓</span></div>
+          <div class="b-zeile"><i style="--p:#4FCB8C"></i>Freizeit</div>
+          <div class="b-trenn"></div>
+          <div class="b-zeile b-neu">+ Neue Bühne</div>
+        </div>
+      </div>
+      <h3>Bühnen</h3>
+      <p>Eigene Arbeitsbereiche für Arbeit, Freizeit oder Uni. Jede Bühne hat ihr Design, ihre Apps und Tabs. Wechseln mit einem Klick, und Glimm baut sich im neuen Look auf.</p>
+    </article>
+  </div>
+
+  <div class="klein-karten">
+    <article class="karte klein">
+      <svg class="sym" viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>
+      <h3>Sync ohne Konto</h3>
+      <p>Lesezeichen, Designs und Bühnen gleichen sich über OneDrive, Dropbox oder iCloud ab. Kein Glimm-Konto, keine Cloud von uns.</p>
+    </article>
+    <article class="karte klein">
+      <svg class="sym" viewBox="0 0 24 24"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>
+      <h3>Werbeblocker eingebaut</h3>
+      <p>Blockt Werbung und Tracker von Anfang an und zeigt pro Tab, wie viel er weggefiltert hat.</p>
+    </article>
+    <article class="karte klein">
+      <svg class="sym" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+      <h3>Passwörter &amp; Passkeys</h3>
+      <p>Glimm merkt sich Logins verschlüsselt auf deinem Gerät und meldet dich mit Passkeys über Windows Hello an.</p>
+    </article>
+    <article class="karte klein">
+      <svg class="sym" viewBox="0 0 24 24"><path d="M9 4h3a2 2 0 0 1 2 2v1h3a2 2 0 0 1 2 2v3h-1.5a2 2 0 1 0 0 4H19v2a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-3h1a2 2 0 1 0 0-4H5V9a2 2 0 0 1 2-2h2V6"/></svg>
+      <h3>Chrome-Erweiterungen</h3>
+      <p>Dark Reader, Bitwarden und viele andere Erweiterungen aus dem Chrome Web Store laufen auch in Glimm.</p>
+    </article>
+    <article class="karte klein">
+      <svg class="sym" viewBox="0 0 24 24"><circle cx="8" cy="14" r="3"/><circle cx="16" cy="14" r="3"/><path d="M11 14h2M4 11l2-5h12l2 5"/></svg>
+      <h3>Private Fenster</h3>
+      <p>Im eigenen Grau-Blau, damit du sie nie verwechselst. Nichts davon landet im Verlauf.</p>
+    </article>
+    <article class="karte klein">
+      <svg class="sym" viewBox="0 0 24 24"><path d="M12 4v10m0 0-4-4m4 4 4-4"/><path d="M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></svg>
+      <h3>Updates von selbst</h3>
+      <p>Neue Versionen kommen still im Hintergrund, mit geprüfter Prüfsumme. Beim nächsten Start ist alles neu.</p>
+    </article>
+  </div>
+</section>
+
+<section class="abschnitt" id="designs">
+  <p class="vorzeile">Mach Glimm zu deinem</p>
+  <h2>13 Designs und ein eigenes.</h2>
+  <p class="unterzeile">Tipp eins an, oben baut sich das Fenster im neuen Look auf. Genau so wie in Glimm.</p>
+  <div class="designs" id="designs-liste" role="radiogroup" aria-label="Design auswählen"></div>
+</section>
+
+<section class="abschnitt" id="download">
+  <p class="vorzeile">Download</p>
+  <h2>Hol dir Glimm.</h2>
+  <p class="unterzeile" id="stand">Kostenlos, ohne Konto. Glimm aktualisiert sich danach von selbst.</p>
+
+  <div class="dl-karten">
+    <article class="karte dl" id="dlWindows">
+      <div class="dl-kopf">
+        <svg class="sym" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M9 21h6M12 17v4"/></svg>
+        <div><h3>Windows</h3><p>Windows 10 und 11</p></div>
+      </div>
+      <a class="knopf breit" href="https://github.com/sirseagull69/glimm/releases/download/aktuell/Glimm-Setup.exe">
+        <svg class="sym" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+        Glimm-Setup.exe <small data-groesse="Glimm-Setup.exe">117 MB</small>
+      </a>
+      <a class="dl-neben" href="https://github.com/sirseagull69/glimm/releases/download/aktuell/Glimm.exe">Lieber ohne Installation: Glimm.exe <span data-groesse="Glimm.exe">106 MB</span></a>
+      <ol class="schritte">
+        <li>Setup starten. Es braucht keine Admin-Rechte.</li>
+        <li>Windows warnt beim ersten Mal, weil Glimm nicht signiert ist: auf <b>„Weitere Informationen“</b> und dann <b>„Trotzdem ausführen“</b>.</li>
+        <li>Fertig. Glimm baut sich zum ersten Mal auf.</li>
+      </ol>
+    </article>
+
+    <article class="karte dl" id="dlMac">
+      <div class="dl-kopf">
+        <svg class="sym" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 19h20"/></svg>
+        <div><h3>Mac</h3><p>Apple Silicon und Intel, ab macOS 12</p></div>
+      </div>
+      <a class="knopf breit" href="https://github.com/sirseagull69/glimm/releases/download/aktuell/Glimm-Mac.dmg">
+        <svg class="sym" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></svg>
+        Glimm-Mac.dmg <small data-groesse="Glimm-Mac.dmg">233 MB</small>
+      </a>
+      <span class="dl-neben ruhig">Eine Datei für alle Macs</span>
+      <ol class="schritte">
+        <li>DMG öffnen und Glimm in <b>„Programme“</b> ziehen.</li>
+        <li>Glimm einmal öffnen, die Meldung mit „Fertig“ schließen.</li>
+        <li><b>Systemeinstellungen › Datenschutz &amp; Sicherheit</b>, ganz unten <b>„Dennoch öffnen“</b>. Das ist nur einmal nötig.</li>
+      </ol>
+    </article>
+  </div>
+</section>
+
+</main>
+
+<footer class="fuss">
+  <a class="marke" href="#"><svg class="flamme"><use href="#glutstein"/></svg><span>glimm</span></a>
+  <p>Kostenlos und quelloffen (MIT-Lizenz), <a href="https://github.com/sirseagull69/glimm" rel="noopener">Code auf GitHub</a>.</p>
+</footer>
+
+<script src="seite.js"></script>
+</body>
+</html>
