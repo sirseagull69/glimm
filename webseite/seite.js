@@ -241,3 +241,21 @@ if (sys === 'mobil') {
   addEventListener('scroll', zeige, { passive: true });
   zeige();
 }
+
+/* ---------- Lensflare: Linsenreflexe folgen leicht der Maus ---------- */
+(() => {
+  const hz = document.getElementById('horizont');
+  if (!hz || ruhig) return;
+  let warte = false;
+  addEventListener('pointermove', (e) => {
+    if (warte || e.pointerType !== 'mouse') return;
+    warte = true;
+    requestAnimationFrame(() => {
+      warte = false;
+      const r = hz.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > innerHeight) return;
+      hz.style.setProperty('--mx', ((e.clientX - (r.left + r.width / 2)) / 6).toFixed(1));
+      hz.style.setProperty('--my', ((e.clientY - (r.top + 450)) / 6).toFixed(1));
+    });
+  }, { passive: true });
+})();

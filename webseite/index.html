@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Glimm – der Browser, der für dich glimmt</title>
 <meta name="description" content="Glimm ist ein eigener Browser auf Chromium-Basis: warm, ruhig, mit Claude und anderen KIs direkt neben jeder Webseite. Kostenlos für Windows und Mac.">
-<meta name="theme-color" content="#17141A">
+<meta name="theme-color" content="#0A0807">
 <meta property="og:title" content="Glimm – der Browser, der für dich glimmt">
 <meta property="og:description" content="Warm, ruhig, mit KI direkt neben jeder Webseite. Kostenlos für Windows und Mac.">
 <meta property="og:image" content="glimm-256.png">
@@ -19,18 +19,27 @@
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
-    <linearGradient id="kohle-verlauf" x1="0" y1="0" x2="0" y2="1"><stop offset=".35" stop-color="#3A3138"/><stop offset=".64" stop-color="#E8603C"/><stop offset="1" stop-color="#FFB347"/></linearGradient>
-    <!-- Glimm-Zeichen „Kohle“: Kreis, der von unten glüht (wie FLAMME/KERN in ui/app.js) -->
-    <symbol id="kohle" viewBox="8 8 48 48">
-      <circle cx="32" cy="32" r="24" fill="url(#kohle-verlauf)"/>
-      <ellipse class="kohle-kern" cx="32" cy="49" rx="13" ry="7" fill="#FFD6B0" opacity=".45"/>
+    <linearGradient id="nsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#160810"/><stop offset=".45" stop-color="#4E1616"/><stop offset=".62" stop-color="#B8442A"/><stop offset="1" stop-color="#E8603C"/></linearGradient>
+    <radialGradient id="nbl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFFFFF"/><stop offset=".12" stop-color="#FFF1DC" stop-opacity=".95"/><stop offset=".3" stop-color="#FFC27A" stop-opacity=".55"/><stop offset=".6" stop-color="#FF8A4C" stop-opacity=".18"/><stop offset="1" stop-color="#FF8A4C" stop-opacity="0"/></radialGradient>
+    <linearGradient id="nst" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFB07A" stop-opacity="0"/><stop offset=".3" stop-color="#FFC99A" stop-opacity=".55"/><stop offset=".5" stop-color="#FFFFFF"/><stop offset=".7" stop-color="#FFC99A" stop-opacity=".55"/><stop offset="1" stop-color="#FFB07A" stop-opacity="0"/></linearGradient>
+    <linearGradient id="nsp" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFE9D2" stop-opacity="0"/><stop offset=".5" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFE9D2" stop-opacity="0"/></linearGradient>
+    <linearGradient id="nw1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F07040"/><stop offset="1" stop-color="#A8341A"/></linearGradient>
+    <linearGradient id="nw2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#C24A26"/><stop offset="1" stop-color="#6E1E10"/></linearGradient>
+    <linearGradient id="nw3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#86301A"/><stop offset="1" stop-color="#3A0F08"/></linearGradient>
+    <linearGradient id="nw4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4E160C"/><stop offset="1" stop-color="#1C0605"/></linearGradient>
+    <linearGradient id="ngl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".26"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient>
+    <clipPath id="nrund"><circle cx="32" cy="32" r="30"/></clipPath>
+    <!-- Glimm-Zeichen „Nova Flare“: Nova geht am Horizont auf, mit Lichtstreifen, Strahlen und Linsenreflexen -->
+    <symbol id="nova" viewBox="2 2 60 60" overflow="visible">
+      <g clip-path="url(#nrund)"><rect width="64" height="64" fill="url(#nsky)"/><circle cx="15" cy="15" r=".9" fill="#FFE9D2"/><circle cx="47" cy="10" r="1.1" fill="#FFE9D2"/><circle cx="53" cy="22" r=".7" fill="#FFE9D2" opacity=".7"/><circle cx="32" cy="36.5" r="22" fill="url(#nbl)" opacity=".8"/><path d="M0 37C10 33 18 35 26 37S44 41 64 34V64H0Z" fill="url(#nw1)"/><path d="M0 42C14 36 26 46 40 41S56 37 64 40V64H0Z" fill="url(#nw2)"/><path d="M0 48C16 43 30 52 46 47S58 45 64 47V64H0Z" fill="url(#nw3)"/><path d="M0 55C18 51 34 58 64 53V64H0Z" fill="url(#nw4)"/><ellipse cx="32" cy="47" rx="3.2" ry="11" fill="url(#nbl)" opacity=".55"/><circle cx="32" cy="36.5" r="13" fill="url(#nbl)"/><path d="M32 14.5L33.1 36.5L32 58.5L30.9 36.5Z" fill="url(#nsp)"/><path d="M32 27.5L32.9 36.5L32 45.5L31.1 36.5Z" fill="#FFE3C2" opacity=".8" transform="rotate(45 32 36.5)"/><path d="M32 27.5L32.9 36.5L32 45.5L31.1 36.5Z" fill="#FFE3C2" opacity=".8" transform="rotate(-45 32 36.5)"/><circle cx="23" cy="25" r="3.4" fill="none" stroke="#FFB98A" stroke-width=".7" opacity=".55"/><circle cx="17.5" cy="18" r="1.6" fill="#FFC99A" opacity=".45"/><circle cx="12" cy="11" r="4.5" fill="#FF9A55" opacity=".12"/><circle cx="41" cy="44" r="2" fill="#9FD3FF" opacity=".22"/><circle cx="32" cy="36.5" r="3.2" fill="#FFFFFF"/><ellipse cx="32" cy="36.5" rx="30" ry="1.5" fill="url(#nst)"/><ellipse cx="32" cy="36.5" rx="26" ry="4.5" fill="url(#nst)" opacity=".3"/><ellipse cx="32" cy="10" rx="22" ry="9" fill="url(#ngl)"/></g>
+      <circle cx="32" cy="32" r="29.4" fill="none" stroke="#FFFFFF" stroke-opacity=".14" stroke-width="1.2"/>
     </symbol>
   </defs>
 </svg>
 
 <header class="kopf">
   <a class="marke" href="#" aria-label="Glimm – nach oben">
-    <svg class="flamme"><use href="#kohle"/></svg><span>gl<i>i</i>mm</span>
+    <svg class="flamme"><use href="#nova"/></svg><span>gl<i>i</i>mm</span>
   </a>
   <nav class="kopf-links">
     <a href="#kann">Ideen</a>
@@ -47,7 +56,7 @@
   <div class="held-glut" aria-hidden="true"></div>
   <div class="held-logo" id="heldLogo" aria-hidden="true">
     <div class="held-schein"></div>
-    <svg class="flamme"><use href="#kohle"/></svg>
+    <svg class="flamme"><use href="#nova"/></svg>
   </div>
   <h1 class="held-titel">Der Browser,<br>der für dich <em>glimmt</em>.</h1>
   <p class="held-text">Glimm ist ein eigener Browser auf Chromium-Basis. Warm statt grell, ruhig statt vollgestopft, mit Claude und anderen KIs direkt neben jeder Webseite.</p>
@@ -62,6 +71,23 @@
 </section>
 
 <section class="buehne-zeigen" aria-label="So sieht Glimm aus">
+  <div class="horizont" id="horizont" aria-hidden="true">
+    <div class="hz-licht"></div>
+    <svg class="hz-wellen" viewBox="0 34 64 30" preserveAspectRatio="none">
+      <path d="M0 37C10 33 18 35 26 37S44 41 64 34V64H0Z" fill="url(#nw1)"/>
+      <path d="M0 42C14 36 26 46 40 41S56 37 64 40V64H0Z" fill="url(#nw2)"/>
+      <path d="M0 48C16 43 30 52 46 47S58 45 64 47V64H0Z" fill="url(#nw3)"/>
+      <path d="M0 55C18 51 34 58 64 53V64H0Z" fill="url(#nw4)"/>
+    </svg>
+    <div class="hz-spiegel"></div>
+    <div class="hz-nova">
+      <span class="hz-bloom"></span>
+      <span class="hz-streif weit"></span><span class="hz-streif"></span>
+      <span class="hz-strahl"></span><span class="hz-strahl d1"></span><span class="hz-strahl d2"></span>
+      <span class="hz-kern"></span>
+    </div>
+    <span class="hz-geist g1"></span><span class="hz-geist g2"></span><span class="hz-geist g3"></span><span class="hz-geist g4"></span>
+  </div>
   <div class="fenster" id="fenster">
     <video id="bauFilm" muted playsinline preload="auto" poster="bilder/dunkel.jpg" aria-label="Glimm baut sich beim ersten Start auf">
       <source src="bilder/bau.mp4" type="video/mp4">
@@ -351,7 +377,7 @@
 </section>
 
 <section class="abschnitt" id="download">
-  <div class="dl-glut" aria-hidden="true"><div class="held-schein"></div><svg class="flamme"><use href="#kohle"/></svg></div>
+  <div class="dl-glut" aria-hidden="true"><div class="held-schein"></div><svg class="flamme"><use href="#nova"/></svg></div>
   <h2>Hol dir Glimm.</h2>
   <p class="unterzeile" id="stand">Kostenlos, ohne Konto. Glimm aktualisiert sich danach von selbst.</p>
 
@@ -401,7 +427,7 @@
 </main>
 
 <footer class="fuss">
-  <a class="marke" href="#"><svg class="flamme"><use href="#kohle"/></svg><span>gl<i>i</i>mm</span></a>
+  <a class="marke" href="#"><svg class="flamme"><use href="#nova"/></svg><span>gl<i>i</i>mm</span></a>
   <p>Kostenlos und quelloffen (MIT-Lizenz), <a href="https://github.com/sirseagull69/glimm" rel="noopener">Code auf GitHub</a>.</p>
 </footer>
 
