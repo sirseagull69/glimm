@@ -380,6 +380,8 @@ if (window.top === window) {
   let uhr = 0;
   const bald = () => { clearTimeout(uhr); uhr = setTimeout(melde, 150); };
   ['play', 'playing', 'pause', 'ended', 'emptied', 'loadedmetadata', 'enterpictureinpicture', 'leavepictureinpicture'].forEach((n) => document.addEventListener(n, bald, true));
+  // Kopieren auf Webseiten zählt Glimm nur (für den Tipp „Funken“), der Text bleibt hier
+  document.addEventListener('copy', () => ipcRenderer.send('seite-kopiert'), true);
   let getippt = false;
   document.addEventListener('input', (e) => {
     const t = e.target;

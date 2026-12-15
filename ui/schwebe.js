@@ -189,6 +189,19 @@ function downloads(liste, s) {
     }));
 }
 
+// Tipp „Probier mal …“: Karte unten rechts über der Seite, gebaut wie die Abfrage (.sfrage)
+function tipp(t, s) {
+  const breite = 380;
+  return el('div', { klasse: 'sfeld sfrage stipp s-teil', role: 'status', 'aria-live': 'polite', stil: { left: (s.x + s.b - breite - 16) + 'px', top: (s.y + s.h - 16) + 'px' } },
+    el('div', { klasse: 'sf-kopf' }, el('span', { klasse: 'sf-sym' }, symbol(t.sym)),
+      el('div', { klasse: 'stipp-text' }, el('small', { text: 'Probier mal' }), el('b', { text: t.titel }), el('span', { klasse: 'sf-text', text: t.text })),
+      el('button', { klasse: 'ib klein stipp-zu', 'aria-label': 'Später', title: 'Später', klick: () => sende('tipp', { was: 'spaeter' }) }, symbol('x'))),
+    el('div', { klasse: 'sf-knoepfe' },
+      el('button', { klasse: 'stipp-nie', text: 'Keine Tipps mehr', klick: () => sende('tipp', { was: 'nie' }) }),
+      el('button', { klasse: 'knopf2', text: 'Später', klick: () => sende('tipp', { was: 'spaeter' }) }),
+      el('button', { klasse: 'knopf2 voll', text: t.knopf, klick: () => sende('tipp', { was: 'ja' }) })));
+}
+
 /* ---------- Zeichnen und Rahmen melden ---------- */
 
 function zeichne() {
@@ -205,6 +218,14 @@ function zeichne() {
   if (stand.suche) { feld = suche(stand.suche, s); buehne.append(feld); }
   if (stand.frage) buehne.append(frage(stand.frage, s));
   if (stand.downloads && stand.downloads.length) buehne.append(downloads(stand.downloads, s));
+  if (stand.tipp) {
+    const k = tipp(stand.tipp, s);
+    // gleicher Tipp wie eben: nicht noch einmal hereinschweben lassen
+    if (tippZuletzt === stand.tipp.id) k.classList.add('steht');
+    tippZuletzt = stand.tipp.id;
+    buehne.append(k);
+    k.style.top = (parseFloat(k.style.top) - k.offsetHeight) + 'px';
+  } else tippZuletzt = '';
   if (stand.menue) buehne.append(menue(stand.menue));
   // Menü im Fenster halten
   const m = buehne.querySelector('.kmenue');
@@ -236,12 +257,11 @@ function zeichne() {
   meldeRahmen();
 }
 let gehTimer = null;
+let tippZuletzt = '';
 
 function meldeRahmen() {
-  const rects = [...buehne.querySelectorAll('.s-teil')].map((t) => {
-    const r = t.getBoundingClientRect();
-    return { x: r.left + versatz.x, y: r.top + versatz.y, w: r.width, h: r.height };
-  });
+  // Maße ohne Transform (sonst wird ein Teil, das gerade hereinschwebt, oben abgeschnitten)
+  const rects = [...buehne.querySelectorAll('.s-teil')].map((t) => ({ x: t.offsetLeft, y: t.offsetTop, w: t.offsetWidth, h: t.offsetHeight }));
   const sig = JSON.stringify([rects.map((r) => [Math.round(r.x), Math.round(r.y), Math.round(r.w), Math.round(r.h)]), !!stand.menue]);
   if (sig === letzteRahmen) return;
   letzteRahmen = sig;

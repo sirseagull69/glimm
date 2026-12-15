@@ -1468,6 +1468,7 @@ function zeichneEinstellungen() {
     allgemein: () => [
       karte('Beim Start', zeile('Letzte Tabs wieder öffnen', 'Beim Start sind deine Tabs wieder da. Sie laden erst, wenn du sie anklickst.', schalter(z.einst.wiederherstellen, 'wiederherstellen', 'Letzte Tabs wieder öffnen'))),
       karteLeistung(schalter),
+      karte('Tipps', zeile('„Probier mal …“', 'Glimm merkt, wenn eine Funktion gerade passen würde (z. B. Leseansicht bei langen Artikeln, geteilte Ansicht beim Hin und Her) und schlägt sie unten rechts kurz vor. Jeder Tipp kommt höchstens zweimal. Einschalten setzt alle Tipps zurück.', schalter(!z.einst.tipps || z.einst.tipps.an !== false, 'tippsAn', 'Tipps zeigen'))),
       karte('Suche', zeile('Suchmaschine', 'Wird benutzt, wenn du in die Adresszeile etwas anderes als eine Adresse tippst.', suche)),
       karte('Downloads', zeile('Speicherort', z.downloadOrdner, el('button', { klasse: 'knopf2', klick: () => sende('dl', { was: 'ordnerAuf' }) }, symbol('ordner'), 'Ordner öffnen')))],
     aussehen: () => [

@@ -144,6 +144,38 @@ module.exports = function (g) {
       g.befehl('wach', { id: lang });
       g.befehl('tabSchlafen', { id: lang }); await w(600);
       pruefe(tab(lang).schlafend, 'Rechtsklick „Schlafen legen“ geht');
+      // ---------- Tipps „Probier mal …“ ----------
+      const schwebe = (c) => g.schwebeWc().executeJavaScript(c);
+      g.befehl('waehle', { id: artikel }); await w(2500);
+      g.tippReset();
+      pruefe(tab(artikel).lesbar, 'Artikel nach dem Aufwachen wieder lesbar');
+      g.tippTakt(5000); await w(600);
+      pruefe(!(await schwebe('!!document.querySelector(".stipp")')), 'Kein Tipp nach 5 Sekunden');
+      g.tippTakt(30000); await w(900);
+      pruefe(await schwebe('!!document.querySelector(".stipp")'), 'Tipp „Leseansicht“ erscheint nach einer Weile auf dem Artikel');
+      foto('tipp-lesen');
+      await schwebe('document.querySelector(".stipp .knopf2.voll").click(); 1'); await w(1000);
+      pruefe(tab(artikel).lesen, '„Zeig mal“ öffnet die Leseansicht');
+      pruefe(!(await schwebe('!!document.querySelector(".stipp")')), 'Tipp ist danach weg');
+      g.tippTakt(60000); await w(500);
+      pruefe(!(await schwebe('!!document.querySelector(".stipp")')), 'Erledigter Tipp kommt nicht wieder');
+      g.befehl('lesen'); await w(500);
+      // Hin und her zwischen zwei Tabs -> geteilte Ansicht vorschlagen
+      for (let i = 0; i < 3; i++) { g.befehl('waehle', { id: lang }); await w(250); g.befehl('waehle', { id: formular }); await w(250); }
+      g.tippTakt(0); await w(900);
+      const tippText = await schwebe('(document.querySelector(".stipp b") || {}).textContent || ""');
+      pruefe(/nebeneinander/.test(tippText), 'Hin und her: Tipp „geteilte Ansicht“ (' + tippText + ')');
+      foto('tipp-teilen');
+      await schwebe('document.querySelector(".stipp .knopf2.voll").click(); 1'); await w(1200);
+      pruefe(g.zustand().teilung && [g.zustand().teilung.links, g.zustand().teilung.rechts].includes(lang), 'Tipp teilt die beiden Tabs');
+      g.befehl('teilenAuf'); await w(400);
+      // Keine Tipps mehr
+      g.befehl('neuerTab', { url: web + 'video' }); await w(1500);
+      g.tippTakt(40000); await w(800);
+      pruefe(await schwebe('!!document.querySelector(".stipp")'), 'Tipp „Bild-in-Bild“ bei laufendem Video');
+      await schwebe('document.querySelector(".stipp-nie").click(); 1'); await w(500);
+      pruefe(g.zustand().einst.tipps.an === false, '„Keine Tipps mehr“ schaltet sie ab');
+
       // Einstellungen
       g.befehl('schlafen', { nach: 60 }); await w(100);
       pruefe(g.zustand().einst.schlafen.nach === 60, 'Zeit einstellbar');

@@ -91,6 +91,11 @@ Zwei Webseiten nebeneinander in einem Tab, z. B. Rezept und Einkaufsliste oder z
 - **Bild-in-Bild:** Bei Videos erscheint ein Knopf im Adressfeld (oder **Strg+Umschalt+P**, Mac **⌥⌘P**, oder Rechtsklick aufs Video). Läuft ein Video und du wechselst den Tab,
   schwebt es automatisch weiter und kommt zurück auf die Seite, wenn du wieder hinwechselst (abschaltbar). Klappt auch mit Videos in eingebetteten Rahmen.
 - Knöpfe abschaltbar unter Anpassen › Knöpfe. Einstellungen werden mit dem Sync abgeglichen.
+- **Tipps „Probier mal …“:** Glimm merkt, wann eine Funktion gerade passen würde, und schlägt sie unten rechts mit einer kleinen Karte vor
+  („Zeig mal“ macht es sofort, „Später“, „Keine Tipps mehr“). Erkannt werden: langer Artikel → Leseansicht, Video läuft eine Weile → Bild-in-Bild,
+  ständiges Hin und Her zwischen zwei Tabs → geteilte Ansicht, mehrmals Text kopiert → Funken, Seite an 4 Tagen besucht → Favorit, 15+ Tabs → Tab-Übersicht,
+  langer Artikel nach dem Leseansicht-Tipp → KI-Zusammenfassung. Höchstens ein Tipp in 15 Minuten, keiner in den ersten 2 Minuten, nie in privaten Fenstern,
+  jeder höchstens zweimal. Einstellungen › Allgemein › Tipps (Einschalten setzt alle zurück). Technik: `TIPPS` in `main.js`, Karte in `ui/schwebe.js`.
 - Test: `GLIMM_TEST_DATEI=./test/leistung.js` (eigener Webserver Port 8771 mit Artikel, Leinwand-Video und Formular).
 
 ## Funken

@@ -99,7 +99,9 @@ const einst = { buehnen: [], buehneName: '', funkenAn: true, funkenHalten: true,
   // Bild-in-Bild: läuft ein Video und du wechselst den Tab, schwebt es in einem kleinen Fenster weiter
   pip: { auto: true },
   // Leseansicht: Schriftgröße, Farben (auto = wie das Glimm-Design), Schriftart
-  lesen: { groesse: 19, thema: 'auto', schrift: 'serif' } };
+  lesen: { groesse: 19, thema: 'auto', schrift: 'serif' },
+  // Tipps: Glimm erkennt passende Momente und schlägt eine Funktion vor („Probier mal …“). gesehen: { id: { mal, zeit, erledigt } }
+  tipps: { an: true, gesehen: {} } };
 const START_TEILE = ['uhr', 'wetter', 'gruss', 'funken'];
 function startEinstLesen(s) {
   if (!s || typeof s !== 'object') return;
@@ -519,6 +521,7 @@ function neuerTab(adresse, opt) {
     suche: null,                 // Suche auf der Seite (Strg+F)
     schlafend: false,            // noch nicht geladen (nach Neustart) oder schlafen gelegt (dann liegt der Verlauf in .geschlafen)
     zuletzt: Date.now(),         // zuletzt sichtbar – danach richtet sich das Schlafenlegen
+    sichtbarSeit: Date.now(),    // seit wann im Bild (für Tipps)
     medien: { video: false, spielt: false, pip: false },
     lesbar: false,               // lohnt die Leseansicht?
     lesen: false,                // Leseansicht gerade offen
@@ -639,6 +642,7 @@ function verdrahte(tab) {
   };
   an('did-navigate', (e, url) => {
     neueAdresse(e, url);
+    tab.sichtbarSeit = Date.now();
     // Beim Aufwachen lädt die Seite nur neu, das ist kein neuer Besuch
     if (tab.wecken) tab.wecken = false;
     else if (!tab.intern) merkeVerlauf(tab, url);
@@ -942,7 +946,10 @@ function waehle(id) {
     t.zuletzt = Date.now();
     if (t.intern) t.view.setVisible(false); else { parke(t); pipBeimVerlassen(t); }
   });
-  [tab, neuPartner].forEach((t) => { if (t) { t.zuletzt = Date.now(); pipBeimZurueckkommen(t); } });
+  [tab, neuPartner].forEach((t) => { if (t) { t.zuletzt = Date.now(); t.sichtbarSeit = Date.now(); pipBeimZurueckkommen(t); } });
+  if (alt && alt.id !== id && !alt.intern && !tab.intern) wechsel = wechsel.filter((w) => Date.now() - w.zeit < 120000).concat({ von: alt.id, nach: id, zeit: Date.now() });
+  // Ein offener Tipp gehört zu seinem Tab
+  if (aktuellesF && aktuellesF.tipp && aktuellesF.tipp.tab !== id) tippZu(aktuellesF, false);
   aktiv = id;
   bereich = tab.bereich;
   zuletztAktiv[bereich] = id;
@@ -1104,6 +1111,8 @@ function pipBeimZurueckkommen(t) {
 ipcMain.on('seite-medien', (ereignis, d) => {
   const t = tabVonInhalt(ereignis.sender.id);
   if (!t || !ereignis.senderFrame || ereignis.senderFrame.parent || !d) return;
+  if (d.spielt && !t.medien.spielt) t.spieltSeit = Date.now();
+  if (!d.spielt) t.spieltSeit = 0;
   t.medien = { video: !!d.video, spielt: !!d.spielt, pip: !!d.pip };
   if (!t.medien.pip) t.autoPip = false;
   t.zuletzt = Math.max(t.zuletzt, Date.now());
@@ -1160,12 +1169,111 @@ function leseEinstLesen(d) {
   if (['auto', 'hell', 'sepia', 'dunkel'].includes(d.thema)) einst.lesen.thema = d.thema;
   if (['serif', 'ohne'].includes(d.schrift)) einst.lesen.schrift = d.schrift;
 }
+function tippEinstLesen(d) {
+  if (!d || typeof d !== 'object') return;
+  if (typeof d.an === 'boolean') einst.tipps.an = d.an;
+  if (d.gesehen && typeof d.gesehen === 'object') {
+    einst.tipps.gesehen = {};
+    TIPPS.forEach((x) => { const g = d.gesehen[x.id]; if (g && Number.isFinite(g.zeit)) einst.tipps.gesehen[x.id] = { mal: Math.min(9, Number(g.mal) || 1), zeit: g.zeit, erledigt: !!g.erledigt }; });
+  }
+}
 function schlafEinstLesen(d) {
   if (!d || typeof d !== 'object') return;
   if (typeof d.an === 'boolean') einst.schlafen.an = d.an;
   if (SCHLAF_ZEITEN.includes(d.nach)) einst.schlafen.nach = d.nach;
   if (Array.isArray(d.wach)) einst.schlafen.wach = [...new Set(d.wach.filter((h) => typeof h === 'string' && /^[a-z0-9.-]{1,253}$/i.test(h)).map((h) => h.toLowerCase()))].slice(0, 100);
 }
+
+/* ---------- Tipps („Probier mal …“) ----------
+   Glimm schaut, was du gerade tust, und schlägt im passenden Moment eine Funktion vor: kleine Karte
+   unten rechts über der Seite (Schwebe), mit „Zeig mal“ (macht es gleich) und „Später“. Jeder Tipp
+   kommt höchstens zweimal (nach „Später“ frühestens 7 Tage danach), nie zwei kurz nacheinander,
+   nicht in den ersten Minuten, nicht in privaten Fenstern. Abschaltbar unter Einstellungen › Allgemein. */
+const TIPP_PAUSE = 15 * 60000;       // mindestens so lange zwischen zwei Tipps
+const TIPP_START = 2 * 60000;        // nach dem Start erst mal in Ruhe lassen
+const TIPP_ZEIGEN = 16000;           // so lange bleibt die Karte, wenn man nichts tut
+const glimmStart = Date.now();
+let tippZuletzt = 0;
+let wechsel = [];                    // [{ von, nach, zeit }] – Hin und Her zwischen zwei Tabs erkennen
+let kopiert = [];                    // Zeitpunkte von Strg+C auf Webseiten
+const TIPPS = [
+  { id: 'lesen', sym: 'buch', titel: 'Viel Text? Probier mal die Leseansicht', text: 'Nur der Artikel, ohne Werbung und Menüs, in Ruhe zu lesen. Geht auch mit ' + (MAC ? '⇧⌘R' : 'F9') + '.', knopf: 'Zeig mal',
+    passt: (t, j) => t.lesbar && !t.lesen && j - t.sichtbarSeit > 25000, tu: (t) => leseansichtSchalten(t) },
+  { id: 'pip', sym: 'pip', titel: 'Weiterschauen, während du surfst', text: 'Bild-in-Bild lässt das Video in einem kleinen Fenster schweben. Beim Tab-Wechsel passiert das sogar von selbst.', knopf: 'Video schweben lassen',
+    passt: (t, j) => t.medien.spielt && !t.medien.pip && t.spieltSeit && j - t.spieltSeit > 30000, tu: (t) => pip(t, 'schalten') },
+  { id: 'teilen', sym: 'teilen', titel: 'Immer hin und her? Zeig beide nebeneinander', text: 'Die geteilte Ansicht legt zwei Seiten in einen Tab, z. B. Rezept und Einkaufsliste. Oder Strg+Umschalt+S.', knopf: 'Nebeneinander',
+    passt: (t, j) => !t.partner && !!hinUndHer(t, j), tu: (t) => { const b = hinUndHer(t, Date.now()); if (b && tabs.has(b)) koppeln(t, tabs.get(b), t); } },
+  { id: 'funken', sym: 'funke', titel: 'Sammelst du was? Probier mal Funken', text: 'Text markieren und kurz still halten, schon liegt er in deiner Sammlung. Daraus macht die KI auf Wunsch eine Liste oder Zusammenfassung.', knopf: 'Funken zeigen',
+    passt: (t, j) => einst.funkenAn && kopiert.filter((z) => j - z < 5 * 60000).length >= 3, tu: () => funkenSchalten(true) },
+  { id: 'favorit', sym: 'stern', titel: 'Oft hier? Leg die Seite zu den Favoriten', text: 'Dann ist sie auf jeder neuen Startseite und in der Leiste nur einen Klick weit weg.', knopf: 'Zu den Favoriten',
+    passt: (t, j) => oftBesucht(t, j), tu: (t) => { const f = favorit(t.titel, t.url.replace(/^(https?:\/\/[^/]+).*$/, '$1/')); if (f) { favoritDazu(f, B(bereich)); meldeZustand(); merke(); } } },
+  { id: 'uebersicht', sym: 'raster', titel: 'Viele Tabs offen? Alle auf einen Blick', text: 'Die Tab-Übersicht zeigt Vorschaubilder, sortiert nach Seiten, mit Suche. Oder Strg+Umschalt+A.', knopf: 'Übersicht zeigen',
+    passt: () => reihenfolge.filter((id) => tabs.get(id).bereich === bereich).length >= 15, tu: () => zeigeUebersicht(true) },
+  { id: 'ki', sym: 'ki', titel: 'Lange Seite? Lass sie dir zusammenfassen', text: 'Die KI-Seite liest die Seite und fasst sie in ein paar Sätzen zusammen. Oder Strg+Umschalt+K.', knopf: 'Zusammenfassen',
+    passt: (t, j) => t.lesbar && !t.lesen && j - t.sichtbarSeit > 70000 && !!aktuellesF.ki && !aktuellesF.ki.offen && !!einst.tipps.gesehen.lesen, tu: (t) => kiAuftrag('zusammenfassen', '', t) },
+];
+function hinUndHer(t, j) {
+  // die letzten Wechsel in 2 Minuten, mindestens 4-mal zwischen t und demselben anderen Tab
+  const z = {};
+  wechsel.filter((w) => j - w.zeit < 120000 && (w.von === t.id || w.nach === t.id)).forEach((w) => { const b = w.von === t.id ? w.nach : w.von; z[b] = (z[b] || 0) + 1; });
+  const b = Object.keys(z).map(Number).find((id) => z[id] >= 4 && tabs.has(id) && darfTeilen(tabs.get(id)) && !tabs.get(id).intern && tabs.get(id).bereich === t.bereich && !tabs.get(id).partner);
+  return b || 0;
+}
+function oftBesucht(t, j) {
+  const h = hostVon(t.url);
+  if (!h || [...B(bereich).favoriten, ...(B(bereich).apps || [])].some((f) => hostVon(f.url) === h)) return false;
+  const tage = new Set(verlaufListe.filter((v) => j - v.zeit < 14 * 86400000 && hostVon(v.url) === h).map((v) => new Date(v.zeit).toDateString()));
+  return tage.size >= 4;
+}
+function tippDarf(id, j) {
+  const g = einst.tipps.gesehen[id];
+  return !g || (!g.erledigt && g.mal < 2 && j - g.zeit > 7 * 86400000);
+}
+function tippTakt(jetzt, sofort) {
+  const j = jetzt || Date.now();
+  if (!einst.tipps.an || !einst.eingerichtet || (!sofort && j - glimmStart < TIPP_START) || j - tippZuletzt < TIPP_PAUSE) return;
+  for (const f of [...fensterListe.values()]) {
+    if (!f.win || f.win.isDestroyed() || f.privat || f.tipp || !f.win.isFocused() && !process.env.GLIMM_TEST) continue;
+    nimm(f);
+    const t = tabs.get(aktiv);
+    if (!t || t.intern || t.schlafend || t.fehler || t.frage || t.suche || uebersicht || vollbildTab !== null || aktuellesF.menue) continue;
+    const tipp = TIPPS.find((x) => tippDarf(x.id, j) && x.passt(t, j));
+    if (!tipp) continue;
+    zeigeTipp(f, tipp, t, j);
+    return;
+  }
+}
+setInterval(() => { try { tippTakt(); } catch (e) { /* Tipps sind nicht wichtig genug für einen Fehler */ } }, 5000).unref();
+function zeigeTipp(f, tipp, t, j) {
+  tippZuletzt = j;
+  const g = einst.tipps.gesehen[tipp.id] || { mal: 0 };
+  einst.tipps.gesehen[tipp.id] = { mal: g.mal + 1, zeit: j, erledigt: false };
+  f.tipp = { id: tipp.id, tab: t.id };
+  clearTimeout(f.tippUhr);
+  f.tippUhr = setTimeout(() => tippZu(f, false), TIPP_ZEIGEN);
+  merke();
+  meldeZustand();
+}
+function tippZu(f, erledigt, nie) {
+  if (!f || !f.tipp) return;
+  const id = f.tipp.id;
+  clearTimeout(f.tippUhr);
+  f.tipp = null;
+  if (einst.tipps.gesehen[id] && erledigt) einst.tipps.gesehen[id].erledigt = true;
+  if (nie) einst.tipps.an = false;
+  merke();
+  meldeZustand();
+}
+function tippStand(f, webseite) {
+  if (!f.tipp || !webseite) return null;
+  const tipp = TIPPS.find((x) => x.id === f.tipp.id);
+  return tipp ? { id: tipp.id, sym: tipp.sym, titel: tipp.titel, text: tastenText(tipp.text), knopf: tipp.knopf } : null;
+}
+ipcMain.on('seite-kopiert', (ereignis) => {
+  const t = tabVonInhalt(ereignis.sender.id);
+  if (!t || t.privat || !ereignis.senderFrame || ereignis.senderFrame.parent) return;
+  kopiert = kopiert.filter((z) => Date.now() - z < 10 * 60000).concat(Date.now());
+});
 
 function wechsleBereich(id) {
   if (!gibtBuehne(id) || id === bereich || (aktuellesF && aktuellesF.privat)) return;
@@ -1847,7 +1955,7 @@ function zustand() {
     laden: (() => { const t = tabs.get(aktiv); return !!(t && t.laedt && !t.intern); })(),
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, konnektorFern: einst.konnektorFern, konnektorAus: einst.konnektorAus, paare: einst.paare, funkenAn: einst.funkenAn, funkenHalten: einst.funkenHalten, funkenOffen: einst.funkenOffen, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki, start: einst.start, schlafen: einst.schlafen, pip: einst.pip, lesen: einst.lesen },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, konnektorFern: einst.konnektorFern, konnektorAus: einst.konnektorAus, paare: einst.paare, funkenAn: einst.funkenAn, funkenHalten: einst.funkenHalten, funkenOffen: einst.funkenOffen, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki, start: einst.start, schlafen: einst.schlafen, pip: einst.pip, lesen: einst.lesen, tipps: { an: einst.tipps.an } },
     schlaf: schlafStand(),
     wetter: einst.start.wetter ? wetterStand : null,
     teilung: uebersicht ? null : teilungStand(),
@@ -2026,6 +2134,7 @@ function ladeSitzung() {
     startEinstLesen(daten.einst.start);
     schlafEinstLesen(daten.einst.schlafen);
     leseEinstLesen(daten.einst.lesen);
+    tippEinstLesen(daten.einst.tipps);
     if (daten.einst.pip && typeof daten.einst.pip.auto === 'boolean') einst.pip.auto = daten.einst.pip.auto;
     if (daten.einst.vereint === true) einst.vereint = true;
     if (Array.isArray(daten.einst.paare)) einst.paare = pruefePaare(daten.einst.paare);
@@ -2527,6 +2636,17 @@ function befehl(typ, d) {
     case 'pwWeg':
       if (d && Number.isInteger(d.index) && pwLaden()[d.index]) { pwListe.splice(d.index, 1); pwSichern(); meldeZustand(); }
       break;
+    case 'tipp': {
+      // Antwort auf die Tipp-Karte: ja (gleich machen), spaeter, nie (keine Tipps mehr)
+      const f = aktuellesF;
+      if (!f || !f.tipp || !d) break;
+      const tipp = TIPPS.find((x) => x.id === f.tipp.id);
+      const t = tabs.get(f.tipp.tab);
+      tippZu(f, d.was === 'ja', d.was === 'nie');
+      if (d.was === 'ja' && tipp && t && tabs.has(t.id)) tipp.tu(t);
+      break;
+    }
+    case 'tippsAn': einst.tipps.an = !einst.tipps.an; if (einst.tipps.an) einst.tipps.gesehen = {}; meldeZustand(); merke(); break;
     case 'lesen': leseansichtSchalten(d && tabs.has(d.id) ? tabs.get(d.id) : tab); break;
     case 'pip': pip(d && tabs.has(d.id) ? tabs.get(d.id) : tab, 'schalten'); break;
     case 'pipAuto': einst.pip.auto = !einst.pip.auto; meldeZustand(); merke(); break;
@@ -3014,7 +3134,8 @@ function schwebeStand() {
     menue: aktuellesF.menue ? { x: aktuellesF.menue.x, y: aktuellesF.menue.y, punkte: aktuellesF.menue.punkte } : null,
     frage: frage,
     suche: webseite && tab.suche ? { text: tab.suche.text, treffer: tab.suche.treffer, aktiv: tab.suche.aktiv, nr: tab.suche.nr || 0 } : null,
-    downloads: dl
+    downloads: dl,
+    tipp: tippStand(aktuellesF, webseite && !frage && !aktuellesF.menue)
   };
 }
 function meldeSchwebe(f) {
@@ -3023,7 +3144,7 @@ function meldeSchwebe(f) {
   const sig = JSON.stringify(stand);
   if (sig === s.sig) return;
   s.sig = sig;
-  const leer = !stand.menue && !stand.frage && !stand.suche && !stand.downloads.length;
+  const leer = !stand.menue && !stand.frage && !stand.suche && !stand.downloads.length && !stand.tipp;
   // Ging gerade ein Menü zu, blendet die Schwebe es selbst aus und meldet danach leere Rahmen.
   // Zur Sicherheit wird sie trotzdem kurz danach versteckt.
   clearTimeout(s.weg);
@@ -3575,6 +3696,9 @@ function starteGlimm() {
       funkeSammeln: (d) => { const t = tabs.get(aktiv); return funkeSammeln(t, d); },
       funken: () => funkenListe,
       schlafTakt: (ms) => schlafTakt(Date.now() + (ms || 0)),
+      tippTakt: (ms) => { tippZuletzt = 0; tippTakt(Date.now() + (ms || 0), true); },
+      tippReset: () => { wechsel = []; kopiert = []; },
+      schwebeWc: () => { const f = ersteF(); return f && f.schwebe ? f.schwebe.view.webContents : null; },
       tabIntern: (id) => tabs.get(id),
       tabWc: (f) => { if (f) nimm(f); sichere(); const t = tabs.get(aktiv); return t ? t.view.webContents : null; }
     });
