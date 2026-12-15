@@ -1681,3 +1681,12 @@ body.aufbau .funke { opacity: .75; }
 #bau .flamme.zeichnen .fl-a { animation: zeichne 1.9s ease-in-out both, konturweg .6s 2s var(--weich) both; }
 #bau .flamme.zeichnen .fl-f { animation: fuellen .8s 1.5s var(--weich) both; }
 #bau .flamme.zeichnen .fl-g { animation: zuende .7s 2s var(--weich) both; }
+
+/* Glimm-Knopf in der breiten Leiste und bei seitlichen Tabs (15.12.): links bündig mit den App-Zeilen,
+   Logo so groß und an derselben Stelle wie die App-Bilder, keine Kachel beim Drüberfahren (nur die Glut atmet) */
+body.l-breit #apps .heim, body.t-seitlich #apps .heim { justify-content: flex-start; height: 40px; padding: 0 4px; gap: 11px; margin-bottom: 2px; background: transparent; border-radius: var(--r4); }
+body.l-breit #apps .heim .flamme, body.t-seitlich #apps .heim .flamme { width: 26px; height: 26px; flex: none; }
+body.l-breit #apps .heim:hover, body.t-seitlich #apps .heim:hover { background: transparent; }
+body.l-breit #apps .heim:hover .heimwort, body.t-seitlich #apps .heim:hover .heimwort { color: var(--at); }
+body.l-breit #apps .heim:focus-visible, body.t-seitlich #apps .heim:focus-visible { background: transparent; }
+body.l-breit .heimwort, body.t-seitlich .heimwort { font-size: 19px; line-height: 1; transition: color .2s var(--weich); }
