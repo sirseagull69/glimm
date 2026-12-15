@@ -17,24 +17,6 @@ const DESIGNS = [
   ['Rosé', 'rose', '#FFF9FA', '#F4E1E6'],
 ];
 
-/* ---------- Funken am Logo ---------- */
-// Logo oben: ab und zu steigt ein Funke auf
-const heldLogo = document.getElementById('heldLogo');
-function aufsteigen() {
-  if (ruhig || document.hidden) return;
-  const f = document.createElement('span');
-  f.className = 'funke';
-  heldLogo.appendChild(f);
-  const x = 36 + Math.random() * 24, y = 62, s = .5 + Math.random() * .8;
-  const dx = (Math.random() - .5) * 60;
-  f.animate([
-    { transform: `translate(${x}px, ${y}px) scale(${s})`, opacity: 0 },
-    { transform: `translate(${x + dx * .3}px, ${y - 30}px) scale(${s})`, opacity: 1, offset: .2 },
-    { transform: `translate(${x + dx}px, ${y - 110 - Math.random() * 40}px) scale(${s * .2})`, opacity: 0 },
-  ], { duration: 2200 + Math.random() * 1400, easing: 'ease-out' }).onfinish = () => f.remove();
-}
-setInterval(aufsteigen, 520);
-
 /* ---------- Echtes Glimm: Bau-Film ---------- */
 const film = document.getElementById('bauFilm');
 const nochmal = document.getElementById('nochmal');
@@ -95,7 +77,8 @@ function zeige() {
   // Bei seitlichen Tabs gibt es keine eigene Leistenbreite
   const aus = wahl.tabs === 's';
   document.getElementById('gruppeBreite').classList.toggle('aus', aus);
-  document.getElementById('breiteHinweis').textContent = aus ? 'Seitliche Tabs bringen ihre Namen schon mit.' : 'Nur Symbole oder mit Namen daneben.';
+  const d = DESIGNS[wahl.design];
+  document.getElementById('bauBuehne').style.setProperty('--glut', d[3]);
 }
 
 DESIGNS.forEach((d, i) => {
@@ -107,7 +90,8 @@ DESIGNS.forEach((d, i) => {
   b.setAttribute('aria-label', d[0]);
   b.setAttribute('aria-checked', i === 0);
   b.style.cssText = `--g:${d[2]};--f:${d[3]}`;
-  b.onclick = () => waehleDesign(i);
+  b.innerHTML = '<i></i><span>' + d[0] + '</span>';
+  b.onclick = () => { selbstGewaehlt(); waehleDesign(i); };
   b.onpointerenter = () => vorladen(i, wahl);
   liste.appendChild(b);
 });
@@ -122,6 +106,7 @@ document.querySelectorAll('.schalter').forEach(gr => {
   const teil = gr.dataset.teil;
   gr.querySelectorAll('button').forEach((k, i) => {
     k.onclick = () => {
+      selbstGewaehlt();
       wahl[teil] = k.dataset.wert;
       gr.querySelectorAll('button').forEach(x => x.setAttribute('aria-checked', x === k));
       gr.classList.toggle('rechts', i === 1);
@@ -130,6 +115,28 @@ document.querySelectorAll('.schalter').forEach(gr => {
     k.onpointerenter = () => vorladen(wahl.design, { ...wahl, [teil]: k.dataset.wert });
   });
 });
+
+// Ohne Klick blättert der Baukasten von selbst durch die Designs; ein Klick übernimmt
+let vonSelbst = 0;
+function selbstGewaehlt() { clearInterval(vonSelbst); vonSelbst = -1; }
+function setzeSchalter(teil, wert) {
+  const gr = document.querySelector(`.schalter[data-teil="${teil}"]`);
+  wahl[teil] = wert;
+  gr.querySelectorAll('button').forEach((x, i) => { x.setAttribute('aria-checked', x.dataset.wert === wert); if (x.dataset.wert === wert) gr.classList.toggle('rechts', i === 1); });
+}
+document.getElementById('zufall').onclick = () => {
+  selbstGewaehlt();
+  let d; do { d = Math.floor(Math.random() * DESIGNS.length); } while (d === wahl.design);
+  setzeSchalter('tabs', Math.random() < .35 ? 's' : 'o');
+  setzeSchalter('seite', Math.random() < .5 ? 'l' : 'r');
+  setzeSchalter('breite', Math.random() < .5 ? 'k' : 'b');
+  waehleDesign(d);
+};
+if (!ruhig) new IntersectionObserver((e) => {
+  if (vonSelbst === -1) return;
+  clearInterval(vonSelbst);
+  if (e[0].isIntersecting) vonSelbst = setInterval(() => { if (!document.hidden) waehleDesign((wahl.design + 1) % DESIGNS.length); }, 3200);
+}, { threshold: .5 }).observe(document.getElementById('bauFenster'));
 
 // Sobald der Baukasten näher kommt: Aufbauten des Designs + erstes Bild jedes Designs vorladen
 new IntersectionObserver((e, b) => {
@@ -241,3 +248,11 @@ if (sys === 'mobil') {
   addEventListener('scroll', zeige, { passive: true });
   zeige();
 }
+
+/* ---------- Werbeblocker-Karte: Zähler steigt mit jeder geplatzten Werbung ---------- */
+(() => {
+  const z = document.getElementById('blockZahl');
+  if (!z || ruhig) return;
+  let n = 127;
+  setTimeout(() => setInterval(() => { if (!document.hidden) z.textContent = ++n; }, 1400), 1400 * .333);
+})();
