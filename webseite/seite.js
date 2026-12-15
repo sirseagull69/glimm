@@ -202,3 +202,42 @@ if (!ruhig) {
     beob.observe(el);
   });
 }
+
+/* ---------- Geteilte Ansicht zum Selberziehen ---------- */
+(() => {
+  const teilen = document.querySelector('.ani-teilen');
+  if (!teilen) return;
+  const koerper = teilen.querySelector('.m-koerper');
+  let ziehen = false, uhr = 0;
+  const weiter = () => teilen.classList.remove('selbst');
+  const selbst = () => { teilen.classList.add('selbst'); clearTimeout(uhr); uhr = setTimeout(weiter, 5000); };
+  const setze = (e) => {
+    const r = koerper.getBoundingClientRect();
+    const x = Math.min(.82, Math.max(.18, (e.clientX - r.left) / r.width));
+    koerper.style.setProperty('--x', (x * 100).toFixed(1) + '%');
+  };
+  teilen.addEventListener('pointerdown', (e) => { ziehen = true; selbst(); setze(e); try { teilen.setPointerCapture(e.pointerId); } catch (f) {} });
+  teilen.addEventListener('pointermove', (e) => { if (ziehen || e.pointerType === 'mouse') { selbst(); setze(e); } });
+  const los = () => { ziehen = false; };
+  teilen.addEventListener('pointerup', los);
+  teilen.addEventListener('pointercancel', los);
+  teilen.addEventListener('pointerleave', () => { if (!ziehen) { clearTimeout(uhr); uhr = setTimeout(weiter, 1500); } });
+})();
+
+/* ---------- Handy: Link an den PC schicken ---------- */
+if (sys === 'mobil') {
+  const leiste = document.getElementById('handyLeiste');
+  const knopf = document.getElementById('linkTeilen');
+  leiste.hidden = false;
+  const url = location.origin + location.pathname;
+  knopf.onclick = async () => {
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Glimm', text: 'Glimm für den PC herunterladen', url }); return; }
+      await navigator.clipboard.writeText(url);
+      knopf.textContent = 'Link kopiert';
+    } catch (f) {}
+  };
+  const zeige = () => leiste.classList.toggle('da', scrollY > innerHeight * .6);
+  addEventListener('scroll', zeige, { passive: true });
+  zeige();
+}

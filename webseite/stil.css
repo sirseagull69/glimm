@@ -539,3 +539,37 @@ a.dl-neben:hover { color: var(--text); text-decoration: underline; text-underlin
   html { scroll-behavior: auto; }
 }
 .spot ~ .klein-karten { margin-top: 96px; }
+
+/* ---------- Zum Selberziehen: Trenner der geteilten Ansicht ---------- */
+.ani-teilen { cursor: col-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.ani-teilen .m-koerper { --x: 50%; }
+.ani-teilen .m-rechts { overflow: hidden; }
+.ani-teilen.selbst .m-rechts, .ani-teilen.selbst .m-naht, .ani-teilen.selbst .m-vergleich, .ani-teilen.selbst .m-teilk { animation: none; }
+.ani-teilen.selbst .m-rechts { width: calc(100% - var(--x)); transform: none; }
+.ani-teilen.selbst .m-naht { left: var(--x); transform: none; opacity: 1; box-shadow: 0 0 14px 1px color-mix(in srgb, var(--a) 60%, transparent); }
+.ani-teilen.selbst .m-vergleich { opacity: 0; }
+.m-griff {
+  position: absolute; z-index: 3; top: 50%; left: var(--x); width: 24px; height: 48px; margin: -24px 0 0 -12px; border-radius: 999px;
+  background: var(--flaeche3); border: 1px solid var(--linie); box-shadow: 0 6px 18px rgba(0, 0, 0, .45);
+  opacity: 0; transform: scale(.7); transition: opacity .3s var(--weich), transform .3s var(--weich);
+}
+.m-griff::before, .m-griff::after { content: ''; position: absolute; top: 15px; bottom: 15px; width: 2px; border-radius: 1px; background: var(--leise); }
+.m-griff::before { left: 8px; } .m-griff::after { right: 8px; }
+.ani-teilen.selbst .m-griff { opacity: 1; transform: none; }
+.probier { display: flex; align-items: center; gap: 8px; margin: 18px 0 0; font-size: 14px; color: var(--a); font-weight: 500; }
+.probier .sym { width: 18px; height: 18px; }
+
+/* ---------- Vertrauenszeile + Handy-Leiste ---------- */
+.vertrauen { list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 28px; margin: 36px auto 0; padding: 0; color: var(--leise); font-size: 15px; }
+.vertrauen li { display: flex; align-items: center; gap: 8px; }
+.vertrauen .sym { width: 20px; height: 20px; padding: 3px; border-radius: 50%; background: color-mix(in srgb, var(--a) 18%, transparent); color: var(--a); stroke-width: 2.4; }
+.handy-leiste {
+  position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 30; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px;
+  border-radius: var(--r7); border: 1px solid var(--linie); background: color-mix(in srgb, var(--flaeche) 86%, transparent);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 16px 40px rgba(0, 0, 0, .5);
+  font-size: 13px; color: var(--leise); transform: translateY(140%); transition: transform .45s var(--weich);
+}
+.handy-leiste span { flex: 1; }
+.handy-leiste .knopf { height: 40px; padding: 0 14px; font-size: 13.5px; }
+.handy-leiste.da { transform: none; }
+html, body { overflow-x: clip; }

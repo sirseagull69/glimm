@@ -172,6 +172,7 @@
       <p class="vorzeile">Geteilte Ansicht</p>
       <h3>Zwei Seiten, ein Tab.</h3>
       <p>Rezept links, Einkaufsliste rechts: Mit einem Klick auf Teilen oder Strg+Umschalt+S liegen zwei Webseiten nebeneinander. Den Trenner ziehst du, wohin du willst, Paare kannst du dir merken, und die KI vergleicht auf Wunsch beide Seiten für dich.</p>
+      <p class="probier"><svg class="sym" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18"/></svg>Probier's aus: Zieh den Trenner im Bild.</p>
     </div>
     <div class="ani ani-teilen" aria-hidden="true">
       <div class="m-fenster">
@@ -187,6 +188,7 @@
             <div class="m-preis"><span class="m-pbild c"></span><i class="m-z mittel"></i><b>3,99 €</b></div>
           </div>
           <span class="m-naht"></span>
+          <span class="m-griff"></span>
           <div class="m-vergleich"><img src="logos/claude.svg" alt=""><span><b>Vergleiche beide Seiten</b><i></i><i class="kurz"></i></span></div>
         </div>
       </div>
@@ -388,6 +390,12 @@
       </ol>
     </article>
   </div>
+  <ul class="vertrauen">
+    <li><svg class="sym" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Kein Konto</li>
+    <li><svg class="sym" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Kein Tracking</li>
+    <li><svg class="sym" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Quelloffen (MIT)</li>
+    <li><svg class="sym" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>Updates von selbst</li>
+  </ul>
 </section>
 
 </main>
@@ -396,6 +404,11 @@
   <a class="marke" href="#"><svg class="flamme"><use href="#kohle"/></svg><span>gl<i>i</i>mm</span></a>
   <p>Kostenlos und quelloffen (MIT-Lizenz), <a href="https://github.com/sirseagull69/glimm" rel="noopener">Code auf GitHub</a>.</p>
 </footer>
+
+<div class="handy-leiste" id="handyLeiste" hidden>
+  <span>Glimm gibt's für Windows und Mac.</span>
+  <button class="knopf knopf-klein" type="button" id="linkTeilen">Link an den PC schicken</button>
+</div>
 
 <script src="seite.js"></script>
 </body>
