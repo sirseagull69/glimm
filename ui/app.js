@@ -73,6 +73,7 @@ const SYMBOLE = {
   ordner: 'M3 7h6l2 2h10v10H3z',
   wolke: 'M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.6 4.2 4.2 0 0 0 7 18z',
   konto: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0',
+  post: 'M3.5 6.5h17v11h-17zM3.5 7l8.5 6.5L20.5 7',
   datei: 'M6 3h9l4 4v14H6zM15 3v4h4',
   pause: 'M8 5v14M16 5v14',
   play: 'M8 5l11 7-11 7z',
@@ -1826,7 +1827,7 @@ function vorWann(zeit) {
 /* ---------- Glimm-Konto ----------
    Anmelden, Anlegen, Passwort vergessen (mit Wiederherstellungsschlüssel). Die Einstellungen zeichnen
    sich bei jeder Änderung neu, deshalb liegen die Eingaben hier und der Fokus wird mitgenommen. */
-const kontoEingabe = { art: 'anlegen', email: '', passwort: '', notfall: '', loeschen: false, loeschPw: '' };
+const kontoEingabe = { art: 'anlegen', email: '', passwort: '', notfall: '', code: '', loeschen: false, loeschPw: '' };
 function kontoFeld(name, attr) {
   const alt = document.activeElement;
   const hatteFokus = !!(alt && alt.dataset && alt.dataset.kfeld === name);
@@ -1841,9 +1842,33 @@ function kontoAbschicken() {
   sende(typ, { email: k.email, passwort: k.passwort, notfall: k.notfall });
   k.passwort = ''; k.notfall = '';
 }
+// Code aus der E-Mail (beim Anlegen und auf neuen Geräten)
+function kontoCodeFormular() {
+  const ko = z.konto || {};
+  const k = kontoEingabe;
+  const arbeitet = !!ko.beschaeftigt;
+  const feld = kontoFeld('code', { type: 'text', inputmode: 'numeric', autocomplete: 'one-time-code', placeholder: '––––––', 'aria-label': 'Code aus der E-Mail', maxlength: '7' });
+  feld.classList.add('kcode');
+  const schicken = () => { if (arbeitet) return; const c = k.code.replace(/\D/g, ''); if (c.length === 6) { sende('kontoCode', { code: c }); k.code = ''; } };
+  // Sechs Ziffern eingetippt oder eingefügt: gleich abschicken
+  feld.addEventListener('input', () => { if (k.code.replace(/\D/g, '').length === 6) schicken(); });
+  if (!arbeitet && !document.activeElement?.dataset?.kfeld) requestAnimationFrame(() => { if (feld.isConnected) feld.focus(); });
+  const form = el('form', { klasse: 'kform' + (arbeitet ? ' arbeitet' : '') }, feld,
+    el('div', { klasse: 'kfuss' },
+      el('button', { type: 'submit', klasse: 'knopf', disabled: arbeitet ? 'true' : null }, arbeitet ? el('span', { klasse: 'kdreh' }) : symbol('haken'), arbeitet ? 'Prüfe …' : 'Bestätigen'),
+      el('button', { type: 'button', klasse: 'klink', text: 'Neuen Code schicken', klick: () => sende('kontoCodeNeu') }),
+      el('button', { type: 'button', klasse: 'klink', text: 'Abbrechen', klick: () => sende('kontoCodeAbbrechen') })));
+  form.addEventListener('submit', (e) => { e.preventDefault(); schicken(); });
+  return el('div', { klasse: 'kbox' },
+    el('div', { klasse: 'kpost' }, symbol('post'), el('div', {}, el('b', { text: 'Schau in dein Postfach' }),
+      el('span', { klasse: 'leise', text: 'Wir haben dir einen 6-stelligen Code an ' + (ko.code.an || ko.code.email) + ' geschickt' + (ko.code.art === 'registrieren' ? '. Damit ist dein Konto bestätigt.' : '. Weil das ein neues Gerät ist, fragt Glimm einmal nach.') }))),
+    form,
+    ko.fehler ? el('span', { klasse: 'kstatus fehl' }, el('i'), ko.fehler) : el('span', { klasse: 'leise ktext', text: 'Nichts angekommen? Schau auch im Spam-Ordner. Der Code gilt 10 Minuten.' }));
+}
 // Formular (Einstellungen und Einrichtung)
 function kontoFormular() {
   const ko = z.konto || {};
+  if (ko.code) return kontoCodeFormular();
   const k = kontoEingabe;
   const arbeitet = !!ko.beschaeftigt;
   const reiter = el('div', { klasse: 'filter kreiter' }, ...[['anlegen', 'Neues Konto'], ['anmelden', 'Anmelden']].map((o) =>
@@ -2846,8 +2871,9 @@ function zeichneWillkommen() {
   } else if (wSchritt === 6) {
     // Glimm-Konto (freiwillig): Sync über den Glimm-Server, dazu die Frage nach Absturzberichten
     const ko = z.konto || {};
-    titel = ko.angemeldet ? 'Du bist drin.' : 'Deine Sachen überall.';
+    titel = ko.angemeldet ? 'Du bist drin.' : ko.code ? 'Fast geschafft.' : 'Deine Sachen überall.';
     unter = ko.angemeldet ? 'Glimm gleicht ab jetzt mit deinen anderen Geräten ab. Alles Ende-zu-Ende verschlüsselt.'
+      : ko.code ? 'Noch der Code aus deinem Postfach, dann ist dein Glimm-Konto fertig.'
       : 'Mit einem Glimm-Konto sind Lesezeichen, Passwörter, Passkeys, Verlauf und dein Glimm-Look auf jedem Gerät gleich. Freiwillig, geht auch später unter Einstellungen › Sync.';
     const andere = (z.sync && z.sync.art === 'konto' && z.sync.andere) || [];
     inhalt = [

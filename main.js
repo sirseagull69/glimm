@@ -3112,7 +3112,7 @@ function befehl(typ, d) {
       break;
     }
     case 'syncAus': sync.ausschalten(); break;
-    case 'kontoAnlegen': case 'kontoAnmelden': case 'kontoWiederherstellen': case 'kontoAbmelden': case 'kontoLoeschen': case 'kontoGeraetWeg':
+    case 'kontoAnlegen': case 'kontoAnmelden': case 'kontoCode': case 'kontoCodeNeu': case 'kontoCodeAbbrechen': case 'kontoWiederherstellen': case 'kontoAbmelden': case 'kontoLoeschen': case 'kontoGeraetWeg':
       kontoBefehl(typ, d && typeof d === 'object' ? d : {});
       break;
     case 'kontoNotfallGesehen': kontoNotfall = ''; meldeZustand(); break;
@@ -3677,10 +3677,19 @@ async function kontoVerbinden() {
   meldeZustand();
 }
 async function kontoBefehl(typ, d) {
+  // Ergebnis von konto.js: { code: true } = Code per Mail unterwegs, { fertig, notfall } = angemeldet
+  const nachher = async (r) => {
+    if (!r || !r.fertig) return;
+    if (r.notfall) kontoNotfall = r.notfall;
+    await kontoVerbinden();
+  };
   try {
-    if (typ === 'kontoAnlegen') { kontoNotfall = await konto.registrieren(d.email, d.passwort); await kontoVerbinden(); }
-    else if (typ === 'kontoAnmelden') { await konto.anmelden(d.email, d.passwort); await kontoVerbinden(); }
-    else if (typ === 'kontoWiederherstellen') { await konto.wiederherstellen(d.email, d.notfall, d.passwort); await kontoVerbinden(); }
+    if (typ === 'kontoAnlegen') await nachher(await konto.registrieren(d.email, d.passwort));
+    else if (typ === 'kontoAnmelden') await nachher(await konto.anmelden(d.email, d.passwort));
+    else if (typ === 'kontoCode') await nachher(await konto.codeEingeben(d.code));
+    else if (typ === 'kontoCodeNeu') await nachher(await konto.codeNeu());
+    else if (typ === 'kontoCodeAbbrechen') konto.codeAbbrechen();
+    else if (typ === 'kontoWiederherstellen') await nachher(await konto.wiederherstellen(d.email, d.notfall, d.passwort));
     else if (typ === 'kontoAbmelden') { if (sync.art() === 'konto') sync.ausschalten(); kontoNotfall = ''; await konto.abmelden(); }
     else if (typ === 'kontoLoeschen') { await konto.loeschen(d.passwort); if (sync.art() === 'konto') sync.ausschalten(); kontoNotfall = ''; }
     else if (typ === 'kontoGeraetWeg') { await konto.geraetEntfernen(d.id); await sync.abgleich(); }

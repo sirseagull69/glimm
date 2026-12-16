@@ -55,3 +55,30 @@ alter table glimm.sitzungen enable row level security;
 alter table glimm.ablage enable row level security;
 alter table glimm.absturz enable row level security;
 revoke all on all tables in schema glimm from public, anon, authenticated;
+
+-- E-Mails (16.12.): Codes beim Anlegen und auf neuen Geräten
+alter table glimm.konten add column if not exists bestaetigt boolean not null default false;
+create table if not exists glimm.bekannt (
+  konto uuid not null references glimm.konten(id) on delete cascade,
+  geraet text not null,
+  erstellt timestamptz not null default now(),
+  primary key (konto, geraet)
+);
+create table if not exists glimm.codes (
+  konto uuid not null references glimm.konten(id) on delete cascade,
+  geraet text not null,
+  code_hash text not null,
+  ablauf timestamptz not null,
+  versuche int not null default 0,
+  erstellt timestamptz not null default now(),
+  primary key (konto, geraet)
+);
+create table if not exists glimm.code_log (
+  konto uuid not null references glimm.konten(id) on delete cascade,
+  zeit timestamptz not null default now()
+);
+create index if not exists code_log_konto on glimm.code_log (konto, zeit);
+alter table glimm.bekannt enable row level security;
+alter table glimm.codes enable row level security;
+alter table glimm.code_log enable row level security;
+revoke all on all tables in schema glimm from public, anon, authenticated;

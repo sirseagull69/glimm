@@ -5,7 +5,8 @@ import { erstelleKonto } from '../bruecke/supabase/functions/glimm-konto/kern.mj
 import { speicherImRAM } from './konto-ram.mjs';
 
 const port = Number(process.argv[2] || 8798);
-const konto = erstelleKonto(speicherImRAM());
+// GLIMM_KONTO_POST=<datei>: mit E-Mail-Codes, die Mails landen als JSON in der Datei
+const konto = erstelleKonto(speicherImRAM({ mitMail: !!process.env.GLIMM_KONTO_POST, postDatei: process.env.GLIMM_KONTO_POST }));
 http.createServer(async (req, res) => {
   const teile = [];
   for await (const d of req) teile.push(d);

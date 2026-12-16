@@ -146,6 +146,9 @@ Abgeglichen wird alles wie beim Ordner-Sync, dazu Passwörter, Passkeys und Verl
 - Zusammengeführt wird wie beim Ordner (`sync.js`, „Listen“): je Eintrag gewinnt der neueste, Gelöschtes hinterlässt Grabsteine.
 - Server: Supabase-Funktion `glimm-konto` (`bruecke/supabase/functions/glimm-konto/`, Kern plattformfrei in `kern.mjs`), Tabellen im Schema `glimm` (`bruecke/supabase/migrations/002_glimm_konto.sql`).
   Sperre nach 6 falschen Passwörtern für 15 Minuten, höchstens 20 Geräte je Konto. `GLIMM_KONTO` überschreibt die Server-Adresse.
+- **E-Mails** (über Brevo): Beim Anlegen und auf jedem neuen Gerät kommt ein 6-stelliger Code (10 Minuten gültig, 5 Versuche, höchstens 6 Codes pro Stunde),
+  erst damit gibt es eine Sitzung. Hinweis-Mails bei Passwort-Änderung, Wiederherstellung und Konto-Löschung. Der Server braucht dafür die Secrets
+  `BREVO_API_KEY` und `GLIMM_MAIL_ABSENDER` (in Brevo bestätigte Absenderadresse); ohne sie läuft alles ohne Codes.
 - **Absturzberichte** (Einstellungen › Über Glimm, Standard aus): schickt Fehlerart und Fehlermeldung ohne Konto an denselben Server, Pfade, Adressen und E-Mails werden vorher entfernt. Höchstens 60 Berichte am Tag.
 - Tests: `node test/konto-server.mjs` (Server-Kern), `node test/sync-test.js` (auch Konto-Abgleich), Electron:
   `GLIMM_KONTO=http://127.0.0.1:8798 GLIMM_TEST_DATEI=./test/konto.js electron . --password-store=basic` (startet `test/konto-lokal.mjs`).

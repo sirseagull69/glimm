@@ -64,6 +64,7 @@ module.exports = function erstelleKonto(o) {
   let festGeraet = '';     // Gerätenummer bleibt auch nach dem Abmelden (sonst stünde dieser PC doppelt im Konto)
   let fehler = '';
   let beschaeftigt = '';
+  let offen = null;         // wartet auf den E-Mail-Code: { art, email, login, pwSchluessel, geraet, notfall?, an }
   let zuletzt = 0;          // letzte Antwort vom Server
   const zwischen = new Map();   // geraet -> { zeit, doc } (entschlüsselte Stände der anderen)
   const server = () => o.server || process.env.GLIMM_KONTO || SERVER;
@@ -106,6 +107,7 @@ module.exports = function erstelleKonto(o) {
     if (!r.ok) {
       const f = new Error(d.fehler || ('Serverfehler ' + r.status));
       f.status = r.status;
+      f.daten = d;
       // Sitzung ungültig (z. B. auf einem anderen Gerät Passwort zurückgesetzt): abmelden
       if (r.status === 401 && mitToken && d.fehler === 'Nicht angemeldet.') { stand = null; zwischen.clear(); speichere(); }
       throw f;
@@ -122,7 +124,35 @@ module.exports = function erstelleKonto(o) {
     if (String(passwort || '').length < 10) throw new Error('Das Passwort braucht mindestens 10 Zeichen.');
   }
 
-  // Neues Konto. Gibt den Wiederherstellungsschlüssel zurück (einmal anzeigen!).
+  // Anmeldung abschließen (Token + verpackter Datenschlüssel vom Server)
+  function fertig(o, d) {
+    let daten;
+    try { daten = entschluesseln(o.pwSchluessel, d.schluessel, 'glimm-schluessel'); } catch (x) { throw new Error('Schlüssel ließ sich nicht öffnen.'); }
+    stand = { email: o.email, geraet: o.geraet, token: d.token, schluessel: daten };
+    offen = null;
+    zwischen.clear();
+    speichere();
+    return { fertig: true, notfall: o.notfall || '' };
+  }
+  // Der Server will erst einen Code aus der E-Mail sehen
+  function warteAufCode(o, e) {
+    if (e && e.status === 403 && e.daten && e.daten.code_noetig) {
+      offen = Object.assign({}, o, { an: e.daten.an || '' });
+      return { code: true };
+    }
+    throw e;
+  }
+  async function anmeldenMit(o, code) {
+    try {
+      const d = await rufe('POST', '/anmelden', Object.assign({ email: o.email, login: o.login, geraet: o.geraet }, code ? { code: code } : {}));
+      return fertig(o, d);
+    } catch (e) {
+      if (code && e.daten && e.daten.code_noetig) { offen = o; throw e; }   // falscher/abgelaufener Code: Eingabe bleibt offen
+      return warteAufCode(o, e);
+    }
+  }
+
+  // Neues Konto. Gibt { code: true } (Code per Mail unterwegs) oder { fertig, notfall } zurück.
   function registrieren(email, passwort) {
     return arbeite('registrieren', async () => {
       pruefeEingabe(email, passwort);
@@ -132,30 +162,40 @@ module.exports = function erstelleKonto(o) {
       const nf = await ableiten(e, notfallNorm(notfall), 'notfall');
       const daten = crypto.randomBytes(32);
       const geraet = geraetId();
-      const d = await rufe('POST', '/registrieren', {
-        email: e, login: pw.login, notfall: nf.login, geraet: geraet,
-        schluessel: verschluesseln(pw.schluessel, daten, 'glimm-schluessel'), notfall_schluessel: verschluesseln(nf.schluessel, daten, 'glimm-schluessel')
-      });
-      stand = { email: e, geraet: geraet, token: d.token, schluessel: daten };
-      zwischen.clear();
-      speichere();
-      return notfall;
+      const o = { art: 'registrieren', email: e, login: pw.login, pwSchluessel: pw.schluessel, geraet: geraet, notfall: notfall };
+      try {
+        const d = await rufe('POST', '/registrieren', {
+          email: e, login: pw.login, notfall: nf.login, geraet: geraet,
+          schluessel: verschluesseln(pw.schluessel, daten, 'glimm-schluessel'), notfall_schluessel: verschluesseln(nf.schluessel, daten, 'glimm-schluessel')
+        });
+        return fertig(o, d);
+      } catch (x) { return warteAufCode(o, x); }
     });
   }
+
+  // Code aus der E-Mail eingeben / neu schicken lassen / abbrechen
+  function codeEingeben(code) {
+    return arbeite('code', async () => {
+      if (!offen) throw new Error('Es wartet gerade kein Code.');
+      const c = String(code || '').replace(/\D/g, '');
+      if (c.length !== 6) throw new Error('Der Code hat 6 Ziffern.');
+      return await anmeldenMit(offen, c);
+    });
+  }
+  function codeNeu() {
+    return arbeite('codeNeu', async () => {
+      if (!offen) throw new Error('Es wartet gerade kein Code.');
+      return await anmeldenMit(offen, '');
+    });
+  }
+  function codeAbbrechen() { offen = null; fehler = ''; melde(); }
 
   function anmelden(email, passwort) {
     return arbeite('anmelden', async () => {
       const e = normEmail(email);
       if (!e || !passwort) throw new Error('E-Mail und Passwort eingeben.');
       const pw = await ableiten(e, passwort, 'konto');
-      const geraet = geraetId();
-      const d = await rufe('POST', '/anmelden', { email: e, login: pw.login, geraet: geraet });
-      let daten;
-      try { daten = entschluesseln(pw.schluessel, d.schluessel, 'glimm-schluessel'); } catch (x) { throw new Error('Schlüssel ließ sich nicht öffnen.'); }
-      stand = { email: e, geraet: geraet, token: d.token, schluessel: daten };
-      zwischen.clear();
-      speichere();
-      return true;
+      return await anmeldenMit({ art: 'anmelden', email: e, login: pw.login, pwSchluessel: pw.schluessel, geraet: geraetId() }, '');
     });
   }
 
@@ -172,15 +212,16 @@ module.exports = function erstelleKonto(o) {
       const geraet = geraetId();
       const d = await rufe('POST', '/notfall/setzen', { email: e, notfall: nf.login, login: pw.login, geraet: geraet, schluessel: verschluesseln(pw.schluessel, daten, 'glimm-schluessel') });
       stand = { email: e, geraet: geraet, token: d.token, schluessel: daten };
+      offen = null;
       zwischen.clear();
       speichere();
-      return true;
+      return { fertig: true };
     });
   }
 
   async function abmelden() {
     if (stand) { try { await rufe('POST', '/abmelden', {}, true); } catch (e) { /* offline: trotzdem lokal abmelden */ } }
-    stand = null; zwischen.clear(); fehler = '';
+    stand = null; offen = null; zwischen.clear(); fehler = '';
     speichere();
     melde();
   }
@@ -234,10 +275,10 @@ module.exports = function erstelleKonto(o) {
 
   lade();
   return {
-    registrieren, anmelden, wiederherstellen, abmelden, loeschen, geraetEntfernen, holen, senden, berichte,
+    registrieren, anmelden, codeEingeben, codeNeu, codeAbbrechen, wiederherstellen, abmelden, loeschen, geraetEntfernen, holen, senden, berichte,
     bereit: () => !!stand,
     geraet: () => (stand ? stand.geraet : ''),
-    stand: () => ({ angemeldet: !!stand, email: stand ? stand.email : '', geraet: stand ? stand.geraet : '', fehler: fehler, beschaeftigt: beschaeftigt, zuletzt: zuletzt }),
+    stand: () => ({ angemeldet: !!stand, email: stand ? stand.email : '', geraet: stand ? stand.geraet : '', fehler: fehler, beschaeftigt: beschaeftigt, zuletzt: zuletzt, code: offen ? { an: offen.an, art: offen.art, email: offen.email } : null }),
     _intern: { ableiten, verschluesseln, entschluesseln, neuerNotfallSchluessel, notfallNorm, geraetId }
   };
 };

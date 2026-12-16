@@ -16,6 +16,11 @@ module.exports = function (g) {
   const pruefe = (name, ok) => { console.log((ok ? 'OK   ' : 'FEHL ') + name); if (!ok) fehler++; };
   const foto = async (n) => { const b = await g.fenster().webContents.capturePage(); fs.writeFileSync(path.join(ziel, n + '.jpg'), b.toJPEG(88)); };
   const warteBis = async (fn, ms) => { const ende = Date.now() + (ms || 15000); while (Date.now() < ende) { if (await fn()) return true; await w(200); } return false; };
+  // Mails des Test-Servers (mit Codes) landen in dieser Datei
+  const postDatei = path.join(require('os').tmpdir(), 'glimm-konto-post.json');
+  try { fs.unlinkSync(postDatei); } catch (e) { /* neu */ }
+  process.env.GLIMM_KONTO_POST = postDatei;
+  const letzterCode = () => { const p = JSON.parse(fs.readFileSync(postDatei, 'utf8')); return /\b(\d{6})\b/.exec(p[p.length - 1].text)[1]; };
   const server = process.env.GLIMM_KONTO_START === '0' ? null : spawn(process.execPath.includes('electron') ? 'node' : process.execPath, [path.join(__dirname, 'konto-lokal.mjs'), '8798'], { stdio: 'inherit' });
   (async () => {
     try {
@@ -31,6 +36,17 @@ module.exports = function (g) {
       await ui("kontoEingabe.email = 'nils@beispiel.de'; kontoEingabe.passwort = 'mein-langes-passwort'; teile.wSig = ''; zeichneWillkommen(); document.querySelector('#willkommen .kform').requestSubmit(); 1");
       await w(300);
       await foto('2-einrichtung-legt-an');
+      pruefe('Code-Schritt erscheint', await warteBis(() => ui('!!(z.konto && z.konto.code)')));
+      await w(600);
+      await foto('2b-einrichtung-code');
+      pruefe('Mail mit Code verschickt', /^\d{6}$/.test(letzterCode()));
+      // Erst falsch, dann richtig eintippen (sechs Ziffern schicken von selbst ab)
+      const tippe = (c) => ui("(() => { const f = document.querySelector('.kcode'); f.value = '" + c + "'; f.dispatchEvent(new Event('input')); return 1; })()");
+      await tippe('123456');
+      pruefe('Falscher Code wird abgelehnt', await warteBis(() => ui("!!z.konto.fehler && !!z.konto.code")));
+      await w(400);
+      await foto('2c-falscher-code');
+      await tippe(letzterCode());
       pruefe('Konto angelegt', await warteBis(() => ui('!!(z.konto && z.konto.angemeldet && z.konto.notfall)')));
       await w(800);
       await foto('3-einrichtung-schluessel');
@@ -43,8 +59,11 @@ module.exports = function (g) {
 
       // Zweites Gerät (konto.js direkt, wie ein zweites Glimm)
       const erstelleKonto = require('../konto.js');
+      try { fs.unlinkSync(path.join(app.getPath('temp'), 'glimm-konto-zwei.json')); } catch (e) { /* neu */ }
       const zwei = erstelleKonto({ datei: () => path.join(app.getPath('temp'), 'glimm-konto-zwei.json'), fetch: (u, o) => fetch(u, o), schuetze: (t) => t, oeffne: (t) => t, gemeldet: () => {} });
-      await zwei.anmelden('nils@beispiel.de', 'mein-langes-passwort');
+      const ra = await zwei.anmelden('nils@beispiel.de', 'mein-langes-passwort');
+      pruefe('Neues Gerät braucht Code', !!(ra && ra.code) && !zwei.bereit());
+      await zwei.codeEingeben(letzterCode());
       pruefe('Zweites Gerät angemeldet', zwei.bereit());
       const docs = await zwei.holen();
       const doc = docs[0] || {};

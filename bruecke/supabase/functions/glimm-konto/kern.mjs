@@ -10,6 +10,11 @@
 // Wiederherstellungsschlüssel: beim Anlegen zeigt Glimm einmal einen zweiten Schlüssel.
 // Mit ihm (und nur mit ihm) lässt sich ein vergessenes Passwort ersetzen, ohne die Daten zu verlieren.
 //
+// E-Mails (16.12.): Beim Anlegen und auf jedem neuen Gerät schickt der Server einen 6-stelligen Code
+// (10 Minuten gültig, 5 Versuche). Erst mit dem Code gibt es eine Sitzung. Dazu Hinweis-Mails bei
+// Passwort-Änderung und Wiederherstellung. Versand über speicher.mail (Brevo); ohne Mail-Dienst
+// läuft alles wie vorher ohne Codes.
+//
 // Absturzberichte: nur wenn in Glimm eingeschaltet, ohne Konto, nur Fehlerart + Fehlertext.
 //
 // Dieser Kern hängt an keiner Plattform: speicher ist eine kleine Schnittstelle
@@ -26,6 +31,9 @@ const FEHLVERSUCHE = 6;                   // danach 15 Minuten Pause für dieses
 const NEUE_KONTEN_TAG = 300;
 const BERICHTE_TAG = 60;                  // je Installation
 const BERICHTE_TAG_ALLE = 20000;
+const CODE_MINUTEN = 10;
+const CODE_VERSUCHE = 5;
+const CODES_STUNDE = 6;                   // je Konto
 
 export async function sha256(text) {
   const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(text)));
@@ -66,6 +74,25 @@ async function lies(req, max) {
 const email = (x) => String(x || '').trim().toLowerCase();
 const verpackt = (x) => typeof x === 'string' && x.length >= 40 && x.length <= 1024 && B64.test(x);
 
+// ---------- E-Mails im Glimm-Look ----------
+function maske(e) {
+  const [n, d] = String(e).split('@');
+  return (n.length <= 2 ? n[0] + '•' : n.slice(0, 2) + '•'.repeat(Math.min(6, n.length - 2))) + '@' + d;
+}
+function html(titel, absatz, gross, klein) {
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  return '<!doctype html><html><body style="margin:0;padding:0;background:#0F0B0A">' +
+    '<div style="max-width:480px;margin:0 auto;padding:40px 28px;font-family:Segoe UI,Helvetica,Arial,sans-serif;color:#F4ECE8">' +
+    '<div style="font-size:22px;font-weight:700;letter-spacing:-.01em;margin-bottom:28px">gl<span style="color:#E8603C">i</span>mm</div>' +
+    '<div style="background:#1A1412;border:1px solid #2E2420;border-radius:18px;padding:28px">' +
+    '<div style="font-size:20px;font-weight:700;margin-bottom:10px">' + esc(titel) + '</div>' +
+    '<div style="font-size:14px;line-height:1.55;color:#C9BBB4">' + esc(absatz) + '</div>' +
+    (gross ? '<div style="margin:22px 0 6px;font-size:34px;font-weight:700;letter-spacing:.22em;color:#FFB48A;font-family:Consolas,Menlo,monospace">' + esc(gross) + '</div>' : '') +
+    '</div>' +
+    '<div style="font-size:12px;line-height:1.5;color:#8A7A73;margin-top:18px">' + esc(klein) + '</div>' +
+    '</div></body></html>';
+}
+
 export function erstelleKonto(speicher) {
   let aufgeraeumt = 0;
 
@@ -87,6 +114,41 @@ export function erstelleKonto(speicher) {
     return ok ? 'ok' : 'falsch';
   }
   const gesperrt = () => fehler(429, 'Zu viele Versuche. Probier es in 15 Minuten nochmal.');
+  const mitMail = () => typeof speicher.mail === 'function' && speicher.mailBereit();
+  async function mail(an, betreff, titel, absatz, gross, klein) {
+    if (!mitMail()) return;
+    try { await speicher.mail(an, betreff, html(titel, absatz, gross, klein), absatz + (gross ? '\n\n' + gross : '') + '\n\n' + klein); } catch (e) { /* Hinweis-Mails dürfen nichts aufhalten */ }
+  }
+  async function sendeCode(k, geraet, neu) {
+    if (await speicher.codesLetzteStunde(k.id) >= CODES_STUNDE) return fehler(429, 'Schon viele Codes verschickt. Warte ein paar Minuten und probier es dann nochmal.');
+    const code = String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));
+    await speicher.codeSetzen(k.id, geraet, await sha256(k.salz + ':' + geraet + ':' + code), CODE_MINUTEN);
+    try {
+      await speicher.mail(k.email, code + ' ist dein Glimm-Code',
+        html(neu ? 'Willkommen bei Glimm' : 'Anmelden auf einem neuen Gerät', neu ? 'Mit diesem Code bestätigst du deine E-Mail-Adresse und schließt das Anlegen deines Glimm-Kontos ab.' : 'Jemand (hoffentlich du) meldet sich gerade auf einem neuen Gerät bei deinem Glimm-Konto an. Gib diesen Code in Glimm ein:',
+          code, 'Der Code gilt ' + CODE_MINUTEN + ' Minuten. ' + (neu ? 'Hast du kein Glimm-Konto angelegt? Dann ignorier die Mail einfach.' : 'Warst du das nicht? Dann ignorier die Mail, ohne Code kommt niemand rein. Ändere am besten trotzdem dein Passwort.')),
+        (neu ? 'Dein Code für Glimm: ' : 'Anmelden auf einem neuen Gerät. Dein Code: ') + code + '\n\nDer Code gilt ' + CODE_MINUTEN + ' Minuten. Warst du das nicht? Dann ignorier die Mail.');
+    } catch (e) {
+      return fehler(502, 'Die E-Mail mit dem Code ließ sich gerade nicht verschicken. Probier es gleich nochmal.');
+    }
+    return fehler(403, 'Wir haben dir einen Code an ' + maske(k.email) + ' geschickt.', { code_noetig: true, an: maske(k.email) });
+  }
+  // Gibt null zurück, wenn der Code passt (oder keiner nötig ist), sonst die Antwort
+  async function brauchtCode(k, geraet, code, neu) {
+    if (!mitMail()) return null;
+    if (k.bestaetigt && await speicher.bekannt(k.id, geraet)) return null;
+    if (!code) return await sendeCode(k, geraet, neu || !k.bestaetigt);
+    if (!/^[0-9]{6}$/.test(String(code))) return fehler(400, 'Der Code hat 6 Ziffern.');
+    const c = await speicher.code(k.id, geraet);
+    if (!c || new Date(c.ablauf).getTime() < Date.now()) return fehler(401, 'Der Code ist abgelaufen. Lass dir einen neuen schicken.', { code_noetig: true });
+    if (c.versuche >= CODE_VERSUCHE) return fehler(429, 'Zu oft falsch. Lass dir einen neuen Code schicken.', { code_noetig: true });
+    if (!gleich(await sha256(k.salz + ':' + geraet + ':' + code), c.code_hash)) {
+      await speicher.codeVersuch(k.id, geraet);
+      return fehler(401, 'Der Code stimmt nicht.', { code_noetig: true });
+    }
+    await speicher.codeWeg(k.id, geraet);
+    return null;
+  }
 
   const wege = {
     async 'POST /registrieren'(req) {
@@ -95,13 +157,18 @@ export function erstelleKonto(speicher) {
       if (!EMAIL.test(e)) return fehler(400, 'Diese E-Mail-Adresse sieht nicht richtig aus.');
       if (!HEX64.test(d.login || '') || !HEX64.test(d.notfall || '') || !verpackt(d.schluessel) || !verpackt(d.notfall_schluessel) || !GERAET.test(d.geraet || '')) return fehler(400, 'Unvollständige Anfrage.');
       if (await speicher.neueKontenHeute() >= NEUE_KONTEN_TAG) return fehler(429, 'Heute können keine neuen Konten mehr angelegt werden.');
-      if (await speicher.kontoPerEmail(e)) return fehler(409, 'Für diese E-Mail gibt es schon ein Glimm-Konto. Melde dich an.');
+      const schon = await speicher.kontoPerEmail(e);
+      // Nie bestätigte Konten (Tippfehler, abgebrochen) dürfen neu angelegt werden
+      if (schon && (schon.bestaetigt || !mitMail())) return fehler(409, 'Für diese E-Mail gibt es schon ein Glimm-Konto. Melde dich an.');
+      if (schon) await speicher.kontoWeg(schon.id);
       const salz = zufall(16);
       const id = await speicher.kontoAnlegen({
         email: e, salz: salz, login_hash: await sha256(salz + d.login), schluessel: d.schluessel,
         notfall_hash: await sha256(salz + d.notfall), notfall_schluessel: d.notfall_schluessel
       });
-      return json(200, { token: await sitzungAnlegen(id, d.geraet) });
+      if (mitMail()) return await sendeCode(await speicher.kontoPerEmail(e), d.geraet, true);
+      await speicher.bekanntSetzen(id, d.geraet);
+      return json(200, { token: await sitzungAnlegen(id, d.geraet), schluessel: d.schluessel });
     },
 
     async 'POST /anmelden'(req) {
@@ -112,6 +179,10 @@ export function erstelleKonto(speicher) {
       const p = await pruefe(k, 'login', d.login);
       if (p === 'gesperrt') return gesperrt();
       if (p !== 'ok') return fehler(401, 'E-Mail oder Passwort stimmt nicht.');
+      const c = await brauchtCode(k, d.geraet, d.code, false);
+      if (c) return c;
+      if (!k.bestaetigt && mitMail()) await speicher.bestaetigt(k.id);
+      await speicher.bekanntSetzen(k.id, d.geraet);
       return json(200, { token: await sitzungAnlegen(k.id, d.geraet), schluessel: k.schluessel });
     },
 
@@ -137,6 +208,11 @@ export function erstelleKonto(speicher) {
       if (p !== 'ok') return fehler(401, 'E-Mail oder Wiederherstellungsschlüssel stimmt nicht.');
       await speicher.loginSetzen(k.id, await sha256(k.salz + d.login), d.schluessel);
       await speicher.sitzungenWeg(k.id);
+      await speicher.bekannteWeg(k.id);
+      await speicher.bekanntSetzen(k.id, d.geraet);
+      await mail(k.email, 'Dein Glimm-Passwort wurde zurückgesetzt', 'Passwort zurückgesetzt',
+        'Mit deinem Wiederherstellungsschlüssel wurde gerade ein neues Passwort für dein Glimm-Konto gesetzt. Alle anderen Geräte sind abgemeldet und brauchen beim nächsten Anmelden einen Code.', '',
+        'Warst du das nicht? Dann kennt jemand deinen Wiederherstellungsschlüssel. Melde dich sofort an und lösch im Zweifel das Konto.');
       return json(200, { token: await sitzungAnlegen(k.id, d.geraet) });
     },
     // Passwort ändern (angemeldet, mit dem alten Login-Geheimnis)
@@ -150,6 +226,7 @@ export function erstelleKonto(speicher) {
       if (p === 'gesperrt') return gesperrt();
       if (p !== 'ok') return fehler(401, 'Das bisherige Passwort stimmt nicht.');
       await speicher.loginSetzen(k.id, await sha256(k.salz + d.login), d.schluessel);
+      await mail(k.email, 'Dein Glimm-Passwort wurde geändert', 'Passwort geändert', 'Das Passwort deines Glimm-Kontos wurde gerade geändert.', '', 'Warst du das nicht? Dann setz es mit deinem Wiederherstellungsschlüssel sofort zurück.');
       return json(200, { ok: true });
     },
 
@@ -198,6 +275,7 @@ export function erstelleKonto(speicher) {
       if (p === 'gesperrt') return gesperrt();
       if (p !== 'ok') return fehler(401, 'Das Passwort stimmt nicht.');
       await speicher.kontoWeg(k.id);
+      await mail(k.email, 'Dein Glimm-Konto ist gelöscht', 'Konto gelöscht', 'Dein Glimm-Konto und alles, was dazu auf dem Glimm-Server lag, ist gelöscht. Auf deinen Geräten bleibt alles, wie es ist.', '', 'Du kannst jederzeit ein neues Konto anlegen.');
       return json(200, { ok: true });
     },
 
@@ -219,10 +297,10 @@ export function erstelleKonto(speicher) {
     try {
       const url = new URL(req.url);
       const pfad = url.pathname.replace(/^.*?\/glimm-konto(?=\/|$)/, '').replace(/\/+$/, '') || '/';
-      if (pfad === '/' && req.method === 'GET') return json(200, { glimm: 'konto', version: 1 });
+      if (pfad === '/' && req.method === 'GET') return json(200, { glimm: 'konto', version: 2, mail: mitMail() });
       const weg = wege[req.method + ' ' + pfad];
       if (!weg) return fehler(404, 'Unbekannter Weg.');
-      if (Date.now() - aufgeraeumt > 3600000) { aufgeraeumt = Date.now(); speicher.aufraeumen().catch(() => {}); }
+      if (Date.now() - aufgeraeumt > 3600000) { aufgeraeumt = Date.now(); speicher.aufraeumen(mitMail()).catch(() => {}); }
       return await weg(req);
     } catch (e) {
       return fehler(e && e.status ? e.status : 500, e && e.status ? e.message : 'Serverfehler.');

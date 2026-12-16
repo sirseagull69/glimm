@@ -2569,3 +2569,10 @@ body.aufbau #start .hz-glanz { animation: bnauf 2s 12.4s ease both; }
 body.l-breit .kontoknopf .kpunkt { top: 50%; right: 12px; transform: translateY(-50%); border-color: transparent; }
 .wk-karte .kbox { max-width: none; }
 .wk-karte.knotfall { max-width: none; }
+
+/* Code aus der E-Mail */
+.kpost { display: flex; gap: 12px; align-items: flex-start; }
+.kpost > svg { width: 22px; height: 22px; flex: none; margin-top: 2px; color: var(--a); }
+.kpost > div { display: flex; flex-direction: column; gap: 3px; }
+.kpost .leise { font-size: 13px; line-height: 1.5; }
+.kform .kfeld.kcode { height: 56px; max-width: 240px; font-size: 28px; font-weight: 700; letter-spacing: .3em; text-align: center; font-family: ui-monospace, Consolas, monospace; }
