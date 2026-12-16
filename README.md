@@ -74,7 +74,7 @@ Kein Windows Hello, keine PIN, kein Handy nötig.
 - Autofill-Abfragen („conditional“) bietet Glimm einmal pro Seite leise an. Nicht auf Googles Anmeldeseiten und nicht in Rahmen (iframes).
 - Einstellungen › Datenschutz › Passkeys: an/aus, Liste, Löschen.
 - Technik: `passkeys.js` (Schlüssel, CBOR, Antworten), `main.js` Abschnitt „Passkeys in Glimm“, `seite-preload.js` (fängt `navigator.credentials` ab).
-- Test: `GLIMM_TEST_DATEI=./test/passkey-glimm.js` mit `--password-store=basic` (Port 8768).
+- Test: `GLIMM_TEST_DATEI=./test/passkey-glimm.js` mit `--password-store=basic` (Port 8768). Mit `GLIMM_WEBAUTHN_JSON=<Pfad zu webauthn-json.browser-ponyfill.js>` prüft er zusätzlich GitHubs eigene Passkey-Bibliothek.
 
 ## Geteilte Ansicht
 
