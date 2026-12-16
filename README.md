@@ -63,6 +63,19 @@ Unter den Favoriten liegen die drei zuletzt gesammelten Funken.
   Ohne eigenen Ort bestimmt Glimm die Stadt grob über die IP-Adresse (get.geojs.io).
 - Test: `GLIMM_TEST_DATEI=./test/startseite.js` mit `GLIMM_WETTER_TEST='{"ort":"Berlin","temp":4,"code":3,"tag":true,"max":6,"min":1,"regen":40}'` (kein Netz nötig).
 
+## Passkeys in Glimm
+
+Glimm speichert Passkeys selbst, so wie Passwörter: Legt eine Seite einen Passkey an, fragt ein Glimm-Dialog
+„Passkey in Glimm speichern?“, beim nächsten Mal reicht ein Klick auf „Anmelden“ (bei mehreren Konten die Kontowahl).
+Kein Windows Hello, keine PIN, kein Handy nötig.
+
+- Schlüssel: ES256 (P-256), geheimer Teil mit safeStorage verschlüsselt in `userData/passkeys.json`. Antworten nach WebAuthn (Format „none“), geprüft mit `@simplewebauthn/server`.
+- „Handy oder Schlüssel“ im Dialog gibt die Abfrage wie bisher an Windows weiter (Handy per QR-Code, Sicherheitsschlüssel, Windows Hello). Kennt Glimm keinen passenden Passkey, geht es ebenfalls dorthin.
+- Autofill-Abfragen („conditional“) bietet Glimm einmal pro Seite leise an. Nicht auf Googles Anmeldeseiten und nicht in Rahmen (iframes).
+- Einstellungen › Datenschutz › Passkeys: an/aus, Liste, Löschen.
+- Technik: `passkeys.js` (Schlüssel, CBOR, Antworten), `main.js` Abschnitt „Passkeys in Glimm“, `seite-preload.js` (fängt `navigator.credentials` ab).
+- Test: `GLIMM_TEST_DATEI=./test/passkey-glimm.js` mit `--password-store=basic` (Port 8768).
+
 ## Geteilte Ansicht
 
 Zwei Webseiten nebeneinander in einem Tab, z. B. Rezept und Einkaufsliste oder zwei Shops zum Vergleichen.

@@ -9,7 +9,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "check": "node --check main.js && node --check aktualisierung.js && node --check preload.js && node --check seite-preload.js && node --check ui/schwebe.js && node --check blockliste.js && node --check konnektor.js && node --check konnektor-bruecke.js && node --check fern.js && node --check sync.js && node --check erweiterungen.js && node --check ui/app.js && node --check logos.js && node --check ki.js && node --check google-anmeldung.js && node --check wetter.js && node --check leseansicht.js && node --check schutz.js",
+    "check": "node --check main.js && node --check aktualisierung.js && node --check preload.js && node --check seite-preload.js && node --check ui/schwebe.js && node --check blockliste.js && node --check konnektor.js && node --check konnektor-bruecke.js && node --check fern.js && node --check sync.js && node --check erweiterungen.js && node --check ui/app.js && node --check logos.js && node --check ki.js && node --check google-anmeldung.js && node --check wetter.js && node --check leseansicht.js && node --check schutz.js && node --check passkeys.js",
     "build": "electron-builder --win nsis portable --publish never",
     "build:mac": "electron-builder --mac dir --arm64 --x64 --publish never && bash build/mac-packen.sh"
   },
@@ -37,6 +37,7 @@
       "logos.js",
       "ki.js",
       "google-anmeldung.js",
+      "passkeys.js",
       "ui/**/*",
       "build/icon.png",
       "build/icon.ico"

@@ -147,11 +147,25 @@ function menue(m) {
 }
 
 function frage(f, s) {
-  return el('div', { klasse: 'sfeld sfrage s-teil', role: 'alertdialog', stil: { left: (s.x + 14) + 'px', top: (s.y + 10) + 'px' } },
-    el('div', { klasse: 'sf-kopf' }, el('span', { klasse: 'sf-sym' }, symbol(f.art === 'frage' ? 'frage' : f.art)), el('span', { klasse: 'sf-text', text: f.text })),
+  // Mit Titel (z. B. Passkeys): Aufbau wie der Tipp – Titel fett, Text leise darunter
+  const text = f.titel
+    ? el('span', { klasse: 'stipp-text' }, el('b', { text: f.titel }), el('span', { klasse: 'sf-text', text: f.text }))
+    : el('span', { klasse: 'sf-text', text: f.text });
+  // Mehrere Konten: jede Zeile meldet direkt mit diesem Konto an
+  const konten = f.konten && f.konten.length
+    ? el('div', { klasse: 'sf-konten', role: 'listbox', 'aria-label': 'Konto wählen' }, ...f.konten.map((k, i) =>
+      el('button', { klasse: 'keintrag sf-konto', role: 'option', klick: () => sende('frage', { ja: true, wahl: i }) },
+        el('span', { klasse: 'sf-bild', text: (String(k.name || '?').trim()[0] || '?').toUpperCase() }),
+        el('span', { klasse: 'sf-konto-text' }, el('b', { text: k.name }), el('small', { text: k.sub || '' })),
+        symbol('pfeil'))))
+    : null;
+  return el('div', { klasse: 'sfeld sfrage s-teil' + (f.titel ? ' smit-titel' : ''), role: 'alertdialog', 'aria-label': f.titel || f.text, stil: { left: (s.x + 14) + 'px', top: (s.y + 10) + 'px' } },
+    el('div', { klasse: 'sf-kopf' }, el('span', { klasse: 'sf-sym' }, symbol(f.art === 'frage' ? 'frage' : f.art)), text),
+    konten,
     el('div', { klasse: 'sf-knoepfe' },
-      el('button', { klasse: 'knopf2', text: f.nein, klick: () => sende('frage', { ja: false }) }),
-      el('button', { klasse: 'knopf2 voll', text: f.ja, klick: () => sende('frage', { ja: true }) })));
+      f.extra ? el('button', { klasse: 'stipp-nie sf-extra', text: f.extra, klick: () => sende('frage', { ja: false, extra: true }) }) : null,
+      f.nein ? el('button', { klasse: 'knopf2', text: f.nein, klick: () => sende('frage', { ja: false }) }) : null,
+      konten ? null : el('button', { klasse: 'knopf2 voll', text: f.ja, klick: () => sende('frage', { ja: true }) })));
 }
 
 function suche(su, s) {

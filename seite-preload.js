@@ -68,58 +68,182 @@ if (window.top === window) {
   });
 }
 
-// Passkeys (WebAuthn): Glimm reicht sie an Windows Hello bzw. den Sicherheitsschlüssel durch.
-// Damit wir merken, wenn das scheitert, schaut ein kleiner Mithörer im Hauptteil der Seite
-// zu und meldet nur „geklappt“ oder den Fehlernamen – nie Schlüssel oder Inhalte.
+// Passkeys (WebAuthn): Glimm speichert Passkeys selbst (main.js, „Passkeys in Glimm“) und fragt
+// mit einem eigenen Dialog. Dafür fängt ein kleiner Teil im Hauptteil der Seite
+// navigator.credentials.create/get ab und schickt die Abfrage hierher, von hier geht sie an Glimm.
+// Den Ursprung bestimmt Glimm selbst (aus dem Rahmen), nicht die Seite. Kennt Glimm keinen
+// passenden Passkey oder will man „Handy oder Schlüssel“, geht es wie bisher an Windows Hello
+// bzw. den Sicherheitsschlüssel; dann meldet der Mithörer nur „geklappt“ oder den Fehlernamen.
 // Nicht auf Googles Anmeldeseiten: dort zählt jede Änderung am Seiten-JavaScript als Verdacht.
 if (window.top === window && !istGoogle) {
   const { contextBridge } = require('electron');
+  let glimmAn = false;
+  try { glimmAn = !!ipcRenderer.sendSync('passkey-glimm-an'); } catch (e) { glimmAn = false; }
   window.addEventListener('glimm-passkey', (e) => {
     try {
       const d = JSON.parse(String(e.detail || ''));
       ipcRenderer.send('passkey-ergebnis', { art: String(d.art || ''), ok: !!d.ok, name: String(d.name || ''), msg: String(d.msg || ''), ms: Number(d.ms) || 0 });
     } catch (x) { /* kaputte Meldung ignorieren */ }
   });
+  window.addEventListener('glimm-pk-frage', (e) => {
+    let d;
+    try { d = JSON.parse(String(e.detail || '')); } catch (x) { return; }
+    const nr = Number(d && d.nr) || 0;
+    ipcRenderer.invoke('passkey-glimm', { nr: nr, art: String(d.art || ''), mediation: String(d.mediation || ''), opts: d.opts })
+      .catch(() => ({ weiter: true }))
+      .then((a) => window.dispatchEvent(new CustomEvent('glimm-pk-antwort', { detail: JSON.stringify({ nr: nr, antwort: a || { weiter: true } }) })));
+  });
+  window.addEventListener('glimm-pk-abbruch', (e) => {
+    try { ipcRenderer.send('passkey-abbruch', Number(JSON.parse(String(e.detail || '')).nr) || 0); } catch (x) { /* egal */ }
+  });
   try {
     contextBridge.executeInMainWorld({
-      func: () => {
+      args: [glimmAn],
+      func: (glimmAn) => {
         const proto = window.CredentialsContainer && CredentialsContainer.prototype;
-        if (!proto || !window.PublicKeyCredential) return;
+        const PKC = window.PublicKeyCredential;
+        if (!proto || !PKC) return;
         const melde = (d) => { try { window.dispatchEvent(new CustomEvent('glimm-passkey', { detail: JSON.stringify(d) })); } catch (e) { /* egal */ } };
+        const abbruch = (signal) => (signal && signal.reason !== undefined ? signal.reason : new DOMException('The operation was aborted.', 'AbortError'));
+        // wie ein Autofill, bei dem nie jemand einen Vorschlag wählt: wartet, bis die Seite abbricht
+        const warteBisAbbruch = (signal) => new Promise((_ja, nein) => {
+          if (!signal) return;
+          if (signal.aborted) return nein(abbruch(signal));
+          signal.addEventListener('abort', () => nein(abbruch(signal)), { once: true });
+        });
+
+        const b64u = (x) => {
+          const b = x instanceof ArrayBuffer ? new Uint8Array(x) : new Uint8Array(x.buffer, x.byteOffset, x.byteLength);
+          let s = '';
+          for (let i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+          return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+        };
+        const puffer = (s) => {
+          s = String(s).replace(/-/g, '+').replace(/_/g, '/');
+          while (s.length % 4) s += '=';
+          const t = atob(s);
+          const u = new Uint8Array(t.length);
+          for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i);
+          return u.buffer;
+        };
+        const bytes = (x) => { if (!(x instanceof ArrayBuffer || ArrayBuffer.isView(x))) throw new TypeError('BufferSource erwartet'); return b64u(x); };
+        const liste = (l) => (Array.isArray(l) ? l.map((c) => ({ id: bytes(c.id), type: String(c.type || 'public-key') })) : []);
+        // Optionen als reines JSON (Bytes als base64url) für Glimm
+        const flach = (pk, art) => {
+          const ext = pk.extensions || {};
+          if (art === 'create') {
+            const sel = pk.authenticatorSelection || {};
+            return {
+              rp: { id: pk.rp && pk.rp.id !== undefined ? String(pk.rp.id) : '', name: String((pk.rp && pk.rp.name) || '') },
+              user: { id: bytes(pk.user.id), name: String(pk.user.name || ''), displayName: String(pk.user.displayName || '') },
+              challenge: bytes(pk.challenge),
+              pubKeyCredParams: Array.isArray(pk.pubKeyCredParams) ? pk.pubKeyCredParams.map((p) => ({ type: String(p.type || ''), alg: Number(p.alg) })) : [],
+              excludeCredentials: liste(pk.excludeCredentials),
+              authenticatorSelection: { authenticatorAttachment: String(sel.authenticatorAttachment || ''), residentKey: String(sel.residentKey || ''), userVerification: String(sel.userVerification || '') },
+              timeout: Number(pk.timeout) || 0,
+              extensions: { credProps: !!ext.credProps }
+            };
+          }
+          return { rpId: pk.rpId !== undefined ? String(pk.rpId) : '', challenge: bytes(pk.challenge), allowCredentials: liste(pk.allowCredentials), timeout: Number(pk.timeout) || 0, userVerification: String(pk.userVerification || '') };
+        };
+
+        // Fertiger Passkey wie vom Browser: echte Prototypen (instanceof klappt), Werte als eigene Felder
+        const def = (o, werte) => { for (const k of Object.keys(werte)) Object.defineProperty(o, k, { value: werte[k], enumerable: true, configurable: true }); return o; };
+        const baue = (art, c, credProps) => {
+          const ext = credProps ? { credProps: { rk: true } } : {};
+          let antwort, json;
+          if (art === 'create') {
+            antwort = def(Object.create((window.AuthenticatorAttestationResponse || Object).prototype), {
+              clientDataJSON: puffer(c.clientDataJSON), attestationObject: puffer(c.attestationObject),
+              getTransports: () => c.transports.slice(), getAuthenticatorData: () => puffer(c.authenticatorData),
+              getPublicKey: () => puffer(c.publicKey), getPublicKeyAlgorithm: () => c.publicKeyAlgorithm
+            });
+            json = { clientDataJSON: c.clientDataJSON, attestationObject: c.attestationObject, authenticatorData: c.authenticatorData, transports: c.transports.slice(), publicKey: c.publicKey, publicKeyAlgorithm: c.publicKeyAlgorithm };
+          } else {
+            antwort = def(Object.create((window.AuthenticatorAssertionResponse || Object).prototype), {
+              clientDataJSON: puffer(c.clientDataJSON), authenticatorData: puffer(c.authenticatorData),
+              signature: puffer(c.signature), userHandle: c.userHandle ? puffer(c.userHandle) : null
+            });
+            json = { clientDataJSON: c.clientDataJSON, authenticatorData: c.authenticatorData, signature: c.signature, userHandle: c.userHandle || undefined };
+          }
+          return def(Object.create(PKC.prototype), {
+            id: c.id, rawId: puffer(c.id), type: 'public-key', authenticatorAttachment: 'platform', response: antwort,
+            getClientExtensionResults: () => JSON.parse(JSON.stringify(ext)),
+            toJSON: () => ({ id: c.id, rawId: c.id, type: 'public-key', authenticatorAttachment: 'platform', clientExtensionResults: JSON.parse(JSON.stringify(ext)), response: json })
+          });
+        };
+
+        let nr = 0;
+        const warten = new Map();
+        window.addEventListener('glimm-pk-antwort', (e) => {
+          try {
+            const d = JSON.parse(String(e.detail || ''));
+            const w = warten.get(d.nr);
+            if (w) { warten.delete(d.nr); w(d.antwort); }
+          } catch (x) { /* egal */ }
+        });
+        const frageGlimm = (art, opts, mediation, signal) => new Promise((ja, nein) => {
+          if (signal && signal.aborted) return nein(abbruch(signal));
+          const n = ++nr;
+          warten.set(n, ja);
+          if (signal) signal.addEventListener('abort', () => {
+            if (!warten.has(n)) return;
+            warten.delete(n);
+            window.dispatchEvent(new CustomEvent('glimm-pk-abbruch', { detail: JSON.stringify({ nr: n }) }));
+            nein(abbruch(signal));
+          }, { once: true });
+          window.dispatchEvent(new CustomEvent('glimm-pk-frage', { detail: JSON.stringify({ nr: n, art: art, mediation: mediation || '', opts: opts }) }));
+        });
+
         ['get', 'create'].forEach((art) => {
           const alt = Object.getOwnPropertyDescriptor(proto, art);
           if (!alt || typeof alt.value !== 'function') return;
           const orig = alt.value;
-          const abbruch = (signal) => (signal && signal.reason !== undefined ? signal.reason : new DOMException('The operation was aborted.', 'AbortError'));
           const neu = { [art](opts) {
-            // Stille Abfragen (Passkey-Autofill „conditional“, „immediate“): Chrome zeigt dafür
-            // nur einen Vorschlag im Eingabefeld. Electron hat diese Vorschläge nicht und öffnet
-            // stattdessen sofort das Windows-Sicherheitsfenster – ungefragt, beim Laden der Seite.
-            // Deshalb kommen sie gar nicht erst bei Windows an.
-            const m = opts && opts.publicKey ? opts.mediation : '';
-            if (m === 'conditional' && art === 'get') {
-              // wie ein Autofill, bei dem nie jemand einen Vorschlag wählt: wartet, bis die Seite abbricht
-              return new Promise((_ja, nein) => {
-                const s = opts.signal;
-                if (!s) return;
-                if (s.aborted) return nein(abbruch(s));
-                s.addEventListener('abort', () => nein(abbruch(s)), { once: true });
-              });
-            }
-            if (m === 'conditional' || m === 'immediate') {
-              return Promise.reject(new DOMException('The operation either timed out or was not allowed.', 'NotAllowedError'));
-            }
-            const p = orig.apply(this, arguments);
-            if (!opts || !opts.publicKey) return p;
-            const start = Date.now();
-            p.then(() => melde({ art: art, ok: true }), (f) => melde({ art: art, ok: false, name: f && f.name, msg: String((f && f.message) || '').slice(0, 300), ms: Date.now() - start }));
-            return p;
+            if (!opts || !opts.publicKey) return orig.apply(this, arguments);
+            const selbst = this, argumente = arguments;
+            const m = opts.mediation;
+            // Weg über Windows (Hello, Handy, Sicherheitsschlüssel)
+            const nativ = () => {
+              // Stille Abfragen (Passkey-Autofill „conditional“, „immediate“): Chrome zeigt dafür
+              // nur einen Vorschlag im Eingabefeld. Electron hat diese Vorschläge nicht und öffnet
+              // stattdessen sofort das Windows-Sicherheitsfenster – ungefragt, beim Laden der Seite.
+              // Deshalb kommen sie gar nicht erst bei Windows an.
+              if (m === 'conditional' && art === 'get') return warteBisAbbruch(opts.signal);
+              if (m === 'conditional' || m === 'immediate') return Promise.reject(new DOMException('The operation either timed out or was not allowed.', 'NotAllowedError'));
+              const p = orig.apply(selbst, argumente);
+              const start = Date.now();
+              p.then(() => melde({ art: art, ok: true }), (f) => melde({ art: art, ok: false, name: f && f.name, msg: String((f && f.message) || '').slice(0, 300), ms: Date.now() - start }));
+              return p;
+            };
+            if (!glimmAn || m === 'immediate' || (m === 'conditional' && art === 'create')) return nativ();
+            let flachOpts;
+            try { flachOpts = flach(opts.publicKey, art); } catch (e) { return nativ(); }   // falsche Typen: Chromium meldet den richtigen Fehler
+            return frageGlimm(art, flachOpts, m, opts.signal).then((a) => {
+              if (!a || a.weiter) return nativ();
+              if (a.warte) return warteBisAbbruch(opts.signal);
+              if (a.ok && a.cred) return baue(art, a.cred, a.credProps);
+              throw new DOMException(a.msg || 'The operation either timed out or was not allowed.', a.fehler || 'NotAllowedError');
+            });
           } }[art];
           Object.defineProperty(proto, art, { value: neu, writable: alt.writable, enumerable: alt.enumerable, configurable: alt.configurable });
         });
+
+        // Glimm ist selbst ein Passkey-Speicher mit Bestätigung: Seiten dürfen „Passkey anlegen“ anbieten
+        if (glimmAn) {
+          const ja = { isUserVerifyingPlatformAuthenticatorAvailable() { return Promise.resolve(true); } }.isUserVerifyingPlatformAuthenticatorAvailable;
+          try { Object.defineProperty(PKC, 'isUserVerifyingPlatformAuthenticatorAvailable', { value: ja, writable: true, configurable: true }); } catch (e) { /* egal */ }
+          const fahig = PKC.getClientCapabilities;
+          if (typeof fahig === 'function') {
+            const neuF = { getClientCapabilities() {
+              return fahig.call(PKC).catch(() => ({})).then((c) => Object.assign({}, c, { passkeyPlatformAuthenticator: true, userVerifyingPlatformAuthenticator: true, conditionalGet: true }));
+            } }.getClientCapabilities;
+            try { Object.defineProperty(PKC, 'getClientCapabilities', { value: neuF, writable: true, configurable: true }); } catch (e) { /* egal */ }
+          }
+        }
       }
     });
-  } catch (e) { /* ältere Umgebung: dann eben ohne Hilfe */ }
+  } catch (e) { /* ältere Umgebung: dann eben ohne Glimm-Passkeys */ }
 }
 
 // Google-Anmeldung (siehe google-anmeldung.js). Nur auf accounts.google.*, und bevor die

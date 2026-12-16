@@ -12,7 +12,21 @@ body.schwebe { display: block; }
 .sf-sym { width: 34px; height: 34px; flex: none; border-radius: var(--r4); background: var(--flaeche2); display: flex; align-items: center; justify-content: center; color: var(--at); }
 .sf-sym .ic { width: 18px; height: 18px; }
 .sf-text { font-size: 13px; line-height: 1.45; padding-top: 2px; }
-.sf-knoepfe { display: flex; justify-content: flex-end; gap: 8px; }
+.sf-knoepfe { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+/* Abfrage mit Titel (Passkeys): Titel und Text wie beim Tipp, Konten als Menüzeilen */
+.smit-titel .sf-sym { background: color-mix(in srgb, var(--a) 16%, var(--flaeche2)); }
+.smit-titel .stipp-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.smit-titel .stipp-text b { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.smit-titel .stipp-text .sf-text { padding-top: 1px; color: var(--leise); }
+.sf-konten { display: flex; flex-direction: column; gap: 2px; margin: -2px -4px 0; }
+.sf-konto { height: 48px; gap: 12px; transition: background .2s var(--weich); }
+.sf-konto > .ic { margin-left: auto; opacity: 0; transform: translateX(-4px); transition: opacity .2s var(--weich), transform .2s var(--weich); }
+.sf-konto:hover > .ic, .sf-konto:focus-visible > .ic { opacity: 1; transform: none; }
+.sf-bild { width: 30px; height: 30px; flex: none; border-radius: 50%; background: var(--flaeche3); color: var(--at); display: flex; align-items: center; justify-content: center; font-family: var(--schrift-kopf); font-weight: 700; font-size: 13px; }
+.sf-konto-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.sf-konto-text b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-konto-text small { font-size: 11.5px; color: var(--leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sf-extra { margin-right: auto; }
 
 /* Suche in der Seite: schmale Leiste im Stil der Adresszeile */
 .sfind { width: 360px; flex: none; margin: 0; height: 40px; padding: 0 6px 0 14px; gap: 6px; box-sizing: border-box; box-shadow: 0 14px 40px var(--schatten); animation: menueauf .16s var(--weich) both; }

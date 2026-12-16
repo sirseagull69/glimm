@@ -1,6 +1,7 @@
 // Glimm – Hauptprozess
 // Verwaltet das Fenster, die Tabs (je ein WebContentsView), die Bereiche
 // (getrennte Logins), den einfachen Werbeblocker und die Sitzung.
+const passkeys = require('./passkeys');
 const { app, BrowserWindow, WebContentsView, ipcMain, session, Menu, clipboard, shell, screen, safeStorage, dialog, webContents, nativeImage, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -89,7 +90,7 @@ const STANDARD_FAVORITEN = [
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { buehnen: [], buehneName: '', funkenAn: true, funkenHalten: true, funkenOffen: false, suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'dunkel', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, konnektor: false, konnektorFern: false, konnektorAus: [],
+const einst = { buehnen: [], buehneName: '', funkenAn: true, funkenHalten: true, funkenOffen: false, suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'dunkel', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, passkeysGlimm: true, konnektor: false, konnektorFern: false, konnektorAus: [],
   paare: [],   // gemerkte Paare der geteilten Ansicht: [{ id, a: { name, url }, b: { name, url } }]
   ki: { standard: 'claude', zeigen: ['claude', 'chatgpt', 'gemini', 'lechat', 'perplexity', 'copilot'], breite: 'mittel', menue: true, offen: false, konnektorOk: false, hinweisWeg: false },
   // Startseite: Uhr, Wetter, Tagesgruß und zuletzt gesammelte Funken (alles einzeln abschaltbar), Name für den Gruß, Ort fürs Wetter (null = ungefähr)
@@ -728,11 +729,11 @@ function verdrahte(tab) {
   });
 }
 
-function beantworte(tab, ja) {
+function beantworte(tab, ja, d) {
   if (!tab || !tab.frage) return;
   const frage = tab.frage;
   tab.frage = null;
-  try { frage.antwort(!!ja); } catch (e) { /* Seite ist schon weg */ }
+  try { frage.antwort(!!ja, d || {}); } catch (e) { /* Seite ist schon weg */ }
   // Wartet noch eine Passwort-Frage? Dann jetzt die zeigen
   if (tab.pwWartet) { const p = tab.pwWartet; tab.pwWartet = null; fragePasswort(tab, p); }
   ordneAn();
@@ -949,6 +950,132 @@ ipcMain.on('passkey-ergebnis', (ereignis, d) => {
   };
   ordneAn();
   meldeZustand();
+});
+
+/* ---------- Passkeys in Glimm ----------
+   Glimm legt Passkeys selbst an und meldet damit an, wie ein Passwortmanager (passkeys.js).
+   Der geheime Schlüssel liegt mit safeStorage verschlüsselt in passkeys.json, wie die Passwörter.
+   Statt dem Windows-Fenster fragt ein Glimm-Dialog über der Seite. „Handy oder Schlüssel“
+   gibt die Abfrage an Windows weiter (Handy per QR-Code, Sicherheitsschlüssel, Windows Hello).
+   Seiten-Seite: seite-preload.js (fängt navigator.credentials ab, nur im Hauptrahmen). */
+let pkListe = null;
+function pkDatei() { return path.join(app.getPath('userData'), 'passkeys.json'); }
+function pkLaden() {
+  if (pkListe) return pkListe;
+  pkListe = schutz.liesJson(pkDatei());
+  if (Array.isArray(pkListe)) schutz.sichere(pkDatei());
+  else pkListe = [];
+  return pkListe;
+}
+function pkSichern() { try { schutz.schreibe(pkDatei(), JSON.stringify(pkListe)); schutz.sichere(pkDatei()); } catch (e) { schutz.bericht('Passkeys sichern', e); } }
+function pkName(e) { return e.name || e.anzeige || 'Konto'; }
+const pkOffen = new Map();   // laufende Abfragen: „<webContents>:<nr>“ -> { tab, frage, fertig }
+
+// Glimm-Dialog über der Seite; löst auf mit { ja, extra, wahl }
+function pkFrage(tab, schluessel, frage, ms) {
+  return new Promise((fertig) => {
+    let erledigt = false;
+    const ende = (x) => { if (erledigt) return; erledigt = true; pkOffen.delete(schluessel); clearTimeout(uhr); fertig(x); };
+    if (tab.frage) beantworte(tab, false);
+    tab.frage = { art: 'schluessel', ...frage, antwort: (ja, d) => ende({ ja: !!ja, extra: !!(d && d.extra), wahl: (d && d.wahl) || 0 }) };
+    const f = tab.frage;
+    pkOffen.set(schluessel, { tab: tab, frage: f, fertig: ende });
+    const uhr = setTimeout(() => { if (tab.frage === f) beantworte(tab, false); else ende({ ja: false }); }, Math.min(Math.max(Number(ms) || 300000, 30000), 600000));
+    ordneAn();
+    meldeZustand();
+  });
+}
+
+ipcMain.on('passkey-glimm-an', (ereignis) => {
+  ereignis.returnValue = !!(einst.passkeysGlimm && pwMoeglich());
+});
+ipcMain.on('passkey-abbruch', (ereignis, nr) => {
+  const o = pkOffen.get(ereignis.sender.id + ':' + nr);
+  if (!o) return;
+  if (o.tab.frage === o.frage) { o.tab.frage = null; if (imFensterVon(o.tab)) { ordneAn(); meldeZustand(); } }
+  o.fertig({ ja: false });
+});
+ipcMain.handle('passkey-glimm', async (ereignis, d) => {
+  const tab = tabVonInhalt(ereignis.sender.id);
+  const frame = ereignis.senderFrame;
+  if (!tab || !frame || frame.parent || !d || typeof d !== 'object' || !d.opts || typeof d.opts !== 'object') return { weiter: true };
+  const origin = herkunft(frame.url);
+  const art = d.art === 'create' ? 'create' : 'get';
+  const leise = d.mediation === 'conditional';
+  const o = d.opts;
+  if (!einst.passkeysGlimm || !pwMoeglich() || !origin) return { weiter: true };
+  const host = hostVon(origin);
+  const rpId = String((art === 'create' ? o.rp && o.rp.id : o.rpId) || host).toLowerCase();
+  if (!passkeys.rpIdErlaubt(origin, rpId)) return { weiter: true };   // dann meldet sich Chromium selbst mit dem richtigen Fehler
+  const schluessel = ereignis.sender.id + ':' + d.nr;
+  const log = (was) => passkeyLog(new Date().toISOString() + ' ' + host + ' glimm-' + art + ' ' + was);
+
+  if (art === 'create') {
+    if (leise) return { weiter: true };
+    const sel = o.authenticatorSelection || {};
+    if (sel.authenticatorAttachment === 'cross-platform' || !passkeys.kannAnlegen(o) || !o.user || !o.challenge) return { weiter: true };
+    if (!imFensterVon(tab)) return { fehler: 'NotAllowedError' };
+    const ausschluss = new Set((Array.isArray(o.excludeCredentials) ? o.excludeCredentials : []).map((c) => c && c.id));
+    const wer = String(o.user.name || o.user.displayName || '').slice(0, 80);
+    if (pkLaden().some((e) => e.rpId === rpId && ausschluss.has(e.id))) {
+      await pkFrage(tab, schluessel, { titel: 'Passkey schon da', text: 'Für ' + (wer || 'dieses Konto') + ' auf ' + rpId + ' liegt schon ein Passkey in Glimm.', ja: 'Okay', nein: '' }, o.timeout);
+      log('schon da');
+      return { fehler: 'InvalidStateError', msg: 'The authenticator was previously registered.' };
+    }
+    const a = await pkFrage(tab, schluessel, {
+      titel: 'Passkey in Glimm speichern?',
+      text: (wer ? wer + ' auf ' : '') + rpId + '. Du meldest dich danach mit einem Klick an, ohne Passwort.' + (tab.privat ? ' Er bleibt auch nach dem privaten Fenster gespeichert.' : ''),
+      ja: 'Speichern', nein: 'Abbrechen', extra: MAC ? 'Sicherheitsschlüssel' : 'Handy oder Schlüssel'
+    }, o.timeout);
+    if (a.extra) { log('an Windows weiter'); return { weiter: true }; }
+    if (!a.ja) { log('abgebrochen'); return { fehler: 'NotAllowedError' }; }
+    let neu;
+    try {
+      neu = passkeys.anlegen(o, origin, rpId, false);
+      neu.eintrag.geheim = safeStorage.encryptString(neu.eintrag.schluessel).toString('base64');
+      delete neu.eintrag.schluessel;
+    } catch (e) { schutz.bericht('Passkey anlegen', e); log('Fehler ' + e.message); return { fehler: 'UnknownError' }; }
+    // Gleiches Konto auf derselben Seite: der neue ersetzt den alten (wie bei Chrome)
+    pkListe = pkLaden().filter((x) => !(x.rpId === rpId && x.userId === neu.eintrag.userId));
+    pkListe.push(neu.eintrag);
+    pkSichern();
+    log('ok');
+    meldeZustand();
+    return { ok: true, cred: neu.antwort, credProps: !!(o.extensions && o.extensions.credProps) };
+  }
+
+  // Anmelden
+  if (!o.challenge) return { weiter: true };
+  const erlaubt = (Array.isArray(o.allowCredentials) ? o.allowCredentials : []).map((c) => c && c.id).filter(Boolean);
+  let passend = pkLaden().filter((e) => e.rpId === rpId);
+  if (erlaubt.length) passend = passend.filter((e) => erlaubt.includes(e.id));
+  if (!passend.length) return leise ? { warte: true } : { weiter: true };
+  if (!imFensterVon(tab)) return leise ? { warte: true } : { fehler: 'NotAllowedError' };
+  // Autofill-Abfrage beim Laden: höchstens einmal pro Seite anbieten
+  if (leise) {
+    if (tab.pkAngeboten === frame.url) return { warte: true };
+    tab.pkAngeboten = frame.url;
+    if (tab.frage) return { warte: true };   // eine andere Frage ist gerade wichtiger
+  }
+  passend.sort((x, y) => (y.zuletzt || y.zeit || 0) - (x.zuletzt || x.zeit || 0));
+  const a = await pkFrage(tab, schluessel, {
+    titel: leise ? 'Mit Passkey anmelden?' : 'Mit Passkey anmelden',
+    text: passend.length > 1 ? 'Welches Konto auf ' + rpId + '?' : pkName(passend[0]) + ' auf ' + rpId,
+    konten: passend.length > 1 ? passend.slice(0, 6).map((e) => ({ name: pkName(e), sub: e.anzeige && e.anzeige !== e.name ? e.anzeige : 'Passkey in Glimm' })) : null,
+    ja: 'Anmelden', nein: leise ? 'Nicht jetzt' : 'Abbrechen', extra: leise ? '' : (MAC ? 'Sicherheitsschlüssel' : 'Handy oder Schlüssel')
+  }, o.timeout);
+  if (a.extra) { log('an Windows weiter'); return { weiter: true }; }
+  if (!a.ja) { log(leise ? 'nicht jetzt' : 'abgebrochen'); return leise ? { warte: true } : { fehler: 'NotAllowedError' }; }
+  const e = passend[Math.min(Math.max(a.wahl, 0), passend.length - 1)];
+  let pem = null;
+  try { pem = safeStorage.decryptString(Buffer.from(e.geheim, 'base64')); } catch (x) { pem = null; }
+  if (!pem) { log('Schlüssel nicht lesbar'); return { fehler: 'NotAllowedError' }; }
+  let antwort;
+  try { antwort = passkeys.anmelden(e, pem, o.challenge, origin, false); } catch (x) { schutz.bericht('Passkey anmelden', x); return { fehler: 'UnknownError' }; }
+  e.zuletzt = Date.now();
+  pkSichern();
+  log('ok');
+  return { ok: true, cred: antwort };
 });
 
 function waehle(id) {
@@ -1971,7 +2098,7 @@ function zustand() {
     laden: (() => { const t = tabs.get(aktiv); return !!(t && t.laedt && !t.intern); })(),
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, konnektor: einst.konnektor, konnektorFern: einst.konnektorFern, konnektorAus: einst.konnektorAus, paare: einst.paare, funkenAn: einst.funkenAn, funkenHalten: einst.funkenHalten, funkenOffen: einst.funkenOffen, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki, start: einst.start, schlafen: einst.schlafen, pip: einst.pip, lesen: einst.lesen, tipps: { an: einst.tipps.an } },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, passkeysGlimm: einst.passkeysGlimm, konnektor: einst.konnektor, konnektorFern: einst.konnektorFern, konnektorAus: einst.konnektorAus, paare: einst.paare, funkenAn: einst.funkenAn, funkenHalten: einst.funkenHalten, funkenOffen: einst.funkenOffen, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki, start: einst.start, schlafen: einst.schlafen, pip: einst.pip, lesen: einst.lesen, tipps: { an: einst.tipps.an } },
     schlaf: schlafStand(),
     wetter: einst.start.wetter ? wetterStand : null,
     teilung: uebersicht ? null : teilungStand(),
@@ -1981,6 +2108,7 @@ function zustand() {
     erw: erwStand(),
     claudeAktiv: !!(einst.konnektor && aktuellesF && !aktuellesF.privat && Date.now() - (aktuellesF.claudeZeit || 0) < CLAUDE_ANZEIGE),
     pw: { moeglich: pwMoeglich(), liste: pwLaden().map((x) => ({ host: hostVon(x.origin), user: x.user })) },
+    pk: pkLaden().map((x) => ({ id: x.id, rp: x.rpId, name: x.name || x.anzeige || '', zeit: x.zeit, zuletzt: x.zuletzt || 0 })),
     update: update.stand(),
     suchmaschinen: Object.keys(SUCHMASCHINEN).map((k) => ({ id: k, name: SUCHMASCHINEN[k].name })),
     downloads: downloads.slice(0, 60),
@@ -2147,6 +2275,7 @@ function ladeSitzung() {
     if (einst.eingerichtet && einst.bauStand < BAU_STAND) einst.eingerichtet = false;
     einst.designStand = Number(daten.einst.designStand) || 0;
     if (typeof daten.einst.passwoerter === 'boolean') einst.passwoerter = daten.einst.passwoerter;
+    if (typeof daten.einst.passkeysGlimm === 'boolean') einst.passkeysGlimm = daten.einst.passkeysGlimm;
     if (typeof daten.einst.konnektor === 'boolean') einst.konnektor = daten.einst.konnektor;
     if (typeof daten.einst.konnektorFern === 'boolean') einst.konnektorFern = daten.einst.konnektorFern;
     if (Array.isArray(daten.einst.konnektorAus)) einst.konnektorAus = daten.einst.konnektorAus.filter((n) => typeof n === 'string').slice(0, 50);
@@ -2647,7 +2776,7 @@ function befehl(typ, d) {
     case 'menueZu': aktuellesF.menue = null; meldeZustand(); break;
     case 'schwebeRahmen': setzeSchwebe(aktuellesF, d); break;
     case 'dlPopZu': aktuellesF.dlPop = false; downloads.forEach((x) => { x.popup = false; }); meldeZustand(); break;
-    case 'frage': if (tab && tab.frage) beantworte(tab, !!(d && d.ja)); break;
+    case 'frage': if (tab && tab.frage) beantworte(tab, !!(d && d.ja), { extra: !!(d && d.extra), wahl: d && Number.isInteger(d.wahl) ? d.wahl : 0 }); break;
     case 'pwWeg':
       if (d && Number.isInteger(d.index) && pwLaden()[d.index]) { pwListe.splice(d.index, 1); pwSichern(); meldeZustand(); }
       break;
@@ -2684,6 +2813,10 @@ function befehl(typ, d) {
       break;
     }
     case 'passwoerter': einst.passwoerter = !einst.passwoerter; meldeZustand(); merke(); break;
+    case 'passkeysGlimm': einst.passkeysGlimm = !einst.passkeysGlimm; meldeZustand(); merke(); break;
+    case 'pkWeg':
+      if (d && typeof d.id === 'string') { const vorher = pkLaden().length; pkListe = pkListe.filter((x) => x.id !== d.id); if (pkListe.length !== vorher) { pkSichern(); meldeZustand(); } }
+      break;
     case 'erwKlick': { if (d && tab && !aktuellesF.privat) erw.klick(String(d.id), tab.view.webContents, d.rahmen); break; }
     case 'erwMenue': if (d) erwMenue(String(d.id), Number(d.x) || 0, Number(d.y) || 0); break;
     case 'erwInstallieren': if (d) erw.installiere(String(d.text || '').slice(0, 500)); break;
@@ -3157,7 +3290,7 @@ function schwebeStand() {
   const tab = tabs.get(aktiv);
   const s = seitenRahmen(tab);
   const webseite = !!(tab && !tab.intern && !tab.fehler && !tab.schlafend && !uebersicht && !ueberlagert && vollbildTab === null);
-  const frage = webseite && tab.frage ? { art: tab.frage.art || 'frage', text: tab.frage.text, ja: tab.frage.ja || 'Erlauben', nein: tab.frage.nein || 'Ablehnen' } : null;
+  const frage = webseite && tab.frage ? { art: tab.frage.art || 'frage', text: tab.frage.text, ja: tab.frage.ja || 'Erlauben', nein: tab.frage.nein || 'Ablehnen', extra: tab.frage.extra || '', titel: tab.frage.titel || '', konten: tab.frage.konten || null } : null;
   const dl = aktuellesF.dlPop ? downloads.filter((x) => x.popup).slice(0, 3).map((x) => ({ id: x.id, name: x.name, empfangen: x.empfangen, gesamt: x.gesamt, zustand: x.zustand })) : [];
   return {
     thema: { design: B(bereich).design, farbe: farben[bereich], eigeneFarbe: B(bereich).eigeneFarbe, privat: !!aktuellesF.privat, animationen: einst.animationen },
