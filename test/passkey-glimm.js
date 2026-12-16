@@ -18,6 +18,11 @@ module.exports = function (g) {
   const antworten = {};
 
   const seite = http.createServer((req, res) => {
+    // GitHubs Passkey-Bibliothek (@github/webauthn-json), falls zum Test bereitgelegt
+    if (req.url === '/webauthn-json.js' && process.env.GLIMM_WEBAUTHN_JSON) {
+      res.writeHead(200, { 'Content-Type': 'text/javascript' });
+      return res.end(fs.readFileSync(process.env.GLIMM_WEBAUTHN_JSON));
+    }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     res.end('<title>Beispiel-Shop</title><body style="margin:0;height:100vh;display:grid;place-items:center;font:16px system-ui,sans-serif;background:#f4f1ec;color:#222"><div style="width:340px;padding:32px;border-radius:16px;background:#fff;box-shadow:0 10px 40px #0001"><h2 style="margin:0 0 6px">Beispiel-Shop</h2><p style="margin:0 0 20px;color:#666">Willkommen zurück</p><input placeholder="E-Mail" style="width:100%;box-sizing:border-box;padding:12px;border:1px solid #ddd;border-radius:10px;margin-bottom:12px"><button style="width:100%;padding:12px;border:0;border-radius:10px;background:#222;color:#fff;font-weight:600">Mit Passkey anmelden</button></div></body>');
   });
@@ -40,7 +45,7 @@ module.exports = function (g) {
     pruefe('Plattform-Passkeys gemeldet', (await js('PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()')) === true);
 
     const anlegenJs = (uid, name, extra) => `navigator.credentials.create({ publicKey: { rp: { name: 'Beispiel-Shop', id: 'localhost' }, user: { id: new Uint8Array(${JSON.stringify(uid)}), name: '${name}', displayName: '${name}' }, challenge: new TextEncoder().encode('herausforderung-${name}'), pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { residentKey: 'required', userVerification: 'required' }, extensions: { credProps: true } ${extra || ''} } })
-      .then((c) => ({ ok: true, json: c.toJSON(), echt: c instanceof PublicKeyCredential && c.response instanceof AuthenticatorAttestationResponse, alg: c.response.getPublicKeyAlgorithm(), pk: c.response.getPublicKey().byteLength, ext: c.getClientExtensionResults(), att: c.authenticatorAttachment }), (e) => ({ ok: false, name: e.name }))`;
+      .then((c) => { 'use strict'; const j = c.toJSON(); c.toJSON = () => j; return c; }).then((c) => ({ ok: true, json: c.toJSON(), echt: c instanceof PublicKeyCredential && c.response instanceof AuthenticatorAttestationResponse, alg: c.response.getPublicKeyAlgorithm(), pk: c.response.getPublicKey().byteLength, ext: c.getClientExtensionResults(), att: c.authenticatorAttachment }), (e) => ({ ok: false, name: e.name }))`;
 
     // 1) Anlegen: Glimm-Dialog statt Windows
     const p1 = js(anlegenJs([1, 2, 3], 'nils@example.com'));
@@ -57,9 +62,22 @@ module.exports = function (g) {
     const gespeichert = JSON.parse(fs.readFileSync(datei, 'utf8'));
     pruefe('verschlüsselt gespeichert', gespeichert.length === 1 && gespeichert[0].geheim && !gespeichert[0].schluessel && !/PRIVATE KEY/.test(JSON.stringify(gespeichert)), gespeichert.map((x) => Object.keys(x)));
 
+    // 1b) Wie GitHub: webauthn-json (ES-Modul, strikt) legt an und macht JSON daraus
+    if (process.env.GLIMM_WEBAUTHN_JSON) {
+      const pg = js(`import('/webauthn-json.js').then((m) => m.create(m.parseCreationOptionsFromJSON({ publicKey: { rp: { name: 'GitHub', id: 'localhost' }, user: { id: 'Z2l0aHVi', name: 'github-test', displayName: 'GitHub Test' }, challenge: 'Y2hhbGxlbmdl', pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { residentKey: 'required', userVerification: 'required' }, attestation: 'none' } }))).then((c) => ({ ok: true, json: JSON.parse(JSON.stringify(c)) }), (e) => ({ ok: false, name: e.name, msg: e.message }))`);
+      await w(800); g.befehl('frage', { ja: true });
+      const rg = await pg;
+      pruefe('wie GitHub (webauthn-json) anlegen', rg.ok && rg.json && rg.json.response && rg.json.response.attestationObject, rg);
+      const pg2 = js(`import('/webauthn-json.js').then((m) => m.get(m.parseRequestOptionsFromJSON({ publicKey: { challenge: 'YW5tZWxkZW4', rpId: 'localhost', allowCredentials: [{ type: 'public-key', id: '${rg.json ? rg.json.id : ''}' }], userVerification: 'required' } }))).then((c) => ({ ok: true, json: JSON.parse(JSON.stringify(c)) }), (e) => ({ ok: false, name: e.name, msg: e.message }))`);
+      await w(800); g.befehl('frage', { ja: true });
+      const rg2 = await pg2;
+      pruefe('wie GitHub (webauthn-json) anmelden', rg2.ok && rg2.json && rg2.json.response && rg2.json.response.signature, rg2);
+      if (rg.json) g.befehl('pkWeg', { id: rg.json.id });
+    }
+
     // 2) Anmelden mit Schlüsselliste
     const anmeldenJs = (liste, extra) => `navigator.credentials.get({ publicKey: { challenge: new TextEncoder().encode('anmelden-1'), rpId: 'localhost', userVerification: 'required' ${liste ? ", allowCredentials: [{ type: 'public-key', id: Uint8Array.from(atob('" + liste + "'.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - '" + liste + "'.length % 4) % 4)), (c) => c.charCodeAt(0)) }]" : ''} ${extra || ''} } })
-      .then((c) => ({ ok: true, json: c.toJSON(), echt: c instanceof PublicKeyCredential && c.response instanceof AuthenticatorAssertionResponse, uh: c.response.userHandle ? Array.from(new Uint8Array(c.response.userHandle)) : null }), (e) => ({ ok: false, name: e.name }))`;
+      .then((c) => { 'use strict'; const j = c.toJSON(); c.toJSON = () => j; return c; }).then((c) => ({ ok: true, json: c.toJSON(), echt: c instanceof PublicKeyCredential && c.response instanceof AuthenticatorAssertionResponse, uh: c.response.userHandle ? Array.from(new Uint8Array(c.response.userHandle)) : null }), (e) => ({ ok: false, name: e.name }))`;
     const p2 = js(anmeldenJs(r1.json.id));
     await w(800);
     const f2 = offen();

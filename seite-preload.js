@@ -147,8 +147,9 @@ if (window.top === window && !istGoogle) {
           return { rpId: pk.rpId !== undefined ? String(pk.rpId) : '', challenge: bytes(pk.challenge), allowCredentials: liste(pk.allowCredentials), timeout: Number(pk.timeout) || 0, userVerification: String(pk.userVerification || '') };
         };
 
-        // Fertiger Passkey wie vom Browser: echte Prototypen (instanceof klappt), Werte als eigene Felder
-        const def = (o, werte) => { for (const k of Object.keys(werte)) Object.defineProperty(o, k, { value: werte[k], enumerable: true, configurable: true }); return o; };
+        // Fertiger Passkey wie vom Browser: echte Prototypen (instanceof klappt), Werte als eigene Felder.
+        // Beschreibbar, weil z. B. GitHub (webauthn-json) danach selbst credential.toJSON = … setzt.
+        const def = (o, werte) => { for (const k of Object.keys(werte)) Object.defineProperty(o, k, { value: werte[k], writable: true, enumerable: true, configurable: true }); return o; };
         const baue = (art, c, credProps) => {
           const ext = credProps ? { credProps: { rk: true } } : {};
           let antwort, json;
