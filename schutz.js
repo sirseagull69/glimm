@@ -1,5 +1,5 @@
 // Glimm – Absturz-Schutz
-// Fehlerberichte (nur lokal, nichts wird verschickt), sicheres Schreiben von Dateien und
+// Fehlerberichte (lokal; an den Glimm-Server nur, wenn „Absturzberichte senden“ an ist), sicheres Schreiben von Dateien und
 // ein Merker, ob Glimm beim letzten Mal sauber beendet wurde.
 //
 // - bericht(art, text): eine Zeile in userData/fehlerberichte/glimm-fehler.log (rotiert bei 512 KB)
@@ -20,6 +20,7 @@ let letzterAbsturz = false;
 let zaehler = 0;          // Berichte in diesem Lauf
 let letzte = [];          // die letzten Berichte für die Einstellungen
 const zuletztGleich = new Map();  // gleiche Meldung nicht hundertmal schreiben
+let hoerer = null;        // Absturzberichte an den Glimm-Server (nur eingeschaltet, main.js)
 
 function jetzt() { return new Date().toISOString().replace('T', ' ').slice(0, 19); }
 
@@ -34,6 +35,7 @@ function bericht(art, text) {
   letzte.unshift({ zeit: Date.now(), art: String(art), text: t.split('\n')[0].slice(0, 200) });
   letzte = letzte.slice(0, 5);
   try { console.error('[Glimm ' + art + ']', t); } catch (e) { /* Konsole weg */ }
+  if (hoerer) { try { hoerer(String(art), t); } catch (e) { /* nie selbst abstürzen */ } }
   if (!ordner) return;
   try {
     fs.mkdirSync(ordner, { recursive: true });
@@ -107,6 +109,7 @@ module.exports = {
   liesJson,
   sichere,
   letzterLaufAbgestuerzt: () => letzterAbsturz,
+  beiBericht: (fn) => { hoerer = fn; },
   ordner: () => ordner,
   stand: () => ({ anzahl: zaehler, letzte: letzte, ordner: ordner })
 };

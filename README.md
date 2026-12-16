@@ -44,7 +44,8 @@ Beim Sync schlägt Glimm auf dem Mac OneDrive vor (dann treffen sich Mac und Win
 - Tab-Übersicht mit Vorschaubildern, Gruppen nach Seite, Filtern und Suche
 - Einstellungen: Akzentfarbe, Suchmaschine, Tabs beim Start wiederherstellen, Werbeblocker, Verlauf, Cookies und Cache löschen
 - Verlauf mit Suche, nach Tagen sortiert, ganze Tage oder alles von einer Seite löschen (private Fenster landen nie im Verlauf)
-- Sync zwischen deinen PCs über OneDrive & Co. (siehe unten)
+- Glimm-Konto: Sync über den Glimm-Server, Ende-zu-Ende verschlüsselt, mit Passwörtern, Passkeys und Verlauf (siehe unten)
+- Sync zwischen deinen PCs auch ohne Konto über OneDrive & Co.
 - Downloads mit Fortschritt, Pause, Abbrechen, Öffnen und Im-Ordner-zeigen
 - Erlaubnis-Fragen (Standort, Kamera ...) als Leiste im Browser statt als Windows-Fenster
 - Einfacher Werbeblocker mit kleiner eingebauter Liste und Zähler je Tab
@@ -132,7 +133,24 @@ Bühnen sind eigene Arbeitsbereiche, z. B. „Arbeit“ und „Freizeit“. Jede
 - Jedes Fenster zeigt eine Bühne, zwei Fenster können also zwei Bühnen zeigen. Verwalten unter Einstellungen › Bühnen.
 - Der Sync nimmt Bühnen mit Design, Apps und Favoriten mit, die Tabs bleiben auf jedem PC für sich.
 
-## Sync zwischen PCs
+## Glimm-Konto
+
+Unter **Einstellungen › Sync** (oder im Einrichtungsschritt „Konto“) ein Konto mit E-Mail und Passwort anlegen, auf jedem weiteren Gerät anmelden.
+Abgeglichen wird alles wie beim Ordner-Sync, dazu Passwörter, Passkeys und Verlauf. Angemeldet zeigt die Leiste unten ein Personen-Symbol mit Punkt (grün = abgeglichen).
+
+- **Ende-zu-Ende verschlüsselt** (`konto.js`): Aus E-Mail und Passwort leitet Glimm auf dem Gerät mit scrypt einen Schlüssel und ein Login-Geheimnis ab.
+  Der Server bekommt nur das Login-Geheimnis (als gesalzenen Hash gespeichert) und den zufälligen Datenschlüssel, verschlüsselt mit dem Passwort-Schlüssel.
+  Jeder Geräte-Stand geht gzip + AES-256-GCM verschlüsselt hoch. Der Server sieht nie Passwort, Datenschlüssel oder Inhalte.
+- **Wiederherstellungsschlüssel**: Beim Anlegen zeigt Glimm einmal einen Schlüssel (`XXXXX-XXXXX-XXXXX-XXXXX-XXXXX`). Nur damit lässt sich ein vergessenes Passwort ersetzen, ohne die Daten zu verlieren.
+- Auf dem Gerät liegen Sitzung und Datenschlüssel mit safeStorage verschlüsselt in `userData/konto.json`. In `sync.json` stehen von Passwörtern, Passkeys und Verlauf nur Zeiten.
+- Zusammengeführt wird wie beim Ordner (`sync.js`, „Listen“): je Eintrag gewinnt der neueste, Gelöschtes hinterlässt Grabsteine.
+- Server: Supabase-Funktion `glimm-konto` (`bruecke/supabase/functions/glimm-konto/`, Kern plattformfrei in `kern.mjs`), Tabellen im Schema `glimm` (`bruecke/supabase/migrations/002_glimm_konto.sql`).
+  Sperre nach 6 falschen Passwörtern für 15 Minuten, höchstens 20 Geräte je Konto. `GLIMM_KONTO` überschreibt die Server-Adresse.
+- **Absturzberichte** (Einstellungen › Über Glimm, Standard aus): schickt Fehlerart und Fehlermeldung ohne Konto an denselben Server, Pfade, Adressen und E-Mails werden vorher entfernt. Höchstens 60 Berichte am Tag.
+- Tests: `node test/konto-server.mjs` (Server-Kern), `node test/sync-test.js` (auch Konto-Abgleich), Electron:
+  `GLIMM_KONTO=http://127.0.0.1:8798 GLIMM_TEST_DATEI=./test/konto.js electron . --password-store=basic` (startet `test/konto-lokal.mjs`).
+
+## Sync zwischen PCs (ohne Konto)
 
 Unter **Einstellungen › Sync** auf jedem PC einmal „OneDrive nehmen“ (oder einen anderen Ordner, den Dropbox, Google Drive o. ä. abgleicht) – fertig, kein Konto nötig.
 

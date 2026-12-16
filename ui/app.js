@@ -72,6 +72,7 @@ const SYMBOLE = {
   zahnrad: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
   ordner: 'M3 7h6l2 2h10v10H3z',
   wolke: 'M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.2 9.6 4.2 4.2 0 0 0 7 18z',
+  konto: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5a7.5 7.5 0 0 1 15 0',
   datei: 'M6 3h9l4 4v14H6zM15 3v4h4',
   pause: 'M8 5v14M16 5v14',
   play: 'M8 5l11 7-11 7z',
@@ -458,6 +459,10 @@ function baue() {
     teile.seitenKnoepfe[x[0]] = k;
     teile.unten.append(k);
   });
+  // Glimm-Konto: nur angemeldet sichtbar, Punkt zeigt den Sync (grün = abgeglichen, Koralle = Problem)
+  teile.kontoKnopf = el('button', { klasse: 'app sk kontoknopf', 'aria-label': 'Glimm-Konto', title: 'Glimm-Konto', hidden: true, klick: () => { springeZu = 'sync'; sende('seite', { name: 'einstellungen' }); } },
+    symbol('konto'), el('span', { klasse: 'aname', text: 'Konto' }), el('i', { klasse: 'kpunkt' }));
+  teile.unten.insertBefore(teile.kontoKnopf, teile.seitenKnoepfe.anpassen);
   teile.dlZahl = el('span', { klasse: 'zahl', hidden: true });
   teile.seitenKnoepfe.downloads.append(teile.dlZahl);
 
@@ -1365,6 +1370,13 @@ function zeichneAdrKi() {
 
 function zeichneApps() {
   const tab = aktiverTab();
+  if (teile.kontoKnopf) {
+    const ko = z.konto || {};
+    teile.kontoKnopf.hidden = !ko.angemeldet;
+    const fehlt = ko.angemeldet && (ko.fehler || (z.sync && z.sync.fehler));
+    teile.kontoKnopf.classList.toggle('fehl', !!fehlt);
+    teile.kontoKnopf.title = ko.angemeldet ? 'Glimm-Konto: ' + ko.email + (fehlt ? ' · ' + (ko.fehler || z.sync.fehler) : (z.sync && z.sync.zuletzt ? ' · abgeglichen ' + vorWann(z.sync.zuletzt) : '')) : 'Glimm-Konto';
+  }
   Object.keys(teile.seitenKnoepfe).forEach((name) => {
     teile.seitenKnoepfe[name].classList.toggle('an', !!tab && !z.uebersicht && tab.intern === name);
   });
@@ -1655,14 +1667,15 @@ function zeichneEinstellungen() {
         zeile('Verlauf löschen', 'Entfernt alle besuchten Seiten aus dem Verlauf.', loesch('verlauf', 'Verlauf löschen')),
         zeile('Cookies und Logins löschen', 'Du wirst danach auf allen Seiten abgemeldet.', loesch('cookies', 'Cookies löschen')),
         zeile('Cache leeren', 'Gespeicherte Bilder und Dateien von Webseiten. Seiten laden danach einmal langsamer.', loesch('cache', 'Cache leeren')))],
-    sync: () => [karteSync()],
+    sync: () => [karteKonto(), karteSync()],
     erweiterungen: () => [karte('Erweiterungen', zeile('Chrome-Erweiterungen', 'Dark Reader, Bitwarden und Co. aus dem Chrome Web Store. Installieren, an- und ausschalten, entfernen.', el('button', { klasse: 'knopf2', klick: () => sende('seite', { name: 'erweiterungen' }) }, 'Verwalten', symbol('pfeil'))))],
     kuerzel: () => [karte('Tastenkürzel', tasten)],
     ueber: () => [karte('Über Glimm',
       el('div', { klasse: 'uebermarke' }, logo(46, true), el('span', { klasse: 'marke' }, el('span', { klasse: 'wort' }, 'gl', el('i', { text: 'i' }), 'mm'))),
       zeile('Glimm ' + z.info.version, 'Chromium ' + z.info.chrome + ' · Electron ' + z.info.electron, updateKnopf()),
       zeile('Automatisch aktualisieren', 'Sucht beim Start und alle zwei Stunden nach einer neuen Version und lädt sie im Hintergrund.', schalter(z.einst.autoUpdate !== false, 'autoUpdate', 'Automatisch aktualisieren')),
-      zeileFehlerberichte())]
+      zeileFehlerberichte(),
+      zeileAbsturzberichte(schalter))]
   };
   zeichneEinstellungsSeite(k);
 }
@@ -1798,7 +1811,7 @@ function zeileFehlerberichte() {
   const l = (s.letzte || [])[0];
   const text = s.anzahl ? (s.anzahl === 1 ? 'Ein Eintrag' : s.anzahl + ' Einträge') + ' seit dem Start, zuletzt ' + vorWann(l.zeit) + ': ' + l.art + '.'
     : 'Seit dem Start lief alles rund.';
-  return zeile('Fehlerberichte', text + ' Glimm schreibt Abstürze in eine Datei auf diesem Gerät, nichts wird verschickt.',
+  return zeile('Fehlerberichte', text + ' Glimm schreibt Abstürze in eine Datei auf diesem Gerät' + (z.konto && z.konto.absturz && z.konto.absturz.an ? ' und schickt sie gekürzt an den Glimm-Server (siehe unten).' : ', nichts wird verschickt.'),
     el('button', { klasse: 'knopf2', klick: () => sende('fehlerOrdner') }, symbol('ordner'), 'Ordner öffnen'));
 }
 
@@ -1810,12 +1823,115 @@ function vorWann(zeit) {
   return 'am ' + new Date(zeit).toLocaleDateString('de-DE');
 }
 
+/* ---------- Glimm-Konto ----------
+   Anmelden, Anlegen, Passwort vergessen (mit Wiederherstellungsschlüssel). Die Einstellungen zeichnen
+   sich bei jeder Änderung neu, deshalb liegen die Eingaben hier und der Fokus wird mitgenommen. */
+const kontoEingabe = { art: 'anlegen', email: '', passwort: '', notfall: '', loeschen: false, loeschPw: '' };
+function kontoFeld(name, attr) {
+  const alt = document.activeElement;
+  const hatteFokus = !!(alt && alt.dataset && alt.dataset.kfeld === name);
+  const f = el('input', Object.assign({ klasse: 'kfeld', 'data-kfeld': name, spellcheck: 'false', value: kontoEingabe[name] || '' }, attr));
+  f.addEventListener('input', () => { kontoEingabe[name] = f.value; });
+  if (hatteFokus) requestAnimationFrame(() => { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) { /* type=password */ } });
+  return f;
+}
+function kontoAbschicken() {
+  const k = kontoEingabe;
+  const typ = k.art === 'anmelden' ? 'kontoAnmelden' : k.art === 'vergessen' ? 'kontoWiederherstellen' : 'kontoAnlegen';
+  sende(typ, { email: k.email, passwort: k.passwort, notfall: k.notfall });
+  k.passwort = ''; k.notfall = '';
+}
+// Formular (Einstellungen und Einrichtung)
+function kontoFormular() {
+  const ko = z.konto || {};
+  const k = kontoEingabe;
+  const arbeitet = !!ko.beschaeftigt;
+  const reiter = el('div', { klasse: 'filter kreiter' }, ...[['anlegen', 'Neues Konto'], ['anmelden', 'Anmelden']].map((o) =>
+    el('button', { type: 'button', klasse: 'fch' + (k.art === o[0] || (o[0] === 'anmelden' && k.art === 'vergessen') ? ' an' : ''), text: o[1], klick: () => { k.art = o[0]; neuZeichnen(); } })));
+  const felder = [kontoFeld('email', { type: 'email', placeholder: 'E-Mail', 'aria-label': 'E-Mail', autocomplete: 'email', maxlength: '200' })];
+  if (k.art === 'vergessen') felder.push(kontoFeld('notfall', { type: 'text', placeholder: 'Wiederherstellungsschlüssel (XXXXX-XXXXX-…)', 'aria-label': 'Wiederherstellungsschlüssel', autocomplete: 'off', maxlength: '60' }));
+  felder.push(kontoFeld('passwort', { type: 'password', placeholder: k.art === 'anmelden' ? 'Passwort' : (k.art === 'vergessen' ? 'Neues Passwort' : 'Passwort (mindestens 10 Zeichen)'), 'aria-label': 'Passwort', autocomplete: k.art === 'anmelden' ? 'current-password' : 'new-password', maxlength: '200' }));
+  const knopfText = arbeitet ? (ko.beschaeftigt === 'anmelden' ? 'Melde an …' : ko.beschaeftigt === 'registrieren' ? 'Lege an …' : 'Einen Moment …')
+    : k.art === 'anmelden' ? 'Anmelden' : k.art === 'vergessen' ? 'Neues Passwort setzen' : 'Konto anlegen';
+  const form = el('form', { klasse: 'kform' + (arbeitet ? ' arbeitet' : '') }, ...felder,
+    el('div', { klasse: 'kfuss' },
+      el('button', { type: 'submit', klasse: 'knopf', disabled: arbeitet || !ko.moeglich ? 'true' : null }, arbeitet ? el('span', { klasse: 'kdreh' }) : symbol('konto'), knopfText),
+      k.art === 'anmelden' ? el('button', { type: 'button', klasse: 'klink', text: 'Passwort vergessen?', klick: () => { k.art = 'vergessen'; neuZeichnen(); } })
+        : k.art === 'vergessen' ? el('button', { type: 'button', klasse: 'klink', text: 'Zurück zum Anmelden', klick: () => { k.art = 'anmelden'; neuZeichnen(); } }) : null));
+  form.addEventListener('submit', (e) => { e.preventDefault(); if (!arbeitet) kontoAbschicken(); });
+  const hinweis = !ko.moeglich ? el('span', { klasse: 'kstatus fehl' }, el('i'), 'Auf diesem Gerät gibt es keine Verschlüsselung, deshalb geht das Konto hier nicht.')
+    : ko.fehler ? el('span', { klasse: 'kstatus fehl' }, el('i'), ko.fehler)
+    : el('span', { klasse: 'leise ktext', text: k.art === 'vergessen' ? 'Mit dem Wiederherstellungsschlüssel, den Glimm beim Anlegen gezeigt hat. Deine Daten bleiben erhalten, alle anderen Geräte werden abgemeldet.'
+      : k.art === 'anmelden' ? 'Auf jedem weiteren Gerät einfach anmelden. Glimm holt dann alles dazu.'
+      : 'Ende-zu-Ende verschlüsselt: Dein Passwort verlässt nie dieses Gerät, der Server sieht nur verschlüsselte Daten.' });
+  return el('div', { klasse: 'kbox' }, reiter, form, hinweis);
+}
+function neuZeichnen() {
+  teile.wSig = '';
+  if (z && aktiverTab() && aktiverTab().intern === 'einstellungen') zeichneEinstellungen();
+  if (z && !z.einst.eingerichtet && typeof zeichneWillkommen === 'function') zeichneWillkommen();
+}
+// Wiederherstellungsschlüssel nach dem Anlegen: groß, zum Abschreiben
+function kontoNotfallKarte(alsKarte) {
+  const ko = z.konto || {};
+  return el('div', { klasse: alsKarte ? 'wk-karte knotfall' : 'knotfall' },
+    el('div', { klasse: 'kn-kopf' }, symbol('schloss'), el('b', { text: 'Dein Wiederherstellungsschlüssel' })),
+    el('div', { klasse: 'kn-schluessel', text: ko.notfall }),
+    el('span', { klasse: 'leise', text: 'Schreib ihn auf oder leg ihn in deinen Passwort-Safe. Vergisst du dein Passwort, ist das der einzige Weg zurück an deine Daten. Glimm zeigt ihn nur dieses eine Mal.' }),
+    el('div', { klasse: 'upd' },
+      el('button', { klasse: 'knopf2', klick: (e) => { navigator.clipboard.writeText(ko.notfall).catch(() => {}); e.currentTarget.lastChild.textContent = 'Kopiert'; } }, symbol('kopie'), el('span', { text: 'Kopieren' })),
+      el('button', { klasse: 'knopf', klick: () => sende('kontoNotfallGesehen') }, symbol('haken'), 'Hab ich aufgeschrieben')));
+}
+function karteKonto() {
+  const ko = z.konto || {};
+  const y = z.sync || {};
+  const was = 'Lesezeichen mit Ordnern, Passwörter, Passkeys, Verlauf, Favoriten, Apps, Bühnen, Design, Aufbau und Einstellungen.';
+  if (!ko.angemeldet) {
+    return el('section', { klasse: 'ekarte', id: 'karte-konto' }, el('div', { klasse: 'lbl', text: 'Glimm-Konto' }), el('div', { klasse: 'ezeilen' },
+      zeile('Alles auf all deinen Geräten', 'Mit einem Glimm-Konto gleicht Glimm über den Glimm-Server ab, auch Passwörter, Passkeys und Verlauf. Kein OneDrive nötig.', null),
+      el('div', { klasse: 'ezeile kzeile' }, kontoFormular()),
+      zeile('Was abgeglichen wird', was, null)));
+  }
+  const geraete = (y.art === 'konto' ? y.andere : []) || [];
+  const status = !ko.sync ? 'Sync ist aus'
+    : y.fehler ? y.fehler
+    : (y.zuletzt ? 'Abgeglichen ' + vorWann(y.zuletzt) : 'Gleicht ab …') + ' · ' + (geraete.length ? 'mit ' + geraete.length + (geraete.length === 1 ? ' anderen Gerät' : ' anderen Geräten') : 'noch kein anderes Gerät');
+  const loeschen = kontoEingabe.loeschen
+    ? el('form', { klasse: 'kform klein', submit: null },
+      kontoFeld('loeschPw', { type: 'password', placeholder: 'Passwort zum Bestätigen', 'aria-label': 'Passwort zum Löschen', autocomplete: 'current-password' }),
+      el('div', { klasse: 'kfuss' },
+        el('button', { type: 'submit', klasse: 'knopf2 warn' }, symbol('muell'), 'Endgültig löschen'),
+        el('button', { type: 'button', klasse: 'klink', text: 'Doch nicht', klick: () => { kontoEingabe.loeschen = false; kontoEingabe.loeschPw = ''; neuZeichnen(); } })))
+    : null;
+  if (loeschen) loeschen.addEventListener('submit', (e) => { e.preventDefault(); sende('kontoLoeschen', { passwort: kontoEingabe.loeschPw }); kontoEingabe.loeschPw = ''; kontoEingabe.loeschen = false; });
+  return el('section', { klasse: 'ekarte', id: 'karte-konto' }, el('div', { klasse: 'lbl', text: 'Glimm-Konto' }), el('div', { klasse: 'ezeilen' },
+    ko.notfall ? el('div', { klasse: 'ezeile kzeile' }, kontoNotfallKarte()) : null,
+    el('div', { klasse: 'ezeile' }, el('div', { klasse: 'etext' },
+      el('span', { klasse: 'kstatus' + (y.fehler || ko.fehler ? ' fehl' : ko.sync ? ' an' : '') }, el('i'), ko.fehler || status),
+      el('span', { klasse: 'upd-t', text: 'Ende-zu-Ende verschlüsselt. Auf dem anderen Gerät: Einstellungen › Sync › Anmelden.' }))),
+    zeile(ko.email, 'Dieses Gerät: ' + (y.geraet || 'PC'), el('div', { klasse: 'upd' },
+      ko.sync ? el('button', { klasse: 'knopf2', klick: () => sende('syncJetzt') }, symbol('neu'), 'Jetzt abgleichen')
+        : el('button', { klasse: 'knopf2 voll', klick: () => sende('kontoSync') }, symbol('wolke'), 'Sync einschalten'),
+      el('button', { klasse: 'knopf2', klick: () => sende('kontoAbmelden') }, 'Abmelden'))),
+    ...geraete.map((g) => zeile(g.name, g.zeit ? 'Zuletzt ' + vorWann(g.zeit) : 'Noch nie', el('button', { klasse: 'knopf2', title: 'Gerät aus dem Konto nehmen (es wird abgemeldet)', klick: () => sende('kontoGeraetWeg', { id: g.id }) }, symbol('muell'), 'Entfernen'))),
+    zeile('Was abgeglichen wird', was, null),
+    zeile('Konto löschen', 'Löscht das Konto und alles auf dem Glimm-Server. Auf deinen Geräten bleibt alles.', loeschen ? null : el('button', { klasse: 'knopf2', klick: () => { kontoEingabe.loeschen = true; neuZeichnen(); } }, 'Löschen …')),
+    loeschen ? el('div', { klasse: 'ezeile kzeile' }, loeschen) : null));
+}
+function zeileAbsturzberichte(schalter) {
+  const a = (z.konto && z.konto.absturz) || {};
+  return zeile('Absturzberichte senden', 'Stürzt etwas ab, schickt Glimm Fehlerart und Fehlermeldung an den Glimm-Server, damit es repariert werden kann. Ohne Konto, ohne Adressen, ohne Namen und Dateipfade.' + (a.an && a.gesendet ? ' Seit dem Start gesendet: ' + a.gesendet + '.' : ''),
+    schalter(!!a.an, 'absturzberichte', 'Absturzberichte senden'));
+}
+
 // Karte „Sync“: Abgleich zwischen PCs über einen Cloud-Ordner (OneDrive, Dropbox …)
 function karteSync() {
   const y = z.sync || {};
+  // Mit dem Glimm-Konto läuft der Sync dort (Karte darüber), der Ordner-Weg ist dann aus
+  if (y.art === 'konto' || (z.konto && z.konto.angemeldet)) return null;
   const was = 'Lesezeichen mit Ordnern, Favoriten, Apps, Design, Akzentfarbe, Aufbau und Suchmaschine. Passwörter und Verlauf bleiben auf jedem PC.';
   if (!y.an) {
-    return karte('Sync',
+    return karte('Ohne Konto: über einen Ordner',
       zeile('Zwischen deinen PCs abgleichen', MAC ? 'Glimm legt seine Daten in einen Ordner, den OneDrive, iCloud Drive oder Dropbox zwischen deinen Geräten abgleicht. Zusammen mit Windows-PCs am besten OneDrive nehmen. Auf jedem Gerät einmal einschalten, kein Konto nötig.' : 'Glimm legt seine Daten in einen Ordner, den OneDrive (oder Dropbox, Google Drive …) zwischen deinen PCs abgleicht. Auf jedem PC einmal einschalten, fertig. Kein Konto nötig.', el('div', { klasse: 'upd' },
         y.vorschlag ? el('button', { klasse: 'knopf2 voll', klick: () => sende('syncOrdner', { was: 'vorschlag' }) }, symbol('wolke'), (y.vorschlagName || 'OneDrive') + ' nehmen') : null,
         el('button', { klasse: 'knopf2', klick: () => sende('syncOrdner') }, symbol('ordner'), y.vorschlag ? 'Anderer Ordner …' : 'Ordner wählen …'))),
@@ -2605,7 +2721,7 @@ const APP_VORSCHLAEGE = [
   ['YouTube', 'https://www.youtube.com'], ['Spotify', 'https://open.spotify.com'], ['Netflix', 'https://www.netflix.com'],
   ['Notion', 'https://www.notion.so'], ['GitHub', 'https://github.com'], ['Claude', 'https://claude.ai'],
 ];
-const SCHRITTE = ['Stil', 'Farben', 'Aufbau', 'Apps', 'KI', 'Du', 'Fertig'];
+const SCHRITTE = ['Stil', 'Farben', 'Aufbau', 'Apps', 'KI', 'Du', 'Konto', 'Fertig'];
 let wSchritt = 0;
 
 // Kleine Vorschau eines Aufbaus in bestimmten Farben
@@ -2628,7 +2744,8 @@ function zeichneWillkommen() {
   const l = layout();
   const b = z.bereiche[0];
   const apps = leistenApps();
-  const sig = JSON.stringify([wSchritt, l, z.einst.design, z.einst.eigeneFarbe, b.farbe, apps.map((x) => x.url), z.ki && z.ki.einst.standard, logoStand, wSchritt === 5 ? [z.einst.start && z.einst.start.ort, z.wetter && z.wetter.ort, z.einst.start && z.einst.start.wetter] : 0]);
+  const sig = JSON.stringify([wSchritt, l, z.einst.design, z.einst.eigeneFarbe, b.farbe, apps.map((x) => x.url), z.ki && z.ki.einst.standard, logoStand, wSchritt === 5 ? [z.einst.start && z.einst.start.ort, z.wetter && z.wetter.ort, z.einst.start && z.einst.start.wetter] : 0,
+    wSchritt === 6 ? [z.konto, z.sync && z.sync.andere && z.sync.andere.length] : 0]);
   if (sig === teile.wSig) return;
   teile.wSig = sig;
   const gehe = (n) => { wSchritt = Math.max(0, Math.min(SCHRITTE.length - 1, n)); teile.wSig = ''; zeichneWillkommen(); document.getElementById('willkommen').scrollTop = 0; };
@@ -2726,6 +2843,23 @@ function zeichneWillkommen() {
         el('div', { klasse: 'filter' }, ...[[true, 'Wetter zeigen'], [false, 'Kein Wetter']].map((o) =>
           el('button', { klasse: 'fch' + ((s.wetter !== false) === o[0] ? ' an' : ''), text: o[1], klick: () => { if ((s.wetter !== false) !== o[0]) sende('startTeil', { teil: 'wetter' }); } }))))];
     if (!document.activeElement || !document.activeElement.classList.contains('ortfeld')) requestAnimationFrame(() => { if (name.isConnected && !s.name) name.focus(); });
+  } else if (wSchritt === 6) {
+    // Glimm-Konto (freiwillig): Sync über den Glimm-Server, dazu die Frage nach Absturzberichten
+    const ko = z.konto || {};
+    titel = ko.angemeldet ? 'Du bist drin.' : 'Deine Sachen überall.';
+    unter = ko.angemeldet ? 'Glimm gleicht ab jetzt mit deinen anderen Geräten ab. Alles Ende-zu-Ende verschlüsselt.'
+      : 'Mit einem Glimm-Konto sind Lesezeichen, Passwörter, Passkeys, Verlauf und dein Glimm-Look auf jedem Gerät gleich. Freiwillig, geht auch später unter Einstellungen › Sync.';
+    const andere = (z.sync && z.sync.art === 'konto' && z.sync.andere) || [];
+    inhalt = [
+      ko.notfall ? kontoNotfallKarte(true)
+        : el('div', { klasse: 'wk-karte' }, el('div', { klasse: 'lbl', text: 'Glimm-Konto' }),
+          ko.angemeldet ? el('div', { klasse: 'wk-wetter' }, symbol('konto'), el('div', {}, el('b', { text: ko.email }),
+            el('span', { klasse: 'leise', text: andere.length ? 'Gefunden: ' + andere.map((a) => a.name).join(', ') + '. Deine Sachen kommen gleich dazu.' : (z.sync && z.sync.zuletzt ? 'Abgeglichen. Auf dem nächsten Gerät einfach anmelden.' : 'Gleicht ab …') })))
+            : kontoFormular()),
+      el('div', { klasse: 'wk-karte' }, el('div', { klasse: 'lbl', text: 'Absturzberichte' }),
+        el('div', { klasse: 'leise', text: 'Wenn Glimm abstürzt, eine kurze Fehlermeldung an den Glimm-Server schicken, damit es repariert werden kann. Ohne Konto, ohne Adressen, ohne Namen.' }),
+        el('div', { klasse: 'filter' }, ...[[true, 'Ja, schicken'], [false, 'Lieber nicht']].map((o) =>
+          el('button', { klasse: 'fch' + (!!(ko.absturz && ko.absturz.an) === o[0] ? ' an' : ''), text: o[1], klick: () => { if (!!(ko.absturz && ko.absturz.an) !== o[0]) sende('absturzberichte'); } }))))];
   } else {
     titel = '';
     inhalt = [el('div', { klasse: 'wk-karte wk-ende' }, logo(72, false, true),

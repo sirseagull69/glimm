@@ -57,6 +57,16 @@ module.exports = function selbsttest(g) {
       pruefe('Seite ' + seite, ok && text > 50, { zeichen: text });
     }
 
+    // Glimm-Konto: Einstellungen › Sync zeigt das Formular, Verschlüsselung klappt hin und zurück (ohne Netz)
+    g.befehl('seite', { name: 'einstellungen' });
+    await warte(500);
+    await ui("einstellungenZeigen('sync'); 1");
+    await warte(400);
+    pruefe('Konto-Formular', await ui("!!document.querySelector('#karte-konto .kform')"));
+    const ki = g.konto._intern;
+    const schl = require('crypto').randomBytes(32);
+    pruefe('Konto-Verschlüsselung', ki.entschluesseln(schl, ki.verschluesseln(schl, Buffer.from('glimm'), 'x'), 'x').toString() === 'glimm');
+
     // Echte Webseite laden
     g.befehl('gehe', { text: adresse });
     pruefe('Webseite lädt', await bis(() => aktTab() && aktTab().titel === 'Selbsttest', 10000), aktTab() && aktTab().titel);

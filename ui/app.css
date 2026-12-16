@@ -2539,3 +2539,33 @@ body.aufbau #start .hz-glanz { animation: bnauf 2s 12.4s ease both; }
 .bl-ring.zwei { border-color: rgba(255, 186, 120, .18); box-shadow: none; }
 .bl-rahmen path { animation: bnrahmen 1.5s cubic-bezier(.45, 0, .25, 1) 2.15s forwards; }
 .bl-strahl { display: none; }
+
+/* ---------- Glimm-Konto (16.12.): Formular, Wiederherstellungsschlüssel, Leistenknopf ----------
+   Abgeleitet von .ortform (Eingaben), .filter/.fch (Reiter), .kstatus (Punkt) und .zahl (Leiste). */
+.kzeile { display: block; }
+.kbox { display: flex; flex-direction: column; gap: 12px; max-width: 460px; }
+.kreiter { align-self: flex-start; }
+.kform { display: flex; flex-direction: column; gap: 8px; }
+.kform .kfeld { height: 40px; padding: 0 14px; border-radius: var(--r5); border: 1px solid var(--linie); background: var(--flaeche2); color: var(--text); font: inherit; font-size: 14px; outline: none; transition: border-color .2s var(--weich); }
+.kform .kfeld:focus { border-color: var(--at); }
+.kform .kfeld[data-kfeld="notfall"] { font-family: ui-monospace, Consolas, monospace; letter-spacing: .06em; text-transform: uppercase; }
+.kform.klein { max-width: 360px; }
+.kfuss { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+.kfuss .knopf { height: 40px; }
+.kfuss .knopf[disabled] { filter: saturate(.6) brightness(.9); cursor: default; }
+.kform.arbeitet .kfeld { opacity: .6; }
+.klink { color: var(--leise); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, var(--leise) 40%, transparent); }
+.klink:hover { color: var(--text); }
+.ktext { font-size: 12.5px; line-height: 1.5; }
+.kdreh { width: 15px; height: 15px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--auf-a) 35%, transparent); border-top-color: var(--auf-a); animation: dreh .8s linear infinite; }
+.knotfall { display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: var(--r6, 16px); border: 1px solid color-mix(in srgb, var(--a) 45%, var(--linie)); background: color-mix(in srgb, var(--a) 7%, var(--flaeche2)); max-width: 520px; }
+.kn-kopf { display: flex; align-items: center; gap: 8px; }
+.kn-kopf svg { width: 18px; height: 18px; color: var(--a); }
+.kn-schluessel { font-family: ui-monospace, Consolas, monospace; font-size: 21px; font-weight: 600; letter-spacing: .08em; user-select: all; color: var(--text); word-break: break-all; }
+.knotfall .leise { font-size: 12.5px; line-height: 1.5; }
+.kontoknopf { position: relative; }
+.kontoknopf .kpunkt { position: absolute; top: 6px; right: 6px; width: 8px; height: 8px; border-radius: 50%; background: #4CC38A; border: 2px solid var(--flaeche); }
+.kontoknopf.fehl .kpunkt { background: var(--rot); }
+body.l-breit .kontoknopf .kpunkt { top: 50%; right: 12px; transform: translateY(-50%); border-color: transparent; }
+.wk-karte .kbox { max-width: none; }
+.wk-karte.knotfall { max-width: none; }

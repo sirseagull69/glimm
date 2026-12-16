@@ -10,6 +10,7 @@ const update = require('./aktualisierung.js');
 const erstelleKonnektor = require('./konnektor.js');
 const erstelleFern = require('./fern.js');
 const erstelleSync = require('./sync.js');
+const erstelleKonto = require('./konto.js');
 const erstelleErweiterungen = require('./erweiterungen.js');
 const erstelleLogos = require('./logos.js');
 const erstelleKi = require('./ki.js');
@@ -17,6 +18,7 @@ const wetter = require('./wetter.js');
 const leseansicht = require('./leseansicht.js');
 const schutz = require('./schutz.js');
 const crypto = require('crypto');
+const os = require('os');
 
 // Mac: Ampelknöpfe statt eigener Fensterknöpfe, Cmd statt Strg, richtiges App-Menü
 const MAC = process.platform === 'darwin';
@@ -90,7 +92,7 @@ const STANDARD_FAVORITEN = [
   { name: 'Notion', url: 'https://www.notion.so' },
   { name: 'Selbst gfaltet', url: 'https://selbstgfaltet.de' }
 ];
-const einst = { buehnen: [], buehneName: '', funkenAn: true, funkenHalten: true, funkenOffen: false, suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'dunkel', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, passkeysGlimm: true, konnektor: false, konnektorFern: false, konnektorAus: [],
+const einst = { buehnen: [], buehneName: '', funkenAn: true, funkenHalten: true, funkenOffen: false, suche: 'google', wiederherstellen: true, favoriten: STANDARD_FAVORITEN.slice(), lesezeichen: [], ordner: [], design: 'dunkel', animationen: 'immer', autoUpdate: true, layout: { ...LAYOUT_STANDARD }, apps: null, eigeneFarbe: '#2B3A4A', eingerichtet: false, passwoerter: true, passkeysGlimm: true, absturzberichte: false, installation: '', konnektor: false, konnektorFern: false, konnektorAus: [],
   paare: [],   // gemerkte Paare der geteilten Ansicht: [{ id, a: { name, url }, b: { name, url } }]
   ki: { standard: 'claude', zeigen: ['claude', 'chatgpt', 'gemini', 'lechat', 'perplexity', 'copilot'], breite: 'mittel', menue: true, offen: false, konnektorOk: false, hinweisWeg: false },
   // Startseite: Uhr, Wetter, Tagesgruß und zuletzt gesammelte Funken (alles einzeln abschaltbar), Name für den Gruß, Ort fürs Wetter (null = ungefähr)
@@ -479,6 +481,7 @@ function speichereVerlauf() {
   clearTimeout(verlaufTimer);
   verlaufTimer = setTimeout(() => {
     try { schutz.schreibe(verlaufDatei(), JSON.stringify(verlaufListe)); } catch (e) { /* nächstes Mal */ }
+    kontoAnstossen();
   }, 1500);
 }
 
@@ -853,7 +856,7 @@ function pwLaden() {
   else pwListe = [];
   return pwListe;
 }
-function pwSichern() { try { schutz.schreibe(pwDatei(), JSON.stringify(pwListe)); schutz.sichere(pwDatei()); } catch (e) { /* egal */ } }
+function pwSichern() { try { schutz.schreibe(pwDatei(), JSON.stringify(pwListe)); schutz.sichere(pwDatei()); } catch (e) { /* egal */ } kontoAnstossen(); }
 // Mac: der Schlüssel liegt im Schlüsselbund. isEncryptionAvailable() würde ihn schon beim Start
 // anfassen (und macOS nach jedem Update fragen lassen), deshalb dort erst beim echten Ver-/Entschlüsseln.
 function pwMoeglich() { if (MAC) return true; try { return safeStorage.isEncryptionAvailable(); } catch (e) { return false; } }
@@ -967,7 +970,7 @@ function pkLaden() {
   else pkListe = [];
   return pkListe;
 }
-function pkSichern() { try { schutz.schreibe(pkDatei(), JSON.stringify(pkListe)); schutz.sichere(pkDatei()); } catch (e) { schutz.bericht('Passkeys sichern', e); } }
+function pkSichern() { try { schutz.schreibe(pkDatei(), JSON.stringify(pkListe)); schutz.sichere(pkDatei()); } catch (e) { schutz.bericht('Passkeys sichern', e); } kontoAnstossen(); }
 function pkName(e) { return e.name || e.anzeige || 'Konto'; }
 const pkOffen = new Map();   // laufende Abfragen: „<webContents>:<nr>“ -> { tab, frage, fertig }
 
@@ -2098,13 +2101,14 @@ function zustand() {
     laden: (() => { const t = tabs.get(aktiv); return !!(t && t.laedt && !t.intern); })(),
     blockerAn: blockerAn,
     geschlossen: geschlossen,
-    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, passkeysGlimm: einst.passkeysGlimm, konnektor: einst.konnektor, konnektorFern: einst.konnektorFern, konnektorAus: einst.konnektorAus, paare: einst.paare, funkenAn: einst.funkenAn, funkenHalten: einst.funkenHalten, funkenOffen: einst.funkenOffen, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki, start: einst.start, schlafen: einst.schlafen, pip: einst.pip, lesen: einst.lesen, tipps: { an: einst.tipps.an } },
+    einst: { suche: einst.suche, wiederherstellen: einst.wiederherstellen, favoriten: B(bereich).favoriten, lesezeichen: einst.lesezeichen, ordner: einst.ordner, design: B(bereich).design, animationen: einst.animationen, autoUpdate: einst.autoUpdate, layout: einst.layout, apps: B(bereich).apps || [], eigeneFarbe: B(bereich).eigeneFarbe, eingerichtet: einst.eingerichtet, passwoerter: einst.passwoerter, passkeysGlimm: einst.passkeysGlimm, absturzberichte: einst.absturzberichte, konnektor: einst.konnektor, konnektorFern: einst.konnektorFern, konnektorAus: einst.konnektorAus, paare: einst.paare, funkenAn: einst.funkenAn, funkenHalten: einst.funkenHalten, funkenOffen: einst.funkenOffen, buehneName: einst.buehneName || ERSTE_BUEHNE.name, ki: einst.ki, start: einst.start, schlafen: einst.schlafen, pip: einst.pip, lesen: einst.lesen, tipps: { an: einst.tipps.an } },
     schlaf: schlafStand(),
     wetter: einst.start.wetter ? wetterStand : null,
     teilung: uebersicht ? null : teilungStand(),
     konnektor: konnektorStand(),
     ki: Object.assign(ki.stand(aktuellesF, kiSichtbar()), { konnektor: kiKonnektorStand(aktuellesF) }),
     sync: sync.stand(),
+    konto: kontoStand(),
     erw: erwStand(),
     claudeAktiv: !!(einst.konnektor && aktuellesF && !aktuellesF.privat && Date.now() - (aktuellesF.claudeZeit || 0) < CLAUDE_ANZEIGE),
     pw: { moeglich: pwMoeglich(), liste: pwLaden().map((x) => ({ host: hostVon(x.origin), user: x.user })) },
@@ -2276,6 +2280,8 @@ function ladeSitzung() {
     einst.designStand = Number(daten.einst.designStand) || 0;
     if (typeof daten.einst.passwoerter === 'boolean') einst.passwoerter = daten.einst.passwoerter;
     if (typeof daten.einst.passkeysGlimm === 'boolean') einst.passkeysGlimm = daten.einst.passkeysGlimm;
+    if (typeof daten.einst.absturzberichte === 'boolean') einst.absturzberichte = daten.einst.absturzberichte;
+    if (/^[a-f0-9]{16,64}$/.test(String(daten.einst.installation || ''))) einst.installation = daten.einst.installation;
     if (typeof daten.einst.konnektor === 'boolean') einst.konnektor = daten.einst.konnektor;
     if (typeof daten.einst.konnektorFern === 'boolean') einst.konnektorFern = daten.einst.konnektorFern;
     if (Array.isArray(daten.einst.konnektorAus)) einst.konnektorAus = daten.einst.konnektorAus.filter((n) => typeof n === 'string').slice(0, 50);
@@ -3106,6 +3112,17 @@ function befehl(typ, d) {
       break;
     }
     case 'syncAus': sync.ausschalten(); break;
+    case 'kontoAnlegen': case 'kontoAnmelden': case 'kontoWiederherstellen': case 'kontoAbmelden': case 'kontoLoeschen': case 'kontoGeraetWeg':
+      kontoBefehl(typ, d && typeof d === 'object' ? d : {});
+      break;
+    case 'kontoNotfallGesehen': kontoNotfall = ''; meldeZustand(); break;
+    case 'kontoSync': if (konto.bereit() && sync.art() !== 'konto') kontoVerbinden(); break;
+    case 'absturzberichte':
+      einst.absturzberichte = !einst.absturzberichte;
+      // Beim Einschalten: der Absturz vom letzten Mal zählt mit
+      if (einst.absturzberichte && schutz.letzterLaufAbgestuerzt()) absturzMerken('Start', 'Glimm wurde beim letzten Mal nicht sauber beendet');
+      meldeZustand(); merke();
+      break;
     case 'syncJetzt': sync.abgleich(); break;
     case 'verlaufWeg': {
       if (!d) break;
@@ -3522,10 +3539,13 @@ function syncLies() {
       buehnen: { name: einst.buehneName, liste: einst.buehnen, funkenAn: einst.funkenAn, funkenHalten: einst.funkenHalten, farben: Object.fromEntries(einst.buehnen.map((b) => [b.id, farben[b.id]])) }
     },
     lesezeichen: einst.lesezeichen,
-    ordner: einst.ordner
+    ordner: einst.ordner,
+    // Nur mit dem Glimm-Konto (Ende-zu-Ende verschlüsselt), nie über den Ordner
+    listen: sync.art() === 'konto' ? kontoListen() : undefined
   };
 }
 function syncUebernimm(r) {
+  if (r.listen) kontoListenUebernehmen(r.listen);
   const a = r.bloecke.aussehen;
   if (a && typeof a === 'object') {
     if (DESIGN_FARBE[a.design]) einst.design = a.design;
@@ -3574,12 +3594,137 @@ function syncUebernimm(r) {
   meldeZustand();
   merke();
 }
+/* ---------- Glimm-Konto (siehe konto.js, Server bruecke/supabase/functions/glimm-konto) ----------
+   Sync über den Glimm-Server statt über einen Ordner, Ende-zu-Ende verschlüsselt. Zusätzlich zum
+   Ordner-Sync laufen Passwörter, Passkeys und Verlauf mit. Dazu Absturzberichte (nur eingeschaltet). */
+const konto = erstelleKonto({
+  datei: () => path.join(app.getPath('userData'), 'konto.json'),
+  fetch: (url, o) => net.fetch(url, o),
+  schuetze: (t) => safeStorage.encryptString(t).toString('base64'),
+  oeffne: (t) => safeStorage.decryptString(Buffer.from(t, 'base64')),
+  gemeldet: () => meldeZustand()
+});
+let kontoNotfall = '';     // Wiederherstellungsschlüssel direkt nach dem Anlegen, bis „Aufgeschrieben“
+const klarCache = new Map();   // verschlüsselter Wert -> Klartext (spart safeStorage-Aufrufe beim Abgleich)
+function klar(geheim) {
+  if (klarCache.has(geheim)) return klarCache.get(geheim);
+  let t = null;
+  try { t = safeStorage.decryptString(Buffer.from(geheim, 'base64')); } catch (e) { t = null; }
+  if (klarCache.size > 5000) klarCache.clear();
+  klarCache.set(geheim, t);
+  return t;
+}
+function kontoAnstossen() { if (sync.art() === 'konto') sync.anstossen(); }
+function kontoListen() {
+  const pw = [];
+  pwLaden().forEach((x) => { const p = klar(x.geheim); if (p !== null) pw.push({ k: x.origin + '\n' + x.user, w: { origin: x.origin, user: x.user, pass: p, zeit: x.zeit || 0 } }); });
+  const pk = [];
+  pkLaden().forEach((x) => {
+    const pem = klar(x.geheim);
+    if (pem === null) return;
+    const w = Object.assign({}, x, { schluessel: pem });
+    delete w.geheim;
+    pk.push({ k: x.id, w: w });
+  });
+  const vl = verlaufListe.slice(0, 2000).map((v) => ({ k: v.zeit + ' ' + v.url, w: { url: v.url, titel: v.titel || '', zeit: v.zeit } }));
+  return { pw: pw, pk: pk, vl: vl };
+}
+function kontoListenUebernehmen(l) {
+  const gueltigUrl = (u) => typeof u === 'string' && /^https?:\/\//i.test(u) && u.length < 4000;
+  if (Array.isArray(l.pw) && pwMoeglich()) {
+    const alt = new Map(pwLaden().map((x) => [x.origin + '\n' + x.user, x]));
+    const neu = [];
+    l.pw.forEach(({ w }) => {
+      if (!w || !herkunft(w.origin) || typeof w.user !== 'string' || typeof w.pass !== 'string') return;
+      const a = alt.get(w.origin + '\n' + w.user);
+      let geheim = a && klar(a.geheim) === w.pass ? a.geheim : null;
+      if (!geheim) { try { geheim = safeStorage.encryptString(w.pass).toString('base64'); klarCache.set(geheim, w.pass); } catch (e) { return; } }
+      neu.push({ origin: w.origin, user: w.user, geheim: geheim, zeit: Number(w.zeit) || Date.now() });
+    });
+    pwListe = neu;
+    try { schutz.schreibe(pwDatei(), JSON.stringify(pwListe)); schutz.sichere(pwDatei()); } catch (e) { /* egal */ }
+  }
+  if (Array.isArray(l.pk) && pwMoeglich()) {
+    const alt = new Map(pkLaden().map((x) => [x.id, x]));
+    const neu = [];
+    l.pk.forEach(({ w }) => {
+      if (!w || typeof w.id !== 'string' || typeof w.rpId !== 'string' || typeof w.schluessel !== 'string' || !/BEGIN PRIVATE KEY/.test(w.schluessel)) return;
+      const a = alt.get(w.id);
+      let geheim = a && klar(a.geheim) === w.schluessel ? a.geheim : null;
+      if (!geheim) { try { geheim = safeStorage.encryptString(w.schluessel).toString('base64'); klarCache.set(geheim, w.schluessel); } catch (e) { return; } }
+      const e = Object.assign({}, w, { geheim: geheim });
+      delete e.schluessel;
+      neu.push(e);
+    });
+    pkListe = neu;
+    try { schutz.schreibe(pkDatei(), JSON.stringify(pkListe)); schutz.sichere(pkDatei()); } catch (e) { schutz.bericht('Passkeys sichern', e); }
+  }
+  if (Array.isArray(l.vl)) {
+    verlaufListe = l.vl.map((x) => x.w).filter((v) => v && gueltigUrl(v.url) && typeof v.zeit === 'number')
+      .map((v) => ({ url: v.url, titel: String(v.titel || '').slice(0, 300), zeit: v.zeit }))
+      .sort((a, b) => b.zeit - a.zeit).slice(0, 2000);
+    try { schutz.schreibe(verlaufDatei(), JSON.stringify(verlaufListe)); } catch (e) { /* nächstes Mal */ }
+  }
+}
+function kontoStand() {
+  const k = konto.stand();
+  return Object.assign(k, { notfall: kontoNotfall, moeglich: pwMoeglich(), sync: sync.art() === 'konto', absturz: { an: !!einst.absturzberichte, gesendet: absturzGesendet } });
+}
+// Nach Anmelden/Anlegen: Sync aufs Konto umstellen (ein Ordner-Sync endet damit)
+async function kontoVerbinden() {
+  if (sync.art() === 'ordner') sync.ausschalten();
+  await sync.einschaltenKonto();
+  meldeZustand();
+}
+async function kontoBefehl(typ, d) {
+  try {
+    if (typ === 'kontoAnlegen') { kontoNotfall = await konto.registrieren(d.email, d.passwort); await kontoVerbinden(); }
+    else if (typ === 'kontoAnmelden') { await konto.anmelden(d.email, d.passwort); await kontoVerbinden(); }
+    else if (typ === 'kontoWiederherstellen') { await konto.wiederherstellen(d.email, d.notfall, d.passwort); await kontoVerbinden(); }
+    else if (typ === 'kontoAbmelden') { if (sync.art() === 'konto') sync.ausschalten(); kontoNotfall = ''; await konto.abmelden(); }
+    else if (typ === 'kontoLoeschen') { await konto.loeschen(d.passwort); if (sync.art() === 'konto') sync.ausschalten(); kontoNotfall = ''; }
+    else if (typ === 'kontoGeraetWeg') { await konto.geraetEntfernen(d.id); await sync.abgleich(); }
+  } catch (e) { /* Fehler steht in konto.stand().fehler */ }
+  meldeZustand();
+}
+
+// Absturzberichte: gesammelt, höchstens jede Minute ein Paket, ohne Adressen und Pfade
+let absturzWarte = [];
+let absturzGesendet = 0;
+let absturzUhr = null;
+function absturzSauber(t) {
+  return String(t || '')
+    .split(os.homedir()).join('~')
+    .replace(/[a-z][a-z0-9+.-]*:\/\/[^\s'")]+/gi, (u) => (/^file:|^glimm:|^chrome/i.test(u) ? u.replace(/[^/]+$/, '') : '<adresse>'))
+    .replace(/[^\s@]+@[^\s@]+\.[a-z]{2,}/gi, '<e-mail>')
+    .slice(0, 4000);
+}
+function absturzMerken(art, text) {
+  if (!einst.absturzberichte) return;
+  const t = absturzSauber(text);
+  const gleich = absturzWarte.find((b) => b.art === art && b.text === t);
+  if (gleich) gleich.anzahl += 1; else if (absturzWarte.length < 30) absturzWarte.push({ art: String(art).slice(0, 80), text: t, anzahl: 1 });
+  if (!absturzUhr) absturzUhr = setTimeout(absturzSenden, process.env.GLIMM_TEST ? 500 : 60000);
+}
+async function absturzSenden() {
+  absturzUhr = null;
+  if (!einst.absturzberichte || !absturzWarte.length) return;
+  if (!einst.installation) { einst.installation = crypto.randomBytes(12).toString('hex'); merke(); }
+  const paket = absturzWarte.splice(0, 10);
+  try { await konto.berichte(einst.installation, app.getVersion(), paket); absturzGesendet += paket.length; }
+  catch (e) { if (absturzWarte.length < 30) absturzWarte.unshift(...paket); }
+  if (absturzWarte.length && !absturzUhr) absturzUhr = setTimeout(absturzSenden, 5 * 60000);
+  meldeZustand();
+}
+schutz.beiBericht(absturzMerken);
+
 const sync = erstelleSync({
   datei: () => path.join(app.getPath('userData'), 'sync.json'),
   name: process.env.GLIMM_TEST ? process.env.GLIMM_GERAET : undefined,
   lies: syncLies,
   uebernimm: syncUebernimm,
-  gemeldet: meldeZustand
+  gemeldet: meldeZustand,
+  konto: konto
 });
 
 // Normale Fenster, zuletzt benutztes zuerst (private Fenster gibt es für Claude nicht)
@@ -3843,6 +3988,7 @@ function starteGlimm() {
   windowsSymboleAuffrischen();
   if (einst.konnektor) konnektorSchalten(true);
   sync.starte();
+  if (einst.absturzberichte && schutz.letzterLaufAbgestuerzt()) absturzMerken('Start', 'Glimm wurde beim letzten Mal nicht sauber beendet');
 
   // Nur für die Entwicklung, siehe test/rauchtest.js
   if (process.env.GLIMM_TEST) {
@@ -3856,6 +4002,11 @@ function starteGlimm() {
       erw: erw,
       lade: (u) => tabs.get(aktiv).view.webContents.downloadURL(u),
       sync: sync,
+      konto: konto,
+      pwTest: (origin, user, pass) => { pwLaden().push({ origin: origin, user: user, geheim: safeStorage.encryptString(pass).toString('base64'), zeit: Date.now() }); pwSichern(); },
+      pwKlar: () => pwLaden().map((x) => ({ origin: x.origin, user: x.user, pass: klar(x.geheim) })),
+      verlaufListe: () => verlaufListe,
+      bericht: (a, t) => schutz.bericht(a, t),
       update: update,
       funkeSammeln: (d) => { const t = tabs.get(aktiv); return funkeSammeln(t, d); },
       funken: () => funkenListe,
