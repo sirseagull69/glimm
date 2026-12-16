@@ -16,7 +16,11 @@ const speicher = {
       headers: { 'api-key': BREVO, 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({ sender: { name: 'Glimm', email: ABSENDER }, to: [{ email: an }], subject: betreff, htmlContent: html, textContent: text })
     });
-    if (!r.ok) throw new Error('Brevo ' + r.status + ': ' + (await r.text()).slice(0, 200));
+    if (!r.ok) {
+      const f = 'Brevo ' + r.status + ': ' + (await r.text()).slice(0, 300);
+      console.error(f);
+      throw new Error(f);
+    }
   },
   async bestaetigt(id: string) {
     await sql`update glimm.konten set bestaetigt = true where id = ${id}`;
