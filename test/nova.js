@@ -14,7 +14,7 @@ module.exports = function (g) {
       g.fenster().webContents.sendInputEvent({ type: 'mouseMove', x: 1430, y: 895 });
       let film = null;
       if (process.env.GLIMM_FILM) film = require('child_process').spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'x11grab', '-framerate', '30', '-video_size', process.env.GLIMM_GROESSE || '1440x900', '-i', process.env.DISPLAY + '.0', '-t', String(Number(process.env.GLIMM_FILM) / 1000), '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '20', ziel + '/bau.mp4']);
-      await g.fenster().webContents.executeJavaScript("bauGewuenscht = true; window.glimm.sende('eingerichtet'); 1");
+      await g.fenster().webContents.executeJavaScript(process.env.GLIMM_NOCHMAL ? "spieleAufbau(); 1" : "bauGewuenscht = true; window.glimm.sende('eingerichtet'); 1");
       if (process.env.GLIMM_FOTOS) for (const t of process.env.GLIMM_FOTOS.split(',')) { await w(Number(t)); await foto('bau-' + t); }
       await w(Number(process.env.GLIMM_WARTE || 24000));
       if (film) await new Promise((r) => film.on('exit', r));

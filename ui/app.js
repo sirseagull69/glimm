@@ -766,22 +766,126 @@ function zeichneFavoriten() {
 
 // Horizont der Startseite: dieselben vier Wellen wie im Zeichen, erst dunkle Umrisse, die von der Nova angeleuchtet werden.
 // Alles Bewegte (Sonne, Streifen, Schein) sind eigene Ebenen, damit die Bau-Animation sie einzeln steuern kann.
+// Die Wellen selbst malt ein Canvas in voller Bildschirmauflösung (16.12., Nils: „sehr pixelig“ + „nicht animiert?“):
+// das SVG wurde beim Wiegen per transform als Bitmap gestreckt und bekam Treppenkanten. Jetzt wogen die Wellen
+// wirklich (Sinus-Überlagerung, je Welle eigenes Tempo), mit feinem Rauschen gegen Farbstufen.
+// Die leeren .hz-d/.hz-l-Ebenen bleiben als Taktgeber: die Bau-Animation blendet sie per CSS ein, das Canvas liest ihre Deckkraft.
 const HORIZONT_WELLEN = ['M0 130C200 105 380 120 560 132S900 150 1100 125S1300 115 1346 120', 'M0 160C220 140 420 175 640 158S1000 140 1346 158', 'M0 190C260 172 480 205 720 188S1100 172 1346 186', 'M0 225C300 210 600 238 900 222S1250 212 1346 220'];
+const HZ_FARBEN = [['#F07040', '#A8341A', '#1E0807'], ['#C24A26', '#6E1E10', '#170605'], ['#86301A', '#3A0F08', '#110404'], ['#4E160C', '#1C0605', '#0B0303']];
+// Wogen je Welle: [Höhe in viewBox-Einheiten, Wellenlänge-Faktor, Tempo, Phase]; hintere Wellen ruhiger und langsamer
+const HZ_WOGEN = [[5.5, 1.0, 0.28, 0], [4.5, 1.3, 0.22, 1.7], [3.8, 1.6, 0.18, 3.1], [3.0, 2.0, 0.15, 4.4]];
 function novaHorizont() {
-  const ns = 'http://www.w3.org/2000/svg';
-  const s = document.createElementNS(ns, 'svg');
-  s.setAttribute('viewBox', '0 0 1346 260');
-  s.setAttribute('preserveAspectRatio', 'none');
-  s.setAttribute('aria-hidden', 'true');
-  s.setAttribute('class', 'hz-wellen');
-  s.innerHTML = '<defs>' + [['#F07040', '#A8341A'], ['#C24A26', '#6E1E10'], ['#86301A', '#3A0F08'], ['#4E160C', '#1C0605']]
-    .map((c, i) => '<linearGradient id="hzw' + i + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + c[0] + '"/><stop offset="1" stop-color="' + c[1] + '"/></linearGradient>').join('') + '</defs>'
-    + HORIZONT_WELLEN.map((w, i) => '<g class="hz-g hz-' + i + '"><path class="hz-d hz-' + i + '" d="' + w + 'V260H0Z"/><path class="hz-l hz-' + i + '" d="' + w + 'V260H0Z" fill="url(#hzw' + i + ')"/></g>').join('');
   const teil = (k) => el('i', { klasse: k });
-  return el('div', { klasse: 'horizont', 'aria-hidden': 'true' },
-    teil('hz-himmel'), teil('hz-glanz'), ...[1, 2, 3, 4, 5, 6].map((n) => teil('hz-stern s' + n)), teil('hz-schein'), teil('hz-sonne'), s,
+  const tafel = el('canvas', { klasse: 'hz-wellen' });
+  const takt = el('div', { klasse: 'hz-takt' }, ...[0, 1, 2, 3].flatMap((i) => [teil('hz-d hz-' + i), teil('hz-l hz-' + i)]));
+  const hz = el('div', { klasse: 'horizont', 'aria-hidden': 'true' },
+    teil('hz-himmel'), teil('hz-glanz'), ...[1, 2, 3, 4, 5, 6].map((n) => teil('hz-stern s' + n)), teil('hz-schein'), teil('hz-sonne'), tafel, takt,
     el('div', { klasse: 'hz-flare' }, teil('hz-bloom'), teil('hz-bloom2'), teil('hz-weich'), teil('hz-streif'), teil('hz-spitze'),
       teil('hz-diag d1'), teil('hz-diag d2'), teil('hz-spiegel'), teil('hz-geist g1'), teil('hz-geist g2'), teil('hz-geist g3'), teil('hz-geist g4')));
+  wellenMalen(tafel, takt);
+  return hz;
+}
+
+// Pfad „M x y C … S … S …“ in Höhenwerte über die Breite 0…1346 umrechnen (einmal, 1 Wert je viewBox-Einheit)
+function wellenHoehen(d) {
+  const z = d.match(/-?[\d.]+/g).map(Number);
+  let p = [z[0], z[1]], c2 = null, i = 2, erst = true;
+  const punkte = [p];
+  while (i < z.length) {
+    let c1, c2n, ende;
+    if (erst) { c1 = [z[i], z[i + 1]]; c2n = [z[i + 2], z[i + 3]]; ende = [z[i + 4], z[i + 5]]; i += 6; erst = false; }
+    else { c1 = [2 * p[0] - c2[0], 2 * p[1] - c2[1]]; c2n = [z[i], z[i + 1]]; ende = [z[i + 2], z[i + 3]]; i += 4; }
+    for (let s = 1; s <= 40; s++) {
+      const t = s / 40, u = 1 - t;
+      punkte.push([u * u * u * p[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2n[0] + t * t * t * ende[0],
+        u * u * u * p[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2n[1] + t * t * t * ende[1]]);
+    }
+    p = ende; c2 = c2n;
+  }
+  const h = new Float32Array(1347);
+  let k = 0;
+  for (let x = 0; x <= 1346; x++) {
+    while (k < punkte.length - 2 && punkte[k + 1][0] < x) k++;
+    const [a, b] = [punkte[k], punkte[k + 1]];
+    const f = b[0] === a[0] ? 0 : Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0])));
+    h[x] = a[1] + (b[1] - a[1]) * f;
+  }
+  return h;
+}
+
+function wellenMalen(tafel, takt) {
+  const hoehen = HORIZONT_WELLEN.map(wellenHoehen);
+  const ebenen = [...takt.children];
+  const ctx = tafel.getContext('2d');
+  // Feines Rauschen (einmal erzeugt) gegen sichtbare Farbstufen in den dunklen Verläufen
+  const rausch = document.createElement('canvas');
+  rausch.width = rausch.height = 128;
+  const rc = rausch.getContext('2d'), bild = rc.createImageData(128, 128);
+  for (let j = 0; j < bild.data.length; j += 4) { const v = Math.random() * 255; bild.data[j] = bild.data[j + 1] = bild.data[j + 2] = v; bild.data[j + 3] = 255; }
+  rc.putImageData(bild, 0, 0);
+  const muster = ctx.createPattern(rausch, 'repeat');
+  let b = 0, h = 0, dpr = 1, zuletzt = 0, wartet = false;
+  const groesse = () => {
+    const r = tafel.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    b = Math.round(r.width * dpr); h = Math.round(r.height * dpr);
+    if (b && h && (tafel.width !== b || tafel.height !== h)) { tafel.width = b; tafel.height = h; }
+  };
+  new ResizeObserver(() => { groesse(); male(performance.now()); }).observe(tafel);
+  const deck = (e) => { const o = parseFloat(getComputedStyle(e).opacity); return isNaN(o) ? 1 : o; };
+  function male(jetzt) {
+    if (!b || !h) return;
+    const t = jetzt / 1000, sx = b / 1346, sy = h / 260;
+    ctx.clearRect(0, 0, b, h);
+    const schritt = Math.max(2, Math.round(6 * dpr));
+    for (let i = 0; i < 4; i++) {
+      const dunkel = deck(ebenen[2 * i]), licht = deck(ebenen[2 * i + 1]);
+      if (dunkel < 0.005 && licht < 0.005) continue;
+      const [hoehe, lang, tempo, phase] = HZ_WOGEN[i], hw = hoehen[i];
+      let oben = h;
+      ctx.beginPath();
+      for (let px = 0; px <= b + schritt; px += schritt) {
+        const x = Math.min(px, b), vx = x / sx, ix = Math.min(1346, Math.max(0, Math.round(vx)));
+        const w = vx / 1346 * Math.PI * 2;
+        const y = (hw[ix] + hoehe * (0.62 * Math.sin(w * 1.5 * lang + t * tempo + phase) + 0.38 * Math.sin(w * 2.7 * lang - t * tempo * 1.4 + phase * 1.9))) * sy;
+        if (px === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        if (y < oben) oben = y;
+        if (x === b) break;
+      }
+      ctx.lineTo(b, h); ctx.lineTo(0, h); ctx.closePath();
+      // Dunkle Silhouette nur, solange die Welle noch nicht ganz angeleuchtet ist (sonst dunkle Säume an den Kanten)
+      if (dunkel > 0.005 && licht < 0.995) { ctx.globalAlpha = dunkel; ctx.fillStyle = HZ_FARBEN[i][2]; ctx.fill(); }
+      if (licht > 0.005) {
+        const v = ctx.createLinearGradient(0, oben, 0, h);
+        v.addColorStop(0, HZ_FARBEN[i][0]); v.addColorStop(1, HZ_FARBEN[i][1]);
+        ctx.globalAlpha = licht; ctx.fillStyle = v; ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 0.025;
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = muster; ctx.fillRect(0, 0, b, h);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+  }
+  // ~30 Bilder/s, solange die Startseite sichtbar ist; still bei „ruhig“, pausiert ohne Fokus (body.pause)
+  function lauf(jetzt) {
+    wartet = false;
+    const sichtbar = tafel.isConnected && tafel.offsetParent !== null;
+    const still = document.body.classList.contains('ruhig') || document.body.classList.contains('pause');
+    if (!sichtbar || (still && !document.body.classList.contains('aufbau'))) {
+      if (sichtbar && still) male(zuletzt || jetzt);
+      setTimeout(() => { if (!wartet) { wartet = true; requestAnimationFrame(lauf); } }, 400);
+      return;
+    }
+    if (jetzt - (zuletzt || 0) >= 32 || document.body.classList.contains('aufbau')) {
+      if (!still) zuletzt = jetzt;
+      male(still ? zuletzt || jetzt : jetzt);
+    }
+    wartet = true;
+    requestAnimationFrame(lauf);
+  }
+  wartet = true;
+  requestAnimationFrame(lauf);
 }
 
 // Lichtschein, der der Maus folgt (wie auf der Webseite): auf Milchglas-Flächen ein weicher Glanz unter dem Zeiger,

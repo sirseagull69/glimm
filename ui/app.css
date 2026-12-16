@@ -2206,7 +2206,9 @@ body.d-hell #start .such { background: rgba(255, 255, 255, .8); }
 .hz-schein { left: 50%; bottom: -152px; width: 1100px; height: 560px; margin-left: -550px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 194, 122, .32), rgba(255, 138, 76, .12) 45%, transparent); }
 .hz-sonne { left: 50%; bottom: 94px; width: 68px; height: 68px; margin-left: -34px; border-radius: 50%; background: radial-gradient(circle at 50% 42%, #FFF6E8, #FFD08A 45%, #F27A3C); box-shadow: 0 0 40px rgba(255, 190, 120, .6); }
 .hz-wellen { left: 0; bottom: 0; width: 100%; height: 260px; }
-.hz-d.hz-0 { fill: #1E0807; } .hz-d.hz-1 { fill: #170605; } .hz-d.hz-2 { fill: #110404; } .hz-d.hz-3 { fill: #0B0303; }
+/* Taktgeber der Wellen: unsichtbar, die Bau-Animation blendet sie ein, das Canvas der Wellen liest ihre Deckkraft */
+.hz-takt { left: 0; bottom: 0; width: 0; height: 0; overflow: hidden; }
+.hz-takt > i { position: absolute; display: block; width: 1px; height: 1px; }
 .hz-flare { left: 50%; bottom: 128px; width: 0; height: 0; }
 .hz-bloom, .hz-bloom2 { border-radius: 50%; background: radial-gradient(circle, #FFF 0, rgba(255, 241, 220, .8) 4%, rgba(255, 194, 122, .35) 12%, rgba(255, 138, 76, .1) 30%, transparent 58%); }
 .hz-bloom { width: 520px; height: 520px; margin: -260px 0 0 -260px; opacity: 0; }
@@ -2377,14 +2379,7 @@ body.d-dunkel #inhalt::after { content: ""; position: absolute; z-index: 3; left
 .hz-geist.g2 { --k: -.6; width: 42px; height: 42px; margin: -170px 0 0 -300px; background: rgba(255, 201, 154, .14); }
 .hz-geist.g3 { --k: .4; width: 80px; height: 80px; margin: -110px 0 0 300px; border: 1.5px solid rgba(255, 185, 138, .22); }
 .hz-geist.g4 { --k: .7; width: 28px; height: 28px; margin: -60px 0 0 420px; background: rgba(159, 211, 255, .14); }
-.hz-g { transform-box: view-box; transform-origin: 50% 0; animation: hzwiegen 14s ease-in-out infinite alternate; }
-.hz-g.hz-1 { animation-duration: 17s; animation-delay: -4s; }
-.hz-g.hz-2 { animation-duration: 21s; animation-delay: -9s; }
-.hz-g.hz-3 { animation-duration: 25s; animation-delay: -2s; }
-@keyframes hzwiegen { from { transform: translateX(-1.2%) scaleY(1); } to { transform: translateX(1.2%) scaleY(1.05); } }
-.hz-wellen { overflow: visible; width: 104%; left: -2%; }
 body.aufbau .hz-diag { animation: bnspitze 1.2s var(--weich) 13.2s both; }
-body.ruhig .hz-g, body.pause .hz-g { animation-play-state: paused; }
 
 /* Nova gedämpft (wie die Webseite, Nils fand reines Weiß zu grell): warmer Kern, weicher Bloom, schmale Linien */
 .hz-sonne { width: 14px; height: 14px; margin-left: -7px; bottom: 121px; background: #FFE7CF; box-shadow: 0 0 14px 4px rgba(255, 214, 170, .45), 0 0 40px 12px rgba(255, 150, 90, .22); }
